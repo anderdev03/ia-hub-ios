@@ -65,7 +65,11 @@ struct TransactionFormView: View {
 
                 Section {
                     DatePicker("Fecha", selection: dateBinding, displayedComponents: .date)
-                    TextField("Nota", text: $draft.note)
+                    TextField("Concepto", text: $draft.note)
+                } footer: {
+                    if editing == nil, draft.note.trimmingCharacters(in: .whitespaces).isEmpty, let name = defaultNote {
+                        Text("Se guardará como “\(name)”")
+                    }
                 }
 
                 if let message = errorMessage ?? (draft.amountText.isEmpty ? nil : draft.problem) {
@@ -104,6 +108,10 @@ struct TransactionFormView: View {
         }
     }
 
+    private var defaultNote: String? {
+        draft.categoryId.isEmpty ? nil : store.categoryName(draft.categoryId)
+    }
+
     private var dateBinding: Binding<Date> {
         Binding(get: { draft.day.date() }, set: { draft.day = Day(date: $0) })
     }
@@ -116,7 +124,7 @@ struct TransactionFormView: View {
             do {
                 if let editing, let changes = draft.makeChanges() {
                     try await store.client.updateTransaction(id: editing.id, changes: changes)
-                } else if let new = draft.makeNew() {
+                } else if let new = draft.makeNew(defaultNote: defaultNote) {
                     try await store.client.createTransaction(new)
                 } else {
                     return

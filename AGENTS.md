@@ -12,12 +12,13 @@ El repo original de las apps web está en `/home/ander/dev-side-projects/finance
 
 ## Reglas de oro
 
-- **NUNCA modifiques `/home/ander/dev-side-projects/finance-app`.** Ni ficheros, ni `git` (nada de `git worktree add`, checkout, commit, stash...), ni `pnpm install`, ni arrancar sus servidores. Puedes **leer** su código para copiar estilos, textos, URLs y contratos de API. Si algo ahí hay que cambiarlo (por ejemplo, exponer una API), **apúntalo en `docs/PLAN.md` y avisa al usuario**; no lo hagas tú.
-- **No crees el repo remoto en GitHub ni hagas push** hasta que el usuario lo pida. Trabaja solo en local (`git` en este directorio).
+- **Paridad web/iOS:** todo cambio funcional (reglas, validaciones, textos, flujos) va a la webapp y a esta app a la vez y debe comportarse igual. El usuario usa la web como app en el móvil. Antes de dar por buena una pantalla, contrástala con el código web equivalente en `/home/ander/dev-side-projects/finance-app` (por ejemplo `apps/finance/web/src/lib/picker-sections.tsx` y `components/transactions/new-transaction-modal.tsx`).
+- **`finance-app` (web, API, BD):** por defecto es solo lectura. Se modifica únicamente la web, y solo cuando el cambio tiene su equivalente aquí o el usuario lo pide. Va en una rama `feat/...` y **no se commitea ni se hace push sin que el usuario lo pida**; el release a producción lo decide él. **La API y la BD no se tocan** sin permiso explícito; si hay que cambiarlas (por ejemplo, exponer una API para Gym), apúntalo en `docs/PLAN.md` y avisa.
 - **Nunca commitees secretos**: Apple ID, contraseñas, tokens, certificados, perfiles de aprovisionamiento, `Xcode.xip`, `.p12`, `.mobileprovision`. Están en `.gitignore`; si añades otro tipo de fichero sensible, ignóralo.
 - **Comentarios en el código: no añadir** salvo que se pidan (misma norma que en el repo web).
-- Commits pequeños y en español, terminados con la línea de atribución que indique el sistema. No commitees ni hagas push si el usuario no lo pide, salvo el commit local inicial.
-- Reporta con honestidad: si algo no se ha podido compilar o probar, dilo. **Nada de lo escrito en Swift ha sido compilado todavía** (no había toolchain al crear el esqueleto).
+- Commits pequeños y en español, terminados con la línea de atribución que indique el sistema. En este repo (remoto `git@github.com:anderdev03/ia-hub-ios.git`, rama `main`) se hace push cuando el usuario lo autoriza para iterar.
+- El código SwiftUI solo compila en el workflow `build-ipa` (runner macOS, lo lanza el usuario con Run workflow). En Linux se prueban `HubCore`, `FinanceKit` y `GymKit` con `swift test`. Antes de subir, revisa a mano que cada fichero importe los módulos que usa y que lo que se usa entre módulos sea `public`.
+- Reporta con honestidad: si algo no se ha podido compilar o probar, dilo.
 
 ## Entorno
 

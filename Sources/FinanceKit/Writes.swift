@@ -174,16 +174,17 @@ public struct TransactionDraft: Equatable, Sendable {
 
     public var isValid: Bool { problem == nil }
 
-    public func makeNew() -> NewTransaction? {
+    public func makeNew(defaultNote: String? = nil) -> NewTransaction? {
         guard isValid, let amount else { return nil }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = defaultNote.flatMap { $0.isEmpty ? nil : $0 }
         return NewTransaction(
             accountId: accountId,
             type: kind.rawValue,
             amount: amount,
             date: day.key,
             categoryId: categoryId.isEmpty ? nil : categoryId,
-            note: trimmed.isEmpty ? nil : trimmed,
+            note: trimmed.isEmpty ? fallback : trimmed,
             transferToAccountId: kind == .transfer ? transferToAccountId : nil
         )
     }

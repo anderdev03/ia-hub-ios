@@ -44,7 +44,7 @@ final class FinanceStore: ObservableObject {
     }
 
     func categoryOptions(for kind: TransactionKind) -> [FinanceCategory] {
-        categories.filter { ($0.type ?? "expense") == kind.rawValue }
+        categories.filter { $0.children.isEmpty && ($0.type ?? "expense") == kind.rawValue }
     }
 }
 

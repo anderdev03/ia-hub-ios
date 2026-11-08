@@ -37,6 +37,18 @@ final class WriteTests: XCTestCase {
         XCTAssertEqual(d.makeNew()?.categoryId, "t1")
     }
 
+    func testEmptyNoteFallsBackToCategoryName() {
+        var d = TransactionDraft(day: today)
+        d.amountText = "5"
+        d.accountId = "a1"
+        d.categoryId = "c1"
+        XCTAssertEqual(d.makeNew(defaultNote: "Comida")?.note, "Comida")
+        XCTAssertNil(d.makeNew()?.note)
+        XCTAssertNil(d.makeNew(defaultNote: "")?.note)
+        d.note = "  Pizza "
+        XCTAssertEqual(d.makeNew(defaultNote: "Comida")?.note, "Pizza")
+    }
+
     func testKeepCategoryDropsOnesFromOtherKind() {
         var d = TransactionDraft(day: today)
         d.categoryId = "gasto"
