@@ -8,6 +8,7 @@ let package = Package(
     ],
     products: [
         .library(name: "IAHub", targets: ["IAHub"]),
+        .library(name: "HubCore", targets: ["HubCore"]),
     ],
     targets: [
         .target(name: "HubCore"),

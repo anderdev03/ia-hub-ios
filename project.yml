@@ -1,0 +1,34 @@
+name: IAHub
+options:
+  bundleIdPrefix: dev.iahub
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  IAHubPackage:
+    path: .
+targets:
+  IAHub:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/IAHub
+    dependencies:
+      - package: IAHubPackage
+        product: HubCore
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: I&A Hub
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.iahub.hub
+        SWIFT_VERSION: "6.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO

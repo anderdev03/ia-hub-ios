@@ -8,3 +8,6 @@ DerivedData/
 *.xcuserstate
 .env
 .env.*
+
+IAHub.xcodeproj/
+build/
