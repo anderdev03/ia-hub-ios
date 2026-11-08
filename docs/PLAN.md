@@ -71,3 +71,10 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [ ] Liquid Glass real: el código usa `glassEffect` solo si el compilador es Swift 6.2+ (Xcode 26) y iOS 26+; si no, material. El workflow elige el Xcode 2x más reciente disponible.
 - [ ] Siguiente: movimientos (lista, filtros, nuevo/editar), cuentas, presupuestos, recurrentes, informe, vivienda; luego widgets, pantalla de bloqueo y notificaciones.
 - Nota API: el JWT dura 60 min y no hay refresco; por eso se guardan credenciales y se reautentica al recibir 401.
+
+## Gym nativo (en curso, con datos de ejemplo)
+
+- [x] `GymKit` (modelos, calendario mensual, `GymRepository`, `MockGymRepository`) con tests.
+- [x] Pantallas nativas con datos de ejemplo: Inicio (calendario, workouts recurrentes, volumen semanal, racha y récords) y Rutinas (lista y detalle). Entrar desde el Hub por "gym beta"; "gym" sigue siendo la web real.
+- [ ] Contrato de API escrito en `docs/GYM-API.md`. Pendiente de autorización para implementarla en `finance-app`.
+- [ ] Sustituir `MockGymRepository` por el cliente real cuando exista la API; después sesión en vivo, progreso y ejercicios.

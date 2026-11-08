@@ -1,18 +1,25 @@
 import Foundation
 
+public enum NativeModule: Sendable, Equatable {
+    case finance
+    case gym
+}
+
 public struct HubApp: Equatable, Sendable, Identifiable {
     public let name: String
     public let url: URL?
-    public let isNative: Bool
+    public let native: NativeModule?
+
+    public var isNative: Bool { native != nil }
 
     public var id: String { name }
     public var isEnabled: Bool { url != nil }
     public var label: String { name.lowercased() }
 
-    public init(name: String, url: URL?, isNative: Bool = false) {
+    public init(name: String, url: URL?, native: NativeModule? = nil) {
         self.name = name
         self.url = url
-        self.isNative = isNative
+        self.native = native
     }
 }
 
@@ -23,8 +30,9 @@ public enum HubCatalog {
     public static let promptSign = "$ "
 
     public static let apps: [HubApp] = [
-        HubApp(name: "Finance", url: URL(string: "https://ia-hub-finance.vercel.app"), isNative: true),
+        HubApp(name: "Finance", url: URL(string: "https://ia-hub-finance.vercel.app"), native: .finance),
         HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app")),
+        HubApp(name: "Gym beta", url: URL(string: "https://ia-hub-gym.vercel.app"), native: .gym),
         HubApp(name: "Habits", url: nil),
     ]
 }

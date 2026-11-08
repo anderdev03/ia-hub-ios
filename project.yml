@@ -17,6 +17,8 @@ targets:
         product: HubCore
       - package: IAHubPackage
         product: FinanceKit
+      - package: IAHubPackage
+        product: GymKit
     info:
       path: build/Info.plist
       properties:
