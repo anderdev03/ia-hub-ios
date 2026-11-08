@@ -12,7 +12,37 @@ final class WriteTests: XCTestCase {
         XCTAssertNil(d.amount)
         d.amountText = "12,5"
         XCTAssertEqual(d.amount, 12.5)
+        XCTAssertEqual(d.problem, "Elige una categoría.")
+        d.categoryId = "c1"
         XCTAssertNil(d.problem)
+    }
+
+    func testCategoryIsRequiredForExpenseAndIncomeButNotTransfer() {
+        var d = TransactionDraft(day: today)
+        d.amountText = "5"
+        d.accountId = "a1"
+        XCTAssertNil(d.makeNew())
+        d.kind = .income
+        XCTAssertEqual(d.problem, "Elige una categoría.")
+        d.categoryId = "c1"
+        XCTAssertEqual(d.makeNew()?.categoryId, "c1")
+        d.kind = .transfer
+        d.transferToAccountId = "a2"
+        XCTAssertNil(d.problem)
+    }
+
+    func testKeepCategoryDropsOnesFromOtherKind() {
+        var d = TransactionDraft(day: today)
+        d.categoryId = "gasto"
+        d.keepCategory(in: ["gasto", "comida"])
+        XCTAssertEqual(d.categoryId, "gasto")
+        d.kind = .income
+        d.keepCategory(in: ["nomina"])
+        XCTAssertEqual(d.categoryId, "")
+        d.categoryId = "nomina"
+        d.kind = .transfer
+        d.keepCategory(in: ["nomina"])
+        XCTAssertEqual(d.categoryId, "")
     }
 
     func testTransferNeedsDifferentDestination() {

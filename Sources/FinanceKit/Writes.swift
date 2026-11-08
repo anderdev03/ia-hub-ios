@@ -160,8 +160,14 @@ public struct TransactionDraft: Equatable, Sendable {
         if kind == .transfer {
             if transferToAccountId.isEmpty { return "Elige la cuenta de destino." }
             if transferToAccountId == accountId { return "El origen y el destino deben ser distintos." }
+        } else if categoryId.isEmpty {
+            return "Elige una categoría."
         }
         return nil
+    }
+
+    public mutating func keepCategory(in options: [String]) {
+        if kind == .transfer || !options.contains(categoryId) { categoryId = "" }
     }
 
     public var isValid: Bool { problem == nil }

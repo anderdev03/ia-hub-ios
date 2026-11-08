@@ -51,7 +51,7 @@ struct TransactionFormView: View {
                         }
                     } else {
                         Picker("Categoría", selection: $draft.categoryId) {
-                            Text("Sin categoría").tag("")
+                            if draft.categoryId.isEmpty { Text("Elegir").tag("") }
                             ForEach(store.categoryOptions(for: draft.kind)) {
                                 Text(store.categoryLabel($0)).tag($0.id)
                             }
@@ -76,6 +76,9 @@ struct TransactionFormView: View {
             }
             .scrollContentBackground(.hidden)
             .background(FinanceBackground())
+            .onChange(of: draft.kind) { _ in
+                draft.keepCategory(in: store.categoryOptions(for: draft.kind).map(\.id))
+            }
             .navigationTitle(editing == nil ? "Nuevo movimiento" : "Editar movimiento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
