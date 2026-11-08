@@ -10,6 +10,18 @@
 - [ ] La UI (`IAHub`) **no está compilada para iOS**: en Linux sus ficheros compilan vacíos por `#if canImport(SwiftUI)`. Hace falta xtool + SDK de iOS.
 - [ ] swiftly avisó de paquetes del sistema recomendados: `sudo apt-get -y install binutils-gold libicu-dev libcurl4-openssl-dev libedit-dev libsqlite3-dev libncurses-dev libpython3-dev libxml2-dev zip` (necesita sudo; por ahora no ha hecho falta).
 
+## Decisión pendiente: cómo distribuir el .ipa
+
+El usuario quiere usar un servicio de sideload (AltStore, Sideloadly o Signulous) y evitar reinstalar cada 7 días.
+
+- Apple ID gratis (AltStore/Sideloadly): caduca a los 7 días. El refresco automático necesita un ordenador con AltServer/Sideloadly en la misma Wi-Fi, y ambos son oficiales solo en Windows/macOS.
+- Cuenta de desarrollador de pago: 1 año.
+- Signulous (de pago): firma con certificado propio, sin ordenador y sin límite de 7 días; si Apple lo revoca hay que volver a firmar.
+- AltStore PAL: solo UE, exige notarización y cuenta de pago.
+- Verificar precios y condiciones actuales antes de decidir; lo anterior es de memoria.
+
+Camino recomendado por tener que trabajar desde Linux: **compilar un .ipa sin firmar en un runner macOS de GitHub Actions** y subirlo al servicio de firma. No necesita `Xcode.xip` ni Apple ID en esta máquina. Requiere repo privado en GitHub (lo crea el usuario) y un `.xcodeproj` o esquema para `xcodebuild`, que hoy no existe. xtool queda como vía de desarrollo rápido opcional.
+
 ## Fase 0 — Toolchain (bloqueante)
 
 - [x] Instalar Swift (`scripts/setup-toolchain.sh`) y verificar `swift --version`.
