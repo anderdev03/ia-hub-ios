@@ -75,6 +75,16 @@ public struct Day: Hashable, Comparable, Sendable {
         return Day(year: y, month: m, day: 1)
     }
 
+    public func addingMonths(_ months: Int) -> Day {
+        let first = firstOfMonth(offset: months)
+        let last = Day.daysInMonth(year: first.year, month: first.month)
+        return Day(year: first.year, month: first.month, day: min(day, last))
+    }
+
+    public static let shortMonthNames = [
+        "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic",
+    ]
+
     public static func daysInMonth(year: Int, month: Int) -> Int {
         switch month {
         case 1, 3, 5, 7, 8, 10, 12: return 31

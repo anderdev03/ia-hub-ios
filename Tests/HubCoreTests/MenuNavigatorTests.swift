@@ -41,9 +41,11 @@ final class MenuNavigatorTests: XCTestCase {
 }
 
 final class CatalogVersionTests: XCTestCase {
-    func testWebAppsHaveVersionAndNativeUseBundle() {
-        let gym = HubCatalog.apps.first { $0.name == "Gym" }
-        XCTAssertEqual(gym?.version, "0.7.0")
-        XCTAssertTrue(HubCatalog.apps.filter { $0.native != nil }.allSatisfy { $0.version == nil })
+    func testEveryEnabledAppShowsTheSameVersionAsItsWebCounterpart() {
+        let apps = HubCatalog.apps
+        XCTAssertTrue(apps.filter(\.isEnabled).allSatisfy { $0.version != nil })
+        XCTAssertEqual(apps.first { $0.name == "Finance" }?.version, HubCatalog.financeVersion)
+        XCTAssertEqual(apps.first { $0.name == "Gym" }?.version, HubCatalog.gymVersion)
+        XCTAssertEqual(apps.first { $0.name == "Gym beta" }?.version, apps.first { $0.name == "Gym" }?.version)
     }
 }

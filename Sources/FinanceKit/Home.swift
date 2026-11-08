@@ -8,6 +8,13 @@ public struct Patrimony: Equatable, Sendable {
 
     public var total: Double { liquid + investment }
 
+    public var liquidPercent: Double { total > 0 ? liquid / total * 100 : 0 }
+    public var investmentPercent: Double { total > 0 ? investment / total * 100 : 0 }
+
+    public func reserve(pendingExpense: Double?) -> Double? {
+        pendingExpense.map { liquid - $0 }
+    }
+
     public init(liquid: Double, investment: Double, propertyPaid: Double, propertyRemaining: Double?) {
         self.liquid = liquid
         self.investment = investment
@@ -35,8 +42,24 @@ public struct HomeSnapshot: Equatable, Sendable {
     public let weekTransactions: [FinanceTransaction]
     public let totals: Totals
     public let property: PropertyTotals?
+    public let recurring: RecurringResponse?
+    public let budgets: [Budget]
 
     public var patrimony: Patrimony { Patrimony(accounts: accounts, property: property) }
+
+    public var pendingRecurringExpense: Double? {
+        recurring.map { response in
+            response.items.filter { $0.payment == nil && $0.type == "expense" }.reduce(0) { $0 + $1.amount }
+        }
+    }
+
+    public var reserve: Double? { patrimony.reserve(pendingExpense: pendingRecurringExpense) }
+
+    public var budgetAlerts: [Budget] { BudgetRules.alerts(budgets) }
+
+    public var recurringSummary: RecurringSummary? {
+        recurring.map { RecurringSummary(items: $0.items, month: $0.month, today: today) }
+    }
 
     public var activity: ActivityChartData {
         Activity.build(range: range, transactions: transactions, weekTransactions: weekTransactions, today: today)
@@ -85,6 +108,8 @@ extension FinanceClient {
         async let property = self.propertyTotalsOrNil()
         async let week = self.transactions(from: monday.key, to: sunday.key, page: 1)
         async let first = self.transactions(from: from, to: to, page: 1)
+        async let recurring = self.recurringOrNil()
+        async let budgets = self.currentBudgetsOrEmpty()
 
         let firstPage = try await first
         var all = firstPage.items
@@ -109,12 +134,22 @@ extension FinanceClient {
             transactions: all,
             weekTransactions: try await week.items,
             totals: try await totals,
-            property: await property
+            property: await property,
+            recurring: await recurring,
+            budgets: await budgets
         )
     }
 
     func categoriesOrEmpty() async -> [FinanceCategory] {
         (try? await categories()) ?? []
+    }
+
+    func recurringOrNil() async -> RecurringResponse? {
+        try? await recurring()
+    }
+
+    func currentBudgetsOrEmpty() async -> [Budget] {
+        (try? await currentBudgets()) ?? []
     }
 
     func propertyTotalsOrNil() async -> PropertyTotals? {

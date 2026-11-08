@@ -33,6 +33,12 @@ public struct NewTransaction: Encodable, Equatable, Sendable {
     public let categoryId: String?
     public let note: String?
     public let transferToAccountId: String?
+    public let isRecurring: Bool?
+    public let recurrence: String?
+    public let estimated: Bool?
+    public let parentId: String?
+    public let propertyId: String?
+    public let propertyPhase: String?
 
     public init(
         accountId: String,
@@ -41,7 +47,13 @@ public struct NewTransaction: Encodable, Equatable, Sendable {
         date: String,
         categoryId: String? = nil,
         note: String? = nil,
-        transferToAccountId: String? = nil
+        transferToAccountId: String? = nil,
+        isRecurring: Bool? = nil,
+        recurrence: String? = nil,
+        estimated: Bool? = nil,
+        parentId: String? = nil,
+        propertyId: String? = nil,
+        propertyPhase: String? = nil
     ) {
         self.accountId = accountId
         self.type = type
@@ -50,6 +62,12 @@ public struct NewTransaction: Encodable, Equatable, Sendable {
         self.categoryId = categoryId
         self.note = note
         self.transferToAccountId = transferToAccountId
+        self.isRecurring = isRecurring
+        self.recurrence = recurrence
+        self.estimated = estimated
+        self.parentId = parentId
+        self.propertyId = propertyId
+        self.propertyPhase = propertyPhase
     }
 }
 
@@ -134,6 +152,9 @@ public struct TransactionDraft: Equatable, Sendable {
     public var note = ""
     public var day: Day
     public var hasTransferCategories = false
+    public var isRecurring = false
+    public var recurrence = "monthly"
+    public var estimated = false
 
     public init(day: Day) {
         self.day = day
@@ -185,7 +206,10 @@ public struct TransactionDraft: Equatable, Sendable {
             date: day.key,
             categoryId: categoryId.isEmpty ? nil : categoryId,
             note: trimmed.isEmpty ? fallback : trimmed,
-            transferToAccountId: kind == .transfer ? transferToAccountId : nil
+            transferToAccountId: kind == .transfer ? transferToAccountId : nil,
+            isRecurring: isRecurring,
+            recurrence: isRecurring ? recurrence : nil,
+            estimated: isRecurring ? estimated : false
         )
     }
 

@@ -56,13 +56,6 @@ struct TerminalView: View {
         }
     }
 
-    private func displayVersion(_ app: HubApp) -> String? {
-        if app.native != nil {
-            return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        }
-        return app.version
-    }
-
     private func row(index: Int, app: HubApp) -> some View {
         let active = navigator.isActive(index)
         return Button {
@@ -76,7 +69,7 @@ struct TerminalView: View {
                     .offset(x: active ? 3 : 0)
                 Text(app.label)
                     .foregroundColor(app.isEnabled ? (active ? Theme.fg : Theme.muted) : Theme.dim)
-                if let version = displayVersion(app) {
+                if let version = app.version {
                     Text("v\(version)")
                         .font(Theme.monoSmall)
                         .foregroundColor(Theme.dim)
