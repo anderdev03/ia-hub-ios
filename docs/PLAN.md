@@ -5,12 +5,15 @@
 - [x] Repo local creado (`git init`), sin remoto. No es un fork; empieza limpio.
 - [x] Esqueleto SwiftPM con `HubCore` (lógica), `IAHub` (UI SwiftUI) y tests.
 - [x] UI del Hub escrita (prompt tecleado, cursor, menú, web embebida).
-- [ ] **Nada compilado todavía**: no había Swift en la máquina.
+- [x] Swift 6.4.2 instalado con swiftly (`~/.local/share/swiftly`, sin tocar el perfil de shell). Para usarlo: `export PATH="$HOME/.local/share/swiftly/bin:$PATH"`.
+- [x] `HubCore` compila y `swift test --filter HubCoreTests` pasa (5 tests) en Linux.
+- [ ] La UI (`IAHub`) **no está compilada para iOS**: en Linux sus ficheros compilan vacíos por `#if canImport(SwiftUI)`. Hace falta xtool + SDK de iOS.
+- [ ] swiftly avisó de paquetes del sistema recomendados: `sudo apt-get -y install binutils-gold libicu-dev libcurl4-openssl-dev libedit-dev libsqlite3-dev libncurses-dev libpython3-dev libxml2-dev zip` (necesita sudo; por ahora no ha hecho falta).
 
 ## Fase 0 — Toolchain (bloqueante)
 
-- [ ] Instalar Swift (`scripts/setup-toolchain.sh`) y verificar `swift --version`.
-- [ ] `swift build --target HubCore` y `swift test --filter HubCoreTests` en verde.
+- [x] Instalar Swift (`scripts/setup-toolchain.sh`) y verificar `swift --version`.
+- [x] `swift build --target HubCore` y `swift test --filter HubCoreTests` en verde.
 - [ ] Instalar xtool.
 - [ ] (usuario) `Xcode.xip` + Apple ID -> `xtool setup`.
 - [ ] (usuario) iPhone conectado y en modo desarrollador.
