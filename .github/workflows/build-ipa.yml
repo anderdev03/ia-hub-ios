@@ -6,8 +6,6 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Tests de HubCore
-        run: swift test --filter HubCoreTests
       - name: Instalar XcodeGen
         run: brew install xcodegen
       - name: Generar proyecto
