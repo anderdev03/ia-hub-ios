@@ -1,0 +1,200 @@
+import Foundation
+
+public struct TransactionFilter: Equatable, Sendable {
+    public var from: String?
+    public var to: String?
+    public var accountId: String?
+    public var type: String?
+    public var categoryId: String?
+    public var search: String?
+
+    public init(
+        from: String? = nil,
+        to: String? = nil,
+        accountId: String? = nil,
+        type: String? = nil,
+        categoryId: String? = nil,
+        search: String? = nil
+    ) {
+        self.from = from
+        self.to = to
+        self.accountId = accountId
+        self.type = type
+        self.categoryId = categoryId
+        self.search = search
+    }
+}
+
+public struct NewTransaction: Encodable, Equatable, Sendable {
+    public let accountId: String
+    public let type: String
+    public let amount: Double
+    public let date: String
+    public let categoryId: String?
+    public let note: String?
+    public let transferToAccountId: String?
+
+    public init(
+        accountId: String,
+        type: String,
+        amount: Double,
+        date: String,
+        categoryId: String? = nil,
+        note: String? = nil,
+        transferToAccountId: String? = nil
+    ) {
+        self.accountId = accountId
+        self.type = type
+        self.amount = amount
+        self.date = date
+        self.categoryId = categoryId
+        self.note = note
+        self.transferToAccountId = transferToAccountId
+    }
+}
+
+public struct TransactionChanges: Encodable, Equatable, Sendable {
+    public var accountId: String?
+    public var type: String?
+    public var amount: Double?
+    public var date: String?
+    public var categoryId: String?
+    public var note: String?
+    public var transferToAccountId: String?
+
+    public init(
+        accountId: String? = nil,
+        type: String? = nil,
+        amount: Double? = nil,
+        date: String? = nil,
+        categoryId: String? = nil,
+        note: String? = nil,
+        transferToAccountId: String? = nil
+    ) {
+        self.accountId = accountId
+        self.type = type
+        self.amount = amount
+        self.date = date
+        self.categoryId = categoryId
+        self.note = note
+        self.transferToAccountId = transferToAccountId
+    }
+}
+
+public struct NewAccount: Encodable, Equatable, Sendable {
+    public let name: String
+    public let type: String
+    public let entity: String?
+    public let balance: Double
+
+    public init(name: String, type: String, entity: String? = nil, balance: Double = 0) {
+        self.name = name
+        self.type = type
+        self.entity = entity
+        self.balance = balance
+    }
+}
+
+public struct AccountChanges: Encodable, Equatable, Sendable {
+    public var name: String?
+    public var type: String?
+    public var entity: String?
+    public var isArchived: Bool?
+
+    public init(name: String? = nil, type: String? = nil, entity: String? = nil, isArchived: Bool? = nil) {
+        self.name = name
+        self.type = type
+        self.entity = entity
+        self.isArchived = isArchived
+    }
+}
+
+public enum TransactionKind: String, CaseIterable, Identifiable, Sendable {
+    case expense
+    case income
+    case transfer
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .expense: return "Gasto"
+        case .income: return "Ingreso"
+        case .transfer: return "Transferencia"
+        }
+    }
+}
+
+public struct TransactionDraft: Equatable, Sendable {
+    public var kind: TransactionKind = .expense
+    public var amountText = ""
+    public var accountId = ""
+    public var transferToAccountId = ""
+    public var categoryId = ""
+    public var note = ""
+    public var day: Day
+
+    public init(day: Day) {
+        self.day = day
+    }
+
+    public init(editing tx: FinanceTransaction) {
+        kind = TransactionKind(rawValue: tx.type) ?? .expense
+        amountText = Self.format(tx.amount)
+        accountId = tx.accountId
+        transferToAccountId = tx.transferToAccountId ?? ""
+        categoryId = tx.categoryId ?? ""
+        note = tx.note ?? ""
+        day = Day(key: tx.date) ?? Day.today()
+    }
+
+    public var amount: Double? {
+        let cleaned = amountText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(cleaned), value > 0, value.isFinite else { return nil }
+        return (value * 100).rounded() / 100
+    }
+
+    public var problem: String? {
+        if amount == nil { return "Introduce un importe mayor que 0." }
+        if accountId.isEmpty { return "Elige una cuenta." }
+        if kind == .transfer {
+            if transferToAccountId.isEmpty { return "Elige la cuenta de destino." }
+            if transferToAccountId == accountId { return "El origen y el destino deben ser distintos." }
+        }
+        return nil
+    }
+
+    public var isValid: Bool { problem == nil }
+
+    public func makeNew() -> NewTransaction? {
+        guard isValid, let amount else { return nil }
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return NewTransaction(
+            accountId: accountId,
+            type: kind.rawValue,
+            amount: amount,
+            date: day.key,
+            categoryId: kind == .transfer || categoryId.isEmpty ? nil : categoryId,
+            note: trimmed.isEmpty ? nil : trimmed,
+            transferToAccountId: kind == .transfer ? transferToAccountId : nil
+        )
+    }
+
+    public func makeChanges() -> TransactionChanges? {
+        guard isValid, let amount else { return nil }
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TransactionChanges(
+            accountId: accountId,
+            type: kind.rawValue,
+            amount: amount,
+            date: day.key,
+            categoryId: kind == .transfer || categoryId.isEmpty ? nil : categoryId,
+            note: trimmed,
+            transferToAccountId: kind == .transfer ? transferToAccountId : nil
+        )
+    }
+
+    static func format(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(format: "%.2f", value)
+    }
+}

@@ -69,7 +69,8 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] Pantallas: login (credenciales en Keychain), home con patrimonio, rangos, resumen, gráfica de actividad y últimos movimientos; privacidad; abrir versión web.
 - [ ] Compilar la UI nueva en CI y revisar en el iPhone (nunca se ha compilado).
 - [ ] Liquid Glass real: el código usa `glassEffect` solo si el compilador es Swift 6.2+ (Xcode 26) y iOS 26+; si no, material. El workflow elige el Xcode 2x más reciente disponible.
-- [ ] Siguiente: movimientos (lista, filtros, nuevo/editar), cuentas, presupuestos, recurrentes, informe, vivienda; luego widgets, pantalla de bloqueo y notificaciones.
+- [x] Movimientos (mes, filtro por tipo, búsqueda, nuevo/editar/eliminar), Cuentas (alta, edición, archivar, eliminar) y Presupuestos (lectura por mes), con pestañas. Sin compilar aún en CI.
+- [ ] Siguiente: recurrentes, informe mensual, vivienda, categorías, edición de presupuestos; luego widgets, pantalla de bloqueo y notificaciones.
 - Nota API: el JWT dura 60 min y no hay refresco; por eso se guardan credenciales y se reautentica al recibir 401.
 
 ## Gym nativo (en curso, con datos de ejemplo)

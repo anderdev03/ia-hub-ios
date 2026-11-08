@@ -3,21 +3,29 @@ import SwiftUI
 import Charts
 import FinanceKit
 
+private struct HomeLoadKey: Hashable {
+    let range: HomeRange
+    let revision: Int
+}
+
 struct HomeView: View {
+    @ObservedObject var store: FinanceStore
     @StateObject private var model: HomeViewModel
     @AppStorage("finance.hidden") private var hidden = false
+    @State private var showNew = false
 
     let onClose: () -> Void
     let onOpenWeb: () -> Void
     let onLogout: () -> Void
 
     init(
-        client: FinanceClient,
+        store: FinanceStore,
         onClose: @escaping () -> Void,
         onOpenWeb: @escaping () -> Void,
         onLogout: @escaping () -> Void
     ) {
-        _model = StateObject(wrappedValue: HomeViewModel(client: client, onUnauthorized: onLogout))
+        self.store = store
+        _model = StateObject(wrappedValue: HomeViewModel(client: store.client, onUnauthorized: onLogout))
         self.onClose = onClose
         self.onOpenWeb = onOpenWeb
         self.onLogout = onLogout
@@ -53,7 +61,8 @@ struct HomeView: View {
             }
             .refreshable { await model.load() }
         }
-        .task(id: model.range) { await model.load() }
+        .task(id: HomeLoadKey(range: model.range, revision: store.revision)) { await model.load() }
+        .sheet(isPresented: $showNew) { TransactionFormView(store: store) }
     }
 
     private var header: some View {
@@ -75,6 +84,14 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button { showNew = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 40, height: 40)
+                    .glassCapsule()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nuevo movimiento")
             Button { hidden.toggle() } label: {
                 Image(systemName: hidden ? "eye.slash" : "eye")
                     .font(.system(size: 15, weight: .semibold))

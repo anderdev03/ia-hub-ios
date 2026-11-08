@@ -35,7 +35,15 @@ final class MenuNavigatorTests: XCTestCase {
     }
 
     func testCatalogLabelsAreLowercase() {
-        XCTAssertEqual(HubCatalog.apps.map(\.label), ["finance", "gym", "habits"])
-        XCTAssertFalse(HubCatalog.apps[2].isEnabled)
+        XCTAssertEqual(HubCatalog.apps.map(\.label), ["finance", "gym", "gym beta", "habits"])
+        XCTAssertFalse(HubCatalog.apps[3].isEnabled)
+    }
+}
+
+final class CatalogVersionTests: XCTestCase {
+    func testWebAppsHaveVersionAndNativeUseBundle() {
+        let gym = HubCatalog.apps.first { $0.name == "Gym" }
+        XCTAssertEqual(gym?.version, "0.7.0")
+        XCTAssertTrue(HubCatalog.apps.filter { $0.native != nil }.allSatisfy { $0.version == nil })
     }
 }

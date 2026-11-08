@@ -1,0 +1,113 @@
+import XCTest
+@testable import FinanceKit
+
+final class WriteTests: XCTestCase {
+    private let today = Day(key: "2026-11-08")!
+
+    func testDraftRejectsEmptyAndNegativeAmounts() {
+        var d = TransactionDraft(day: today)
+        d.accountId = "a1"
+        XCTAssertNotNil(d.problem)
+        d.amountText = "-5"
+        XCTAssertNil(d.amount)
+        d.amountText = "12,5"
+        XCTAssertEqual(d.amount, 12.5)
+        XCTAssertNil(d.problem)
+    }
+
+    func testTransferNeedsDifferentDestination() {
+        var d = TransactionDraft(day: today)
+        d.kind = .transfer
+        d.amountText = "10"
+        d.accountId = "a1"
+        XCTAssertEqual(d.problem, "Elige la cuenta de destino.")
+        d.transferToAccountId = "a1"
+        XCTAssertEqual(d.problem, "El origen y el destino deben ser distintos.")
+        d.transferToAccountId = "a2"
+        XCTAssertNil(d.problem)
+        let new = d.makeNew()
+        XCTAssertEqual(new?.transferToAccountId, "a2")
+        XCTAssertNil(new?.categoryId)
+    }
+
+    func testNewTransactionEncodesSnakeCaseAndOmitsNils() throws {
+        var d = TransactionDraft(day: today)
+        d.amountText = "9.99"
+        d.accountId = "a1"
+        d.categoryId = "c1"
+        let data = try FinanceClient.encode(d.makeNew()!)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["account_id"] as? String, "a1")
+        XCTAssertEqual(json["category_id"] as? String, "c1")
+        XCTAssertEqual(json["date"] as? String, "2026-11-08")
+        XCTAssertNil(json["note"])
+        XCTAssertNil(json["transfer_to_account_id"])
+    }
+
+    func testEditingDraftRoundTrip() {
+        let tx = FinanceTransaction(id: "t", accountId: "a1", type: "income", amount: 120, date: "2026-10-30T00:00:00", categoryId: "c2", note: "Nómina")
+        let d = TransactionDraft(editing: tx)
+        XCTAssertEqual(d.kind, .income)
+        XCTAssertEqual(d.amountText, "120")
+        XCTAssertEqual(d.day.key, "2026-10-30")
+        XCTAssertEqual(d.makeChanges()?.note, "Nómina")
+    }
+
+    func testSectionsGroupByDayAndSkipSplits() {
+        let items = [
+            FinanceTransaction(id: "1", accountId: "a", type: "expense", amount: 10, date: "2026-11-08"),
+            FinanceTransaction(id: "2", accountId: "a", type: "income", amount: 50, date: "2026-11-08T09:00:00"),
+            FinanceTransaction(id: "3", accountId: "a", type: "expense", amount: 5, date: "2026-11-07"),
+            FinanceTransaction(id: "4", accountId: "a", type: "expense", amount: 99, date: "2026-11-07", splitOf: "1"),
+        ]
+        let sections = TransactionList.sections(items)
+        XCTAssertEqual(sections.map(\.day.key), ["2026-11-08", "2026-11-07"])
+        XCTAssertEqual(sections[0].net, 40)
+        XCTAssertEqual(sections[1].items.count, 1)
+        XCTAssertEqual(TransactionList.dayTitle(sections[0].day, today: today), "Hoy")
+        XCTAssertEqual(TransactionList.dayTitle(sections[1].day, today: today), "Ayer")
+        XCTAssertEqual(TransactionList.dayTitle(Day(key: "2026-11-02")!, today: today), "lun 2 nov")
+    }
+
+    func testMonthBounds() {
+        XCTAssertEqual(TransactionList.monthBounds(Day(key: "2026-02-10")!).to, "2026-02-28")
+        XCTAssertEqual(TransactionList.monthBounds(Day(key: "2026-11-10")!).from, "2026-11-01")
+    }
+
+    func testCategoryTreeFlatten() throws {
+        let json = """
+        [{"id":"p","name":"Casa","parent_category_id":null,"type":"expense","children":[{"id":"c","name":"Luz","parent_category_id":"p","type":"expense","children":[]}]}]
+        """
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let tree = try decoder.decode([FinanceCategory].self, from: Data(json.utf8))
+        XCTAssertEqual(FinanceCategory.flatten(tree).map(\.id), ["p", "c"])
+    }
+
+    func testBudgetDecodes() throws {
+        let json = #"{"id":null,"category_id":"c","category_name":"Comida","alias":null,"amount":300,"period":"monthly","period_key":"2026-11","inherited":true,"spent":120.5,"remaining":179.5,"progress":0.402,"over":false}"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let b = try decoder.decode(Budget.self, from: Data(json.utf8))
+        XCTAssertEqual(b.title, "Comida")
+        XCTAssertEqual(b.identity, "c:2026-11")
+        XCTAssertTrue(b.inherited)
+    }
+
+    func testUpdateSendsPutWithBody() async throws {
+        let mock = MockTransport([
+            HTTPResponse(status: 200, data: Data(#"{"access_token":"T","user":{"id":"u","email":"e","name":"n"}}"#.utf8)),
+            HTTPResponse(status: 200, data: Data(#"{"id":"t","account_id":"a","type":"expense","amount":3,"date":"2026-11-08T00:00:00"}"#.utf8)),
+            HTTPResponse(status: 204, data: Data()),
+        ])
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: mock)
+        _ = try await client.login(Credentials(email: "e", password: "p"))
+        let tx = try await client.updateTransaction(id: "t", changes: TransactionChanges(amount: 3))
+        XCTAssertEqual(tx.amount, 3)
+        try await client.deleteTransaction(id: "t")
+        XCTAssertEqual(mock.requests[1].method, "PUT")
+        XCTAssertEqual(mock.requests[1].headers["Content-Type"], "application/json")
+        XCTAssertEqual(mock.requests[2].method, "DELETE")
+        XCTAssertEqual(mock.requests[2].url.path, "/api/v1/transactions/t")
+    }
+}

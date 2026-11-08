@@ -90,16 +90,47 @@ public struct Account: Codable, Identifiable, Equatable, Sendable {
 public struct FinanceCategory: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
+    public let parentCategoryId: String?
     public let icon: String?
     public let color: String?
     public let type: String?
+    public let children: [FinanceCategory]
 
-    public init(id: String, name: String, icon: String? = nil, color: String? = nil, type: String? = nil) {
+    public init(
+        id: String,
+        name: String,
+        parentCategoryId: String? = nil,
+        icon: String? = nil,
+        color: String? = nil,
+        type: String? = nil,
+        children: [FinanceCategory] = []
+    ) {
         self.id = id
         self.name = name
+        self.parentCategoryId = parentCategoryId
         self.icon = icon
         self.color = color
         self.type = type
+        self.children = children
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, parentCategoryId, icon, color, type, children
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        parentCategoryId = try c.decodeIfPresent(String.self, forKey: .parentCategoryId)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        color = try c.decodeIfPresent(String.self, forKey: .color)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        children = try c.decodeIfPresent([FinanceCategory].self, forKey: .children) ?? []
+    }
+
+    public static func flatten(_ roots: [FinanceCategory]) -> [FinanceCategory] {
+        roots.flatMap { [$0] + flatten($0.children) }
     }
 }
 
@@ -218,4 +249,62 @@ public struct PropertyTotals: Codable, Equatable, Sendable {
 
 public struct PropertyDetail: Codable, Equatable, Sendable {
     public let totals: PropertyTotals
+}
+
+public struct Budget: Decodable, Identifiable, Equatable, Sendable {
+    public let id: String?
+    public let categoryId: String
+    public let categoryName: String
+    public let alias: String?
+    public let amount: Double
+    public let period: String
+    public let periodKey: String
+    public let inherited: Bool
+    public let spent: Double
+    public let remaining: Double
+    public let progress: Double
+    public let over: Bool
+
+    public var identity: String { id ?? "\(categoryId):\(periodKey)" }
+
+    public var title: String { (alias?.isEmpty == false ? alias : nil) ?? categoryName }
+
+    enum CodingKeys: String, CodingKey {
+        case id, categoryId, categoryName, alias, amount, period, periodKey, inherited, spent, remaining, progress, over
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id)
+        categoryId = try c.decode(String.self, forKey: .categoryId)
+        categoryName = try c.decodeIfPresent(String.self, forKey: .categoryName) ?? ""
+        alias = try c.decodeIfPresent(String.self, forKey: .alias)
+        amount = try c.decodeIfPresent(Double.self, forKey: .amount) ?? 0
+        period = try c.decodeIfPresent(String.self, forKey: .period) ?? "monthly"
+        periodKey = try c.decodeIfPresent(String.self, forKey: .periodKey) ?? ""
+        inherited = try c.decodeIfPresent(Bool.self, forKey: .inherited) ?? false
+        spent = try c.decodeIfPresent(Double.self, forKey: .spent) ?? 0
+        remaining = try c.decodeIfPresent(Double.self, forKey: .remaining) ?? 0
+        progress = try c.decodeIfPresent(Double.self, forKey: .progress) ?? 0
+        over = try c.decodeIfPresent(Bool.self, forKey: .over) ?? false
+    }
+
+    public init(
+        id: String?, categoryId: String, categoryName: String, alias: String? = nil, amount: Double,
+        period: String = "monthly", periodKey: String = "", inherited: Bool = false,
+        spent: Double, remaining: Double, progress: Double, over: Bool
+    ) {
+        self.id = id
+        self.categoryId = categoryId
+        self.categoryName = categoryName
+        self.alias = alias
+        self.amount = amount
+        self.period = period
+        self.periodKey = periodKey
+        self.inherited = inherited
+        self.spent = spent
+        self.remaining = remaining
+        self.progress = progress
+        self.over = over
+    }
 }

@@ -11,13 +11,8 @@ public struct MonthCell: Identifiable, Equatable, Sendable {
 
 public enum MonthGrid {
     public static let weekdayLabels = ["L", "M", "X", "J", "V", "S", "D"]
-    public static let monthNames = [
-        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-    ]
-
     public static func title(for month: Day) -> String {
-        "\(monthNames[month.month - 1]) \(month.year)"
+        month.monthTitle
     }
 
     public static func weeks(month: Day, today: Day, sessions: [CalendarSession]) -> [[MonthCell]] {

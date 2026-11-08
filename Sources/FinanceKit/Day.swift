@@ -88,4 +88,21 @@ public struct Day: Hashable, Comparable, Sendable {
     public static func < (lhs: Day, rhs: Day) -> Bool {
         lhs.ordinal < rhs.ordinal
     }
+
+    public init(date: Date, timeZone: TimeZone = TimeZone(identifier: "Europe/Madrid") ?? .current) {
+        self = Day.today(now: date, timeZone: timeZone)
+    }
+
+    public func date(timeZone: TimeZone = TimeZone(identifier: "Europe/Madrid") ?? .current) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? Date()
+    }
+
+    public static let monthNames = [
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+    ]
+
+    public var monthTitle: String { "\(Day.monthNames[month - 1]) \(year)" }
 }

@@ -41,17 +41,29 @@ public actor FinanceClient {
         try await get("/accounts")
     }
 
-    public func categories() async throws -> [FinanceCategory] {
+    public func categoryTree() async throws -> [FinanceCategory] {
         try await get("/categories")
     }
 
+    public func categories() async throws -> [FinanceCategory] {
+        FinanceCategory.flatten(try await categoryTree())
+    }
+
     public func transactions(from: String?, to: String?, page: Int, pageSize: Int = 200) async throws -> TransactionPage {
+        try await transactionPage(filter: TransactionFilter(from: from, to: to), page: page, pageSize: pageSize)
+    }
+
+    public func transactionPage(filter: TransactionFilter, page: Int, pageSize: Int = 200) async throws -> TransactionPage {
         var query = [
             URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "page_size", value: String(pageSize)),
         ]
-        if let from { query.append(URLQueryItem(name: "date_from", value: from)) }
-        if let to { query.append(URLQueryItem(name: "date_to", value: to)) }
+        if let v = filter.from { query.append(URLQueryItem(name: "date_from", value: v)) }
+        if let v = filter.to { query.append(URLQueryItem(name: "date_to", value: v)) }
+        if let v = filter.accountId { query.append(URLQueryItem(name: "account_id", value: v)) }
+        if let v = filter.type { query.append(URLQueryItem(name: "type", value: v)) }
+        if let v = filter.categoryId { query.append(URLQueryItem(name: "category_id", value: v)) }
+        if let v = filter.search, !v.isEmpty { query.append(URLQueryItem(name: "search", value: v)) }
         return try await get("/transactions", query: query)
     }
 
@@ -66,23 +78,73 @@ public actor FinanceClient {
         try await get("/property")
     }
 
-    func get<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
-        let first = try await perform(path, query: query)
-        if first.status == 401, let creds = credentials {
-            _ = try await login(creds)
-            let second = try await perform(path, query: query)
-            try Self.check(second)
-            return try Self.decode(second.data)
-        }
-        try Self.check(first)
-        return try Self.decode(first.data)
+    public func budgets(year: Int, month: Int) async throws -> [Budget] {
+        try await get(
+            "/budgets",
+            query: [URLQueryItem(name: "year", value: String(year)), URLQueryItem(name: "month", value: String(month))]
+        )
     }
 
-    private func perform(_ path: String, query: [URLQueryItem]) async throws -> HTTPResponse {
+    @discardableResult
+    public func createTransaction(_ new: NewTransaction) async throws -> FinanceTransaction {
+        try await send("POST", "/transactions", body: Self.encode(new))
+    }
+
+    @discardableResult
+    public func updateTransaction(id: String, changes: TransactionChanges) async throws -> FinanceTransaction {
+        try await send("PUT", "/transactions/\(id)", body: Self.encode(changes))
+    }
+
+    public func deleteTransaction(id: String) async throws {
+        try await sendVoid("DELETE", "/transactions/\(id)")
+    }
+
+    @discardableResult
+    public func createAccount(_ new: NewAccount) async throws -> Account {
+        try await send("POST", "/accounts", body: Self.encode(new))
+    }
+
+    @discardableResult
+    public func updateAccount(id: String, changes: AccountChanges) async throws -> Account {
+        try await send("PUT", "/accounts/\(id)", body: Self.encode(changes))
+    }
+
+    public func deleteAccount(id: String) async throws {
+        try await sendVoid("DELETE", "/accounts/\(id)")
+    }
+
+    func get<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let response = try await execute("GET", path, query: query, body: nil)
+        try Self.check(response)
+        return try Self.decode(response.data)
+    }
+
+    func send<T: Decodable & Sendable>(_ method: String, _ path: String, body: Data?) async throws -> T {
+        let response = try await execute(method, path, query: [], body: body)
+        try Self.check(response)
+        return try Self.decode(response.data)
+    }
+
+    func sendVoid(_ method: String, _ path: String, body: Data? = nil) async throws {
+        let response = try await execute(method, path, query: [], body: body)
+        try Self.check(response)
+    }
+
+    private func execute(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
+        let first = try await perform(method, path, query: query, body: body)
+        if first.status == 401, let creds = credentials {
+            _ = try await login(creds)
+            return try await perform(method, path, query: query, body: body)
+        }
+        return first
+    }
+
+    private func perform(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
         var headers = ["Accept": "application/json"]
+        if body != nil { headers["Content-Type"] = "application/json" }
         if let token { headers["Authorization"] = "Bearer \(token)" }
         return try await transport.send(
-            HTTPRequest(method: "GET", url: makeURL(path, query: query), headers: headers)
+            HTTPRequest(method: method, url: makeURL(path, query: query), headers: headers, body: body)
         )
     }
 
@@ -90,6 +152,12 @@ public actor FinanceClient {
         var components = URLComponents(string: baseURL.absoluteString + path) ?? URLComponents()
         if !query.isEmpty { components.queryItems = query }
         return components.url ?? baseURL
+    }
+
+    static func encode<T: Encodable>(_ value: T) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return try encoder.encode(value)
     }
 
     static func check(_ response: HTTPResponse) throws {

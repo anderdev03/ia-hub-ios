@@ -9,6 +9,7 @@ public struct HubApp: Equatable, Sendable, Identifiable {
     public let name: String
     public let url: URL?
     public let native: NativeModule?
+    public let version: String?
 
     public var isNative: Bool { native != nil }
 
@@ -16,10 +17,11 @@ public struct HubApp: Equatable, Sendable, Identifiable {
     public var isEnabled: Bool { url != nil }
     public var label: String { name.lowercased() }
 
-    public init(name: String, url: URL?, native: NativeModule? = nil) {
+    public init(name: String, url: URL?, native: NativeModule? = nil, version: String? = nil) {
         self.name = name
         self.url = url
         self.native = native
+        self.version = version
     }
 }
 
@@ -31,7 +33,7 @@ public enum HubCatalog {
 
     public static let apps: [HubApp] = [
         HubApp(name: "Finance", url: URL(string: "https://ia-hub-finance.vercel.app"), native: .finance),
-        HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app")),
+        HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app"), version: "0.7.0"),
         HubApp(name: "Gym beta", url: URL(string: "https://ia-hub-gym.vercel.app"), native: .gym),
         HubApp(name: "Habits", url: nil),
     ]
