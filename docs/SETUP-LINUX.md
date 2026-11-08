@@ -8,7 +8,7 @@
 |---|---|---|
 | Swift toolchain en Linux | agente | `scripts/setup-toolchain.sh` (swiftly) |
 | xtool | agente | binario/AppImage de https://github.com/xtool-org/xtool/releases |
-| `Xcode.xip` | **usuario** | se descarga de https://developer.apple.com/download/all/ con Apple ID (gratis). ~3 GB. |
+| `Xcode.xip` | **usuario** | solo hace falta para la vía xtool, no para la de CI. Descargar iniciando sesión en developer.apple.com (sección Downloads / More Downloads; la URL cambia, la `download/all` daba 404). ~3 GB. |
 | Apple ID | **usuario** | gratuito vale; los certificados caducan a los **7 días** (hay que reinstalar). Con cuenta de pago (99 USD/año) duran 1 año. |
 | iPhone por USB | **usuario** | con "Modo desarrollador" activado (Ajustes > Privacidad y seguridad). |
 | `usbmuxd` / `libimobiledevice` | agente (puede necesitar sudo) | para hablar con el iPhone |
