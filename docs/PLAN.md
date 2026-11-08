@@ -60,3 +60,14 @@ La fase 1 ya abre las webs en un `WKWebView` con almacén de datos persistente. 
 - [ ] Conectar el iPhone y activar el modo desarrollador.
 - [ ] Crear el repo remoto en GitHub (privado) si se quiere subir.
 - [ ] Decidir nombre y bundle ID definitivos.
+
+## Finance nativo (en curso)
+
+Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pantalla a pantalla y lo no migrado se abre en la web. La API FastAPI y la BD no se tocan (`finance-app` es solo lectura).
+
+- [x] `FinanceKit` (Foundation, probado en Linux): modelos, cliente con JWT y reinicio de sesión en 401, rangos y datos de la gráfica, patrimonio. 16 tests.
+- [x] Pantallas: login (credenciales en Keychain), home con patrimonio, rangos, resumen, gráfica de actividad y últimos movimientos; privacidad; abrir versión web.
+- [ ] Compilar la UI nueva en CI y revisar en el iPhone (nunca se ha compilado).
+- [ ] Liquid Glass real: el código usa `glassEffect` solo si el compilador es Swift 6.2+ (Xcode 26) y iOS 26+; si no, material. El workflow elige el Xcode 2x más reciente disponible.
+- [ ] Siguiente: movimientos (lista, filtros, nuevo/editar), cuentas, presupuestos, recurrentes, informe, vivienda; luego widgets, pantalla de bloqueo y notificaciones.
+- Nota API: el JWT dura 60 min y no hay refresco; por eso se guardan credenciales y se reautentica al recibir 401.
