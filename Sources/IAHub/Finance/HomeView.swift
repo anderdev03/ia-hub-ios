@@ -8,26 +8,53 @@ private struct HomeLoadKey: Hashable {
     let revision: Int
 }
 
+private enum HomeSheet: Identifiable {
+    case newTransaction
+    case report
+    case settings
+    case property
+    case payment(RecurringItem)
+
+    var id: String {
+        switch self {
+        case .newTransaction: return "new"
+        case .report: return "report"
+        case .settings: return "settings"
+        case .property: return "property"
+        case .payment(let item): return "payment-" + item.id
+        }
+    }
+}
+
 struct HomeView: View {
     @ObservedObject var store: FinanceStore
     @StateObject private var model: HomeViewModel
     @AppStorage("finance.hidden") private var hidden = false
-    @State private var showNew = false
+    @State private var sheet: HomeSheet?
+    @State private var showRecurring = false
+    @State private var payingId: String?
+    @State private var actionError: String?
 
+    let webURL: URL
     let onClose: () -> Void
     let onOpenWeb: () -> Void
+    let onOpenBudgets: () -> Void
     let onLogout: () -> Void
 
     init(
         store: FinanceStore,
+        webURL: URL,
         onClose: @escaping () -> Void,
         onOpenWeb: @escaping () -> Void,
+        onOpenBudgets: @escaping () -> Void,
         onLogout: @escaping () -> Void
     ) {
         self.store = store
+        self.webURL = webURL
         _model = StateObject(wrappedValue: HomeViewModel(client: store.client, onUnauthorized: onLogout))
         self.onClose = onClose
         self.onOpenWeb = onOpenWeb
+        self.onOpenBudgets = onOpenBudgets
         self.onLogout = onLogout
     }
 
@@ -38,11 +65,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     if let snapshot = model.snapshot {
-                        PatrimonyCard(patrimony: snapshot.patrimony, hidden: hidden)
-                        rangePicker
-                        SummaryRow(totals: snapshot.totals, hidden: hidden)
-                        ActivityCard(data: snapshot.activity)
-                        RecentCard(snapshot: snapshot, hidden: hidden)
+                        content(snapshot)
                     } else if let message = model.errorMessage {
                         errorCard(message)
                     } else {
@@ -53,6 +76,7 @@ struct HomeView: View {
                     if model.snapshot != nil, let message = model.errorMessage {
                         Text(message).font(.footnote).foregroundStyle(FinanceStyle.expense)
                     }
+                    ErrorLine(message: actionError)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -62,55 +86,92 @@ struct HomeView: View {
             .refreshable { await model.load() }
         }
         .task(id: HomeLoadKey(range: model.range, revision: store.revision)) { await model.load() }
-        .sheet(isPresented: $showNew) { TransactionFormView(store: store) }
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .newTransaction:
+                TransactionFormView(store: store)
+            case .report:
+                ReportView(store: store)
+            case .settings:
+                SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
+            case .property:
+                PropertyView(store: store)
+            case .payment(let recurring):
+                RecurringPaymentSheet(store: store, item: recurring)
+            }
+        }
+        .fullScreenCover(isPresented: $showRecurring) {
+            RecurringView(store: store) { showRecurring = false }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ snapshot: HomeSnapshot) -> some View {
+        PatrimonyCard(patrimony: snapshot.patrimony, reserve: snapshot.reserve, hidden: hidden) { sheet = .property }
+        if !snapshot.budgetAlerts.isEmpty {
+            BudgetAlertsCard(alerts: snapshot.budgetAlerts, onOpen: onOpenBudgets)
+        }
+        if let summary = snapshot.recurringSummary {
+            RecurringCard(
+                summary: summary,
+                today: snapshot.today,
+                payingId: payingId,
+                onOpenAll: { showRecurring = true },
+                onSelect: { sheet = .payment($0) },
+                onPay: { pay($0) }
+            )
+        }
+        rangePicker
+        ActivityCard(data: snapshot.activity)
+        SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
+        RecentCard(snapshot: snapshot, hidden: hidden)
+    }
+
+    private func pay(_ item: RecurringItem) {
+        guard payingId == nil else { return }
+        payingId = item.id
+        actionError = nil
+        Task {
+            defer { payingId = nil }
+            do {
+                try await store.client.registerPayment(.quick(item: item, today: Day.today()))
+                store.didMutate()
+            } catch let error as FinanceError {
+                actionError = error.errorDescription
+            } catch {
+                actionError = "No se pudo registrar el pago."
+            }
+        }
+    }
+
+    private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 36, height: 36)
+                .glassCapsule()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Button(action: onClose) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .glassCapsule()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Volver al hub")
-
+        HStack(alignment: .center, spacing: 8) {
+            headerButton("chevron.left", label: "Volver al hub", action: onClose)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Finance")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                 Text("Hey there, Andia")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Spacer()
-            Button { showNew = true } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .glassCapsule()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Nuevo movimiento")
-            Button { hidden.toggle() } label: {
-                Image(systemName: hidden ? "eye.slash" : "eye")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .glassCapsule()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(hidden ? "Mostrar importes" : "Ocultar importes")
-
-            Menu {
-                Button(action: onOpenWeb) { Label("Abrir versión web", systemImage: "safari") }
-                Button(role: .destructive, action: onLogout) { Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right") }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .glassCapsule()
-            }
-            .buttonStyle(.plain)
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            headerButton("plus", label: "Nuevo movimiento") { sheet = .newTransaction }
+            headerButton("chart.bar", label: "Reporte mensual") { sheet = .report }
+            headerButton(hidden ? "eye.slash" : "eye", label: hidden ? "Mostrar importes" : "Ocultar importes") { hidden.toggle() }
+            headerButton("gearshape", label: "Ajustes") { sheet = .settings }
         }
         .padding(.top, 8)
     }
@@ -148,56 +209,127 @@ struct HomeView: View {
     }
 }
 
-struct PatrimonyCard: View {
-    let patrimony: Patrimony
-    let hidden: Bool
+struct DonutView: View {
+    let slices: [(value: Double, color: Color)]
+
+    private struct Arc: Identifiable {
+        let id: Int
+        let start: CGFloat
+        let end: CGFloat
+        let color: Color
+    }
+
+    private var arcs: [Arc] {
+        let positives = slices.filter { $0.value > 0 }
+        let total = positives.reduce(0) { $0 + $1.value }
+        guard total > 0 else { return [] }
+        let gap: CGFloat = positives.count > 1 ? 0.012 : 0
+        var offset: CGFloat = 0
+        var result: [Arc] = []
+        for (index, slice) in positives.enumerated() {
+            let fraction = CGFloat(slice.value / total)
+            result.append(Arc(id: index, start: offset, end: max(offset + fraction - gap, offset), color: slice.color))
+            offset += fraction
+        }
+        return result
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("PATRIMONIO")
-                .font(.caption2.weight(.semibold))
-                .tracking(1.2)
-                .foregroundStyle(.secondary)
-            Text(Money.format(patrimony.total, hidden: hidden))
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.1), lineWidth: 11)
+            ForEach(arcs) { arc in
+                Circle()
+                    .trim(from: arc.start, to: arc.end)
+                    .stroke(arc.color, style: StrokeStyle(lineWidth: 11, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .padding(5.5)
+    }
+}
 
-            distributionBar
+struct PatrimonyCard: View {
+    let patrimony: Patrimony
+    let reserve: Double?
+    let hidden: Bool
+    let onOpen: () -> Void
 
-            VStack(spacing: 10) {
-                row("Líquido", patrimony.liquid, FinanceStyle.liquid)
-                row("Inversión", patrimony.investment, FinanceStyle.investment)
-                if patrimony.propertyPaid > 0 || patrimony.propertyRemaining != nil {
-                    row("Vivienda pagada", patrimony.propertyPaid, FinanceStyle.property)
-                    if let remaining = patrimony.propertyRemaining {
-                        row("Vivienda pendiente", remaining, FinanceStyle.property.opacity(0.5))
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    CaptionLabel(text: "Patrimonio")
+                    Spacer()
+                    Text(Money.format(patrimony.total, hidden: hidden))
+                        .font(.system(size: 26, weight: .heavy, design: .rounded))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 16) {
+                    DonutView(slices: [
+                        (value: max(patrimony.liquid, 0), color: FinanceStyle.liquid),
+                        (value: max(patrimony.investment, 0), color: FinanceStyle.investment),
+                    ])
+                    .frame(width: 64, height: 64)
+                    VStack(spacing: 10) {
+                        row("Líquido", patrimony.liquid, patrimony.liquidPercent, FinanceStyle.liquid)
+                        row("Inversión", patrimony.investment, patrimony.investmentPercent, FinanceStyle.investment)
+                    }
+                }
+
+                Divider()
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reserva disponible").font(.caption)
+                        Text("Líquido menos recurrentes pendientes este mes")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(reserve.map { Money.format($0, hidden: hidden) } ?? "—")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle((reserve ?? 0) < 0 ? FinanceStyle.expense : Color.primary)
+                }
+
+                Divider()
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Piso").font(.caption)
+                        Text("Aportado, aparte del dinero")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(Money.format(patrimony.propertyPaid, hidden: hidden))
+                            .font(.subheadline.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        if let remaining = patrimony.propertyRemaining {
+                            Text("Quedan " + Money.format(remaining, hidden: hidden))
+                                .font(.system(size: 10))
+                                .monospacedDigit()
+                                .foregroundStyle(.tertiary)
+                        }
                     }
                 }
             }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .glassCard()
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ver patrimonio")
     }
 
-    private var distributionBar: some View {
-        GeometryReader { proxy in
-            let total = max(patrimony.liquid, 0) + max(patrimony.investment, 0)
-            let liquidShare = total > 0 ? max(patrimony.liquid, 0) / total : 0.5
-            HStack(spacing: 3) {
-                Capsule().fill(FinanceStyle.liquid)
-                    .frame(width: max(proxy.size.width * liquidShare - 1.5, 6))
-                Capsule().fill(FinanceStyle.investment)
-            }
-        }
-        .frame(height: 8)
-    }
-
-    private func row(_ title: String, _ value: Double, _ color: Color) -> some View {
+    private func row(_ title: String, _ value: Double, _ percent: Double, _ color: Color) -> some View {
         HStack(spacing: 10) {
             Circle().fill(color).frame(width: 9, height: 9)
             Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(String(format: "%.0f%%", percent)).font(.system(size: 10)).foregroundStyle(.tertiary)
             Spacer()
             Text(Money.format(value, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
@@ -206,22 +338,70 @@ struct PatrimonyCard: View {
     }
 }
 
+struct BudgetAlertsCard: View {
+    let alerts: [Budget]
+    let onOpen: () -> Void
+
+    var body: some View {
+        let worst: BudgetLevel = alerts.contains { $0.level == .over } ? .over : .warn
+        return Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(BudgetStyle.color(worst))
+                    CaptionLabel(text: "Presupuestos · \(alerts.count) en alerta")
+                }
+                ForEach(Array(alerts.prefix(3)), id: \.identity) { budget in
+                    HStack {
+                        Text(budget.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Text("\(BudgetRules.percent(budget.progress))%")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(BudgetStyle.color(budget.level))
+                    }
+                }
+                if alerts.count > 3 {
+                    Text("y \(alerts.count - 3) más").font(.system(size: 10)).foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .glassCard(radius: 26)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct SummaryRow: View {
     let totals: Totals
     let hidden: Bool
+    let rangeLabel: String
 
     var body: some View {
-        HStack(spacing: 10) {
-            cell("Ingresos", totals.income, FinanceStyle.income)
-            cell("Gastos", totals.expense, FinanceStyle.expense)
-            cell("Balance", totals.net, totals.net >= 0 ? FinanceStyle.income : FinanceStyle.expense)
+        VStack(alignment: .leading, spacing: 8) {
+            CaptionLabel(text: "Resumen · " + rangeLabel)
+                .padding(.leading, 4)
+            HStack(spacing: 10) {
+                cell("Ingresos", "+", totals.income, FinanceStyle.income)
+                cell("Gastos", "−", totals.expense, FinanceStyle.expense)
+                cell(
+                    "Neto",
+                    totals.net >= 0 ? "+" : "−",
+                    abs(totals.net),
+                    totals.net >= 0 ? FinanceStyle.income : FinanceStyle.expense
+                )
+            }
         }
     }
 
-    private func cell(_ title: String, _ value: Double, _ color: Color) -> some View {
+    private func cell(_ title: String, _ sign: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(Money.format(value, hidden: hidden))
+            Text(hidden ? Money.format(value, hidden: true) : sign + Money.format(value))
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
@@ -290,8 +470,6 @@ struct RecentCard: View {
     let snapshot: HomeSnapshot
     let hidden: Bool
 
-    private static let months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Últimos movimientos")
@@ -329,11 +507,12 @@ struct RecentCard: View {
     }
 
     private func amount(_ tx: FinanceTransaction) -> String {
-        let value = Money.format(tx.amount, currency: tx.currency, hidden: hidden)
+        let value = Money.format(abs(tx.amount), currency: tx.currency, hidden: hidden)
         if hidden { return value }
         switch tx.type {
         case "expense": return "−" + value
         case "income": return "+" + value
+        case "adjustment": return (tx.amount < 0 ? "−" : "+") + value
         default: return value
         }
     }
@@ -342,13 +521,14 @@ struct RecentCard: View {
         switch tx.type {
         case "expense": return FinanceStyle.expense
         case "income": return FinanceStyle.income
+        case "adjustment": return tx.amount < 0 ? FinanceStyle.expense : FinanceStyle.income
         default: return .secondary
         }
     }
 
     private func dateLabel(_ key: String) -> String {
         guard let day = Day(key: key) else { return key }
-        return "\(day.day) \(Self.months[day.month - 1])"
+        return "\(day.day) \(Day.shortMonthNames[day.month - 1])"
     }
 }
 #endif

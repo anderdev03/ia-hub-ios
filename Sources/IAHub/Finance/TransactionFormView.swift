@@ -27,6 +27,14 @@ struct TransactionFormView: View {
         }
     }
 
+    private var showsCategory: Bool {
+        switch draft.kind {
+        case .adjustment: return false
+        case .transfer: return draft.hasTransferCategories
+        case .expense, .income: return true
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -38,6 +46,13 @@ struct TransactionFormView: View {
                 }
 
                 Section {
+                    if draft.kind == .adjustment {
+                        Picker("Signo", selection: $draft.adjustmentNegative) {
+                            Text("Sumar al saldo").tag(false)
+                            Text("Restar al saldo").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     TextField("0,00", text: $draft.amountText)
                         .keyboardType(.decimalPad)
                         .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -53,7 +68,7 @@ struct TransactionFormView: View {
                             ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
                         }
                     }
-                    if draft.kind != .transfer || draft.hasTransferCategories {
+                    if showsCategory {
                         Picker("Categoría", selection: $draft.categoryId) {
                             if draft.categoryId.isEmpty { Text("Elegir").tag("") }
                             ForEach(store.categoryOptions(for: draft.kind)) {
@@ -64,11 +79,23 @@ struct TransactionFormView: View {
                 }
 
                 Section {
-                    DatePicker("Fecha", selection: dateBinding, displayedComponents: .date)
+                    DatePicker("Fecha", selection: $draft.day.asDate, displayedComponents: .date)
                     TextField("Concepto", text: $draft.note)
                 } footer: {
                     if editing == nil, draft.note.trimmingCharacters(in: .whitespaces).isEmpty, let name = defaultNote {
                         Text("Se guardará como “\(name)”")
+                    }
+                }
+
+                if editing == nil {
+                    Section {
+                        Toggle("Recurrente", isOn: $draft.isRecurring)
+                        if draft.isRecurring {
+                            Picker("Cada", selection: $draft.recurrence) {
+                                ForEach(Recurrence.all) { Text($0.chip).tag($0.id) }
+                            }
+                            Toggle("Estimado (importe no fijo)", isOn: $draft.estimated)
+                        }
                     }
                 }
 
@@ -110,10 +137,6 @@ struct TransactionFormView: View {
 
     private var defaultNote: String? {
         draft.categoryId.isEmpty ? nil : store.categoryName(draft.categoryId)
-    }
-
-    private var dateBinding: Binding<Date> {
-        Binding(get: { draft.day.date() }, set: { draft.day = Day(date: $0) })
     }
 
     private func save() {

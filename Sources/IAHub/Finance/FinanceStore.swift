@@ -7,6 +7,7 @@ final class FinanceStore: ObservableObject {
     let client: FinanceClient
     @Published private(set) var accounts: [Account] = []
     @Published private(set) var categories: [FinanceCategory] = []
+    @Published private(set) var categoryTree: [FinanceCategory] = []
     @Published private(set) var revision = 0
 
     init(client: FinanceClient) {
@@ -17,9 +18,12 @@ final class FinanceStore: ObservableObject {
 
     func loadReference() async {
         async let a = try? client.accounts()
-        async let c = try? client.categories()
+        async let t = try? client.categoryTree()
         if let accounts = await a { self.accounts = accounts.sorted { $0.order < $1.order } }
-        if let categories = await c { self.categories = categories }
+        if let tree = await t {
+            categoryTree = tree
+            categories = FinanceCategory.flatten(tree)
+        }
     }
 
     func didMutate() {
@@ -46,6 +50,10 @@ final class FinanceStore: ObservableObject {
     func categoryOptions(for kind: TransactionKind) -> [FinanceCategory] {
         categories.filter { $0.children.isEmpty && ($0.type ?? "expense") == kind.rawValue }
     }
+
+    func categoryRequired(for kind: TransactionKind) -> Bool {
+        kind != .transfer || !categoryOptions(for: .transfer).isEmpty
+    }
 }
 
 struct AccountKind: Identifiable {
@@ -60,6 +68,7 @@ enum AccountKinds {
         AccountKind(id: "card", label: "Tarjeta"),
         AccountKind(id: "investment", label: "Inversión"),
         AccountKind(id: "crypto", label: "Cripto"),
+        AccountKind(id: "loan", label: "Préstamo"),
     ]
 
     static func label(_ key: String) -> String {
@@ -73,6 +82,7 @@ enum AccountKinds {
         case "card": return "creditcard"
         case "investment": return "chart.line.uptrend.xyaxis"
         case "crypto": return "bitcoinsign.circle"
+        case "loan": return "percent"
         default: return "wallet.pass"
         }
     }

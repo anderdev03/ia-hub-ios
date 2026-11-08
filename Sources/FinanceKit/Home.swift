@@ -76,6 +76,16 @@ public struct HomeSnapshot: Equatable, Sendable {
 }
 
 public enum Money {
+    public static func editableText(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(format: "%.2f", value)
+    }
+
+    public static func parse(_ text: String) -> Double? {
+        let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(cleaned), value > 0, value.isFinite else { return nil }
+        return (value * 100).rounded() / 100
+    }
+
     public static func format(_ value: Double, currency: String = "EUR", hidden: Bool = false) -> String {
         if hidden { return "••••" }
         let f = NumberFormatter()

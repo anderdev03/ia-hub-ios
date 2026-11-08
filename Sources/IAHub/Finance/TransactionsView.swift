@@ -4,9 +4,7 @@ import FinanceKit
 
 @MainActor
 final class TransactionsModel: ObservableObject {
-    @Published var monthOffset = 0
-    @Published var kind: TransactionKind?
-    @Published var search = ""
+    @Published var filters = HistoryFilters()
     @Published private(set) var sections: [DaySection] = []
     @Published private(set) var totals: Totals = .zero
     @Published private(set) var isLoading = false
@@ -14,17 +12,14 @@ final class TransactionsModel: ObservableObject {
 
     let today = Day.today()
 
-    var month: Day { today.firstOfMonth(offset: monthOffset) }
-
     func load(client: FinanceClient) async {
-        if !search.isEmpty {
+        if !filters.search.isEmpty {
             try? await Task.sleep(nanoseconds: 350_000_000)
             if Task.isCancelled { return }
         }
         isLoading = true
         defer { isLoading = false }
-        let bounds = TransactionList.monthBounds(month)
-        let filter = TransactionFilter(from: bounds.from, to: bounds.to, type: kind?.rawValue, search: search)
+        let filter = filters.apiFilter(today: today)
         do {
             let first = try await client.transactionPage(filter: filter, page: 1)
             var items = first.items
@@ -47,19 +42,19 @@ final class TransactionsModel: ObservableObject {
     }
 }
 
-private struct TransactionsKey: Hashable {
-    let offset: Int
-    let kind: String
-    let search: String
+private struct TransactionsKey: Equatable {
+    let filters: HistoryFilters
     let revision: Int
 }
 
 struct TransactionsView: View {
     @ObservedObject var store: FinanceStore
     @StateObject private var model = TransactionsModel()
+    @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
     @State private var showNew = false
+    @State private var showFilters = false
     @State private var editing: FinanceTransaction?
 
     var body: some View {
@@ -67,13 +62,11 @@ struct TransactionsView: View {
             FinanceBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    FinanceHeader(title: "Movimientos", onClose: onClose, onAdd: { showNew = true })
-                    monthBar
-                    filters
+                    FinanceHeader(title: "Histórico", onClose: onClose, onAdd: { showNew = true })
+                    searchBar
+                    rangeBar
                     summary
-                    if let message = model.errorMessage {
-                        Text(message).font(.footnote).foregroundStyle(FinanceStyle.expense)
-                    }
+                    ErrorLine(message: model.errorMessage)
                     if model.sections.isEmpty && !model.isLoading {
                         Text("No hay movimientos con estos filtros.")
                             .font(.subheadline)
@@ -92,63 +85,68 @@ struct TransactionsView: View {
             }
             .refreshable { await model.load(client: store.client) }
         }
-        .task(id: TransactionsKey(offset: model.monthOffset, kind: model.kind?.rawValue ?? "", search: model.search, revision: store.revision)) {
+        .task(id: TransactionsKey(filters: model.filters, revision: store.revision)) {
             await model.load(client: store.client)
         }
         .sheet(isPresented: $showNew) { TransactionFormView(store: store) }
         .sheet(item: $editing) { tx in TransactionFormView(store: store, editing: tx) }
+        .sheet(isPresented: $showFilters) { HistoryFiltersSheet(store: store, filters: $model.filters, today: model.today) }
     }
 
-    private var monthBar: some View {
-        HStack {
-            Button { model.monthOffset -= 1 } label: { Image(systemName: "chevron.left").frame(width: 36, height: 36) }
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Buscar", text: $model.filters.search)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !model.filters.search.isEmpty {
+                Button { model.filters.search = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
                 .buttonStyle(.plain)
-            Spacer()
-            Text(model.month.monthTitle).font(.subheadline.weight(.semibold))
-            Spacer()
-            Button { model.monthOffset += 1 } label: { Image(systemName: "chevron.right").frame(width: 36, height: 36) }
-                .buttonStyle(.plain)
-                .disabled(model.monthOffset >= 0)
+            }
+            Button { showFilters = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                    if model.filters.activeFilterCount > 0 {
+                        Text("\(model.filters.activeFilterCount)").font(.caption.weight(.bold))
+                    }
+                }
+                .foregroundStyle(model.filters.activeFilterCount > 0 ? FinanceStyle.liquid : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Filtros")
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .glassCapsule()
     }
 
-    private var filters: some View {
-        VStack(spacing: 10) {
+    private var rangeBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Buscar", text: $model.search)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if !model.search.isEmpty {
-                    Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain)
+                ForEach(HistoryRange.presets) { range in
+                    SoftChip(title: range.label, selected: model.filters.range == range) {
+                        model.filters.range = range
+                    }
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .glassCapsule()
-
-            HStack(spacing: 8) {
-                chip("Todos", selected: model.kind == nil) { model.kind = nil }
-                ForEach(TransactionKind.allCases) { kind in
-                    chip(kind.label, selected: model.kind == kind) { model.kind = kind }
+                SoftChip(title: customLabel, systemImage: "calendar", selected: model.filters.range == .custom) {
+                    if model.filters.range != .custom {
+                        model.filters.customFrom = model.today.firstOfMonth()
+                        model.filters.customTo = model.today
+                        model.filters.range = .custom
+                    }
+                    showFilters = true
                 }
             }
         }
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.footnote.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
-                .background(Capsule().fill(selected ? Color.primary.opacity(0.12) : Color.clear))
-        }
-        .buttonStyle(.plain)
+    private var customLabel: String {
+        guard model.filters.range == .custom else { return "Fechas" }
+        let from = model.filters.customFrom.map { "\($0.day) \(Day.shortMonthNames[$0.month - 1])" } ?? "…"
+        let to = model.filters.customTo.map { "\($0.day) \(Day.shortMonthNames[$0.month - 1])" } ?? "…"
+        return "\(from) → \(to)"
     }
 
     private var summary: some View {
@@ -162,7 +160,7 @@ struct TransactionsView: View {
     private func cell(_ title: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(Money.format(value))
+            Text(Money.format(value, hidden: hidden))
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
@@ -180,7 +178,7 @@ struct TransactionsView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(Money.format(section.net))
+                Text(Money.format(section.net, hidden: hidden))
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -222,7 +220,11 @@ struct TransactionsView: View {
     private func title(_ tx: FinanceTransaction) -> String {
         if let note = tx.note, !note.isEmpty { return note }
         if let name = store.categoryName(tx.categoryId) { return name }
-        return tx.type == "transfer" ? "Transferencia" : "Movimiento"
+        switch tx.type {
+        case "transfer": return "Transferencia"
+        case "adjustment": return "Ajuste de saldo"
+        default: return "Movimiento"
+        }
     }
 
     private func subtitle(_ tx: FinanceTransaction) -> String {
@@ -233,10 +235,12 @@ struct TransactionsView: View {
     }
 
     private func amount(_ tx: FinanceTransaction) -> String {
-        let value = Money.format(tx.amount, currency: tx.currency)
+        let value = Money.format(abs(tx.amount), currency: tx.currency, hidden: hidden)
+        if hidden { return value }
         switch tx.type {
         case "expense": return "−" + value
         case "income": return "+" + value
+        case "adjustment": return (tx.amount < 0 ? "−" : "+") + value
         default: return value
         }
     }
@@ -245,6 +249,7 @@ struct TransactionsView: View {
         switch tx.type {
         case "income": return "arrow.down.left"
         case "expense": return "arrow.up.right"
+        case "adjustment": return "plusminus"
         default: return "arrow.left.arrow.right"
         }
     }
@@ -253,7 +258,91 @@ struct TransactionsView: View {
         switch tx.type {
         case "income": return FinanceStyle.income
         case "expense": return FinanceStyle.expense
+        case "adjustment": return tx.amount < 0 ? FinanceStyle.expense : FinanceStyle.income
         default: return FinanceStyle.liquid
+        }
+    }
+}
+
+struct HistoryFiltersSheet: View {
+    @ObservedObject var store: FinanceStore
+    @Binding var filters: HistoryFilters
+    let today: Day
+
+    @Environment(\.dismiss) private var dismiss
+
+    private var categoryChoices: [FinanceCategory] {
+        if filters.type == "adjustment" { return [] }
+        return store.categories.filter {
+            $0.children.isEmpty && (filters.type.isEmpty || ($0.type ?? "expense") == filters.type)
+        }
+    }
+
+    private var fromBinding: Binding<Date> {
+        Binding<Date>(
+            get: { (filters.customFrom ?? today.firstOfMonth()).date() },
+            set: { filters.customFrom = Day(date: $0) }
+        )
+    }
+
+    private var toBinding: Binding<Date> {
+        Binding<Date>(
+            get: { (filters.customTo ?? today).date() },
+            set: { filters.customTo = Day(date: $0) }
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Tipo") {
+                    Picker("Tipo", selection: $filters.type) {
+                        ForEach(HistoryFilters.typeOptions) { Text($0.label).tag($0.id) }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: filters.type) { _ in filters.categoryId = "" }
+                }
+                Section("Fechas") {
+                    Picker("Rango", selection: $filters.range) {
+                        ForEach(HistoryRange.allCases) { Text($0.label).tag($0) }
+                    }
+                    if filters.range == .custom {
+                        DatePicker("Desde", selection: fromBinding, displayedComponents: .date)
+                        DatePicker("Hasta", selection: toBinding, displayedComponents: .date)
+                    }
+                }
+                Section("Cuenta y categoría") {
+                    Picker("Cuenta", selection: $filters.accountId) {
+                        Text("Todas las cuentas").tag("")
+                        ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Categoría", selection: $filters.categoryId) {
+                        Text("Todas las categorías").tag("")
+                        ForEach(categoryChoices) { Text(store.categoryLabel($0)).tag($0.id) }
+                    }
+                }
+                Section("Importe") {
+                    TextField("Mínimo", text: $filters.amountMin).keyboardType(.decimalPad)
+                    TextField("Máximo", text: $filters.amountMax).keyboardType(.decimalPad)
+                }
+                Section("Orden") {
+                    Picker("Orden", selection: $filters.sort) {
+                        ForEach(HistorySort.allCases) { Text($0.label).tag($0) }
+                    }
+                }
+                if filters.activeFilterCount > 0 {
+                    Section {
+                        Button("Limpiar filtros", role: .destructive) { filters.clearFilters() }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(FinanceBackground())
+            .navigationTitle("Filtros")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() }.fontWeight(.semibold) }
+            }
         }
     }
 }

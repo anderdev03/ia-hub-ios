@@ -7,6 +7,10 @@ public struct TransactionFilter: Equatable, Sendable {
     public var type: String?
     public var categoryId: String?
     public var search: String?
+    public var amountMin: String?
+    public var amountMax: String?
+    public var sortBy: String?
+    public var sortOrder: String?
 
     public init(
         from: String? = nil,
@@ -14,7 +18,11 @@ public struct TransactionFilter: Equatable, Sendable {
         accountId: String? = nil,
         type: String? = nil,
         categoryId: String? = nil,
-        search: String? = nil
+        search: String? = nil,
+        amountMin: String? = nil,
+        amountMax: String? = nil,
+        sortBy: String? = nil,
+        sortOrder: String? = nil
     ) {
         self.from = from
         self.to = to
@@ -22,6 +30,10 @@ public struct TransactionFilter: Equatable, Sendable {
         self.type = type
         self.categoryId = categoryId
         self.search = search
+        self.amountMin = amountMin
+        self.amountMax = amountMax
+        self.sortBy = sortBy
+        self.sortOrder = sortOrder
     }
 }
 
@@ -131,14 +143,18 @@ public enum TransactionKind: String, CaseIterable, Identifiable, Sendable {
     case expense
     case income
     case transfer
+    case adjustment
 
     public var id: String { rawValue }
+
+    public static let recurringKinds: [TransactionKind] = [.expense, .income, .transfer]
 
     public var label: String {
         switch self {
         case .expense: return "Gasto"
         case .income: return "Ingreso"
-        case .transfer: return "Transferencia"
+        case .transfer: return "Transfer."
+        case .adjustment: return "Ajuste"
         }
     }
 }
@@ -155,6 +171,7 @@ public struct TransactionDraft: Equatable, Sendable {
     public var isRecurring = false
     public var recurrence = "monthly"
     public var estimated = false
+    public var adjustmentNegative = false
 
     public init(day: Day) {
         self.day = day
@@ -162,7 +179,8 @@ public struct TransactionDraft: Equatable, Sendable {
 
     public init(editing tx: FinanceTransaction) {
         kind = TransactionKind(rawValue: tx.type) ?? .expense
-        amountText = Self.format(tx.amount)
+        adjustmentNegative = kind == .adjustment && tx.amount < 0
+        amountText = Self.format(abs(tx.amount))
         accountId = tx.accountId
         transferToAccountId = tx.transferToAccountId ?? ""
         categoryId = tx.categoryId ?? ""
@@ -170,11 +188,7 @@ public struct TransactionDraft: Equatable, Sendable {
         day = Day(key: tx.date) ?? Day.today()
     }
 
-    public var amount: Double? {
-        let cleaned = amountText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(cleaned), value > 0, value.isFinite else { return nil }
-        return (value * 100).rounded() / 100
-    }
+    public var amount: Double? { Money.parse(amountText) }
 
     public var problem: String? {
         if amount == nil { return "Introduce un importe mayor que 0." }
@@ -187,7 +201,18 @@ public struct TransactionDraft: Equatable, Sendable {
         return nil
     }
 
-    public var categoryRequired: Bool { kind != .transfer || hasTransferCategories }
+    public var categoryRequired: Bool {
+        switch kind {
+        case .expense, .income: return true
+        case .transfer: return hasTransferCategories
+        case .adjustment: return false
+        }
+    }
+
+    public var signedAmount: Double? {
+        guard let amount else { return nil }
+        return kind == .adjustment && adjustmentNegative ? -amount : amount
+    }
 
     public mutating func keepCategory(in options: [String]) {
         if !options.contains(categoryId) { categoryId = "" }
@@ -196,7 +221,7 @@ public struct TransactionDraft: Equatable, Sendable {
     public var isValid: Bool { problem == nil }
 
     public func makeNew(defaultNote: String? = nil) -> NewTransaction? {
-        guard isValid, let amount else { return nil }
+        guard isValid, let amount = signedAmount else { return nil }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let fallback = defaultNote.flatMap { $0.isEmpty ? nil : $0 }
         return NewTransaction(
@@ -204,7 +229,7 @@ public struct TransactionDraft: Equatable, Sendable {
             type: kind.rawValue,
             amount: amount,
             date: day.key,
-            categoryId: categoryId.isEmpty ? nil : categoryId,
+            categoryId: categoryId.isEmpty || kind == .adjustment ? nil : categoryId,
             note: trimmed.isEmpty ? fallback : trimmed,
             transferToAccountId: kind == .transfer ? transferToAccountId : nil,
             isRecurring: isRecurring,
@@ -214,14 +239,14 @@ public struct TransactionDraft: Equatable, Sendable {
     }
 
     public func makeChanges() -> TransactionChanges? {
-        guard isValid, let amount else { return nil }
+        guard isValid, let amount = signedAmount else { return nil }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         return TransactionChanges(
             accountId: accountId,
             type: kind.rawValue,
             amount: amount,
             date: day.key,
-            categoryId: categoryId.isEmpty ? nil : categoryId,
+            categoryId: categoryId.isEmpty || kind == .adjustment ? nil : categoryId,
             note: trimmed,
             transferToAccountId: kind == .transfer ? transferToAccountId : nil
         )

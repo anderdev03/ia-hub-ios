@@ -64,6 +64,10 @@ public actor FinanceClient {
         if let v = filter.type { query.append(URLQueryItem(name: "type", value: v)) }
         if let v = filter.categoryId { query.append(URLQueryItem(name: "category_id", value: v)) }
         if let v = filter.search, !v.isEmpty { query.append(URLQueryItem(name: "search", value: v)) }
+        if let v = filter.amountMin, !v.isEmpty { query.append(URLQueryItem(name: "amount_min", value: v)) }
+        if let v = filter.amountMax, !v.isEmpty { query.append(URLQueryItem(name: "amount_max", value: v)) }
+        if let v = filter.sortBy { query.append(URLQueryItem(name: "sort_by", value: v)) }
+        if let v = filter.sortOrder { query.append(URLQueryItem(name: "sort_order", value: v)) }
         return try await get("/transactions", query: query)
     }
 

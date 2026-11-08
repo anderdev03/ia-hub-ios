@@ -1,0 +1,302 @@
+#if canImport(SwiftUI) && canImport(UIKit)
+import SwiftUI
+import FinanceKit
+
+struct CategoryIconDef: Identifiable {
+    let id: String
+    let label: String
+    let symbol: String
+}
+
+enum CategoryIcons {
+    static let all: [CategoryIconDef] = [
+        CategoryIconDef(id: "ShoppingCart", label: "Compras", symbol: "cart"),
+        CategoryIconDef(id: "Utensils", label: "Comida", symbol: "fork.knife"),
+        CategoryIconDef(id: "Coffee", label: "Café", symbol: "cup.and.saucer"),
+        CategoryIconDef(id: "Car", label: "Coche", symbol: "car"),
+        CategoryIconDef(id: "Bus", label: "Transporte público", symbol: "bus"),
+        CategoryIconDef(id: "Fuel", label: "Combustible", symbol: "fuelpump"),
+        CategoryIconDef(id: "Wrench", label: "Mantenimiento", symbol: "wrench.and.screwdriver"),
+        CategoryIconDef(id: "Home", label: "Hogar", symbol: "house"),
+        CategoryIconDef(id: "HeartPulse", label: "Salud", symbol: "waveform.path.ecg"),
+        CategoryIconDef(id: "Dumbbell", label: "Gimnasio", symbol: "dumbbell"),
+        CategoryIconDef(id: "GraduationCap", label: "Educación", symbol: "graduationcap"),
+        CategoryIconDef(id: "Plane", label: "Viajes", symbol: "airplane"),
+        CategoryIconDef(id: "Gamepad2", label: "Ocio", symbol: "gamecontroller"),
+        CategoryIconDef(id: "Tv", label: "Entretenimiento", symbol: "tv"),
+        CategoryIconDef(id: "Smartphone", label: "Móvil", symbol: "iphone"),
+        CategoryIconDef(id: "Wifi", label: "Internet", symbol: "wifi"),
+        CategoryIconDef(id: "Zap", label: "Electricidad", symbol: "bolt"),
+        CategoryIconDef(id: "Droplets", label: "Agua", symbol: "drop"),
+        CategoryIconDef(id: "Flame", label: "Gas", symbol: "flame"),
+        CategoryIconDef(id: "Shirt", label: "Ropa", symbol: "tshirt"),
+        CategoryIconDef(id: "PawPrint", label: "Mascotas", symbol: "pawprint"),
+        CategoryIconDef(id: "Gift", label: "Regalos", symbol: "gift"),
+        CategoryIconDef(id: "PiggyBank", label: "Ahorro", symbol: "dollarsign.circle"),
+        CategoryIconDef(id: "Landmark", label: "Banca", symbol: "building.columns"),
+        CategoryIconDef(id: "Receipt", label: "Impuestos", symbol: "doc.text"),
+        CategoryIconDef(id: "Percent", label: "Intereses", symbol: "percent"),
+        CategoryIconDef(id: "ShieldCheck", label: "Seguros", symbol: "checkmark.shield"),
+        CategoryIconDef(id: "Briefcase", label: "Trabajo", symbol: "briefcase"),
+        CategoryIconDef(id: "Laptop", label: "Freelance", symbol: "laptopcomputer"),
+        CategoryIconDef(id: "TrendingUp", label: "Inversión", symbol: "chart.line.uptrend.xyaxis"),
+        CategoryIconDef(id: "RotateCcw", label: "Reembolso", symbol: "arrow.counterclockwise"),
+        CategoryIconDef(id: "Baby", label: "Bebé", symbol: "face.smiling"),
+        CategoryIconDef(id: "Sparkles", label: "Otros", symbol: "sparkles"),
+    ]
+
+    static func symbol(for name: String?) -> String? {
+        guard let name else { return nil }
+        return all.first { $0.id == name }?.symbol
+    }
+}
+
+struct CategoryGlyph: View {
+    let name: String?
+
+    var body: some View {
+        if let symbol = CategoryIcons.symbol(for: name) {
+            Image(systemName: symbol)
+        } else if let name, !name.isEmpty {
+            Text(name)
+        } else {
+            Image(systemName: "folder")
+        }
+    }
+}
+
+private struct CategoryRowItem: Identifiable {
+    let category: FinanceCategory
+    let depth: Int
+
+    var id: String { category.id }
+}
+
+struct CategoriesView: View {
+    @ObservedObject var store: FinanceStore
+
+    @State private var showNew = false
+    @State private var editing: FinanceCategory?
+
+    var body: some View {
+        ZStack {
+            FinanceBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Organiza tus gastos, ingresos y movimientos")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ForEach(CategoryKind.allCases) { kind in
+                        section(kind)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 40)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .refreshable { await store.loadReference() }
+        }
+        .navigationTitle("Categorías")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button { showNew = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Nueva categoría")
+            }
+        }
+        .sheet(isPresented: $showNew) { CategoryFormSheet(store: store, editing: nil) }
+        .sheet(item: $editing) { category in CategoryFormSheet(store: store, editing: category) }
+    }
+
+    private func rows(_ nodes: [FinanceCategory], depth: Int) -> [CategoryRowItem] {
+        nodes.flatMap { node in
+            [CategoryRowItem(category: node, depth: depth)] + rows(node.children, depth: depth + 1)
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ kind: CategoryKind) -> some View {
+        let items = rows(CategoryTree.roots(store.categoryTree, kind: kind), depth: 0)
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(kind.sectionTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(items.count)").font(.caption).foregroundStyle(.secondary)
+                }
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        Button { editing = item.category } label: { row(item) }
+                            .buttonStyle(.plain)
+                        if index < items.count - 1 { Divider().padding(.leading, 52 + CGFloat(item.depth) * 18) }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .glassCard(radius: 22)
+            }
+        }
+    }
+
+    private func row(_ item: CategoryRowItem) -> some View {
+        HStack(spacing: 12) {
+            Color.clear.frame(width: CGFloat(item.depth) * 18, height: 1)
+            CategoryGlyph(name: item.category.icon)
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 32, height: 32)
+                .foregroundStyle(.secondary)
+                .background(Circle().fill(Color.primary.opacity(0.08)))
+            Text(item.category.name).font(.subheadline).lineLimit(1)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+}
+
+struct CategoryFormSheet: View {
+    @ObservedObject var store: FinanceStore
+    let editing: FinanceCategory?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var kind: CategoryKind
+    @State private var parentId: String
+    @State private var icon: String
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    @State private var confirmDelete = false
+
+    init(store: FinanceStore, editing: FinanceCategory?) {
+        self.store = store
+        self.editing = editing
+        _name = State(initialValue: editing?.name ?? "")
+        _kind = State(initialValue: CategoryKind(rawValue: editing?.type ?? "expense") ?? .expense)
+        _parentId = State(initialValue: editing?.parentCategoryId ?? "")
+        _icon = State(initialValue: editing?.icon ?? "")
+    }
+
+    private var parents: [FinanceCategory] {
+        CategoryTree.parentOptions(for: editing, kind: kind, in: store.categoryTree)
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Nombre", text: $name)
+                    Picker("Tipo", selection: $kind) {
+                        ForEach(CategoryKind.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Categoría padre", selection: $parentId) {
+                        Text("Sin categoría padre").tag("")
+                        ForEach(parents) { Text(store.categoryLabel($0)).tag($0.id) }
+                    }
+                }
+                Section("Icono") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 10)], spacing: 10) {
+                        iconButton(id: "", symbol: "folder", label: "Sin icono")
+                        ForEach(CategoryIcons.all) { def in
+                            iconButton(id: def.id, symbol: def.symbol, label: def.label)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                if let errorMessage {
+                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
+                }
+                if editing != nil {
+                    Section {
+                        Button("Eliminar categoría", role: .destructive) { confirmDelete = true }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(FinanceBackground())
+            .onChange(of: kind) { _ in parentId = "" }
+            .navigationTitle(editing == nil ? "Nueva categoría" : "Editar categoría")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action: save) {
+                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
+                    }
+                    .disabled(!canSave)
+                }
+            }
+            .confirmationDialog("¿Eliminar esta categoría?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Eliminar", role: .destructive, action: remove)
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("Sus subcategorías pasarán a ser categorías raíz.")
+            }
+        }
+    }
+
+    private func iconButton(id: String, symbol: String, label: String) -> some View {
+        Button { icon = id } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(icon == id ? Color.white : Color.secondary)
+                .background(Circle().fill(icon == id ? FinanceStyle.liquid : Color.primary.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let parent: String? = parentId.isEmpty ? nil : parentId
+        let iconValue: String? = icon.isEmpty ? nil : icon
+        isSaving = true
+        errorMessage = nil
+        Task {
+            defer { isSaving = false }
+            do {
+                if let editing {
+                    try await store.client.updateCategory(
+                        id: editing.id,
+                        changes: CategoryChanges(name: trimmed, parentCategoryId: parent, icon: iconValue, type: kind.rawValue)
+                    )
+                } else {
+                    try await store.client.createCategory(
+                        NewCategory(name: trimmed, parentCategoryId: parent, icon: iconValue, type: kind.rawValue)
+                    )
+                }
+                store.didMutate()
+                dismiss()
+            } catch let error as FinanceError {
+                errorMessage = error.errorDescription
+            } catch {
+                errorMessage = "No se pudo guardar."
+            }
+        }
+    }
+
+    private func remove() {
+        guard let editing else { return }
+        isSaving = true
+        Task {
+            defer { isSaving = false }
+            do {
+                try await store.client.deleteCategory(id: editing.id)
+                store.didMutate()
+                dismiss()
+            } catch let error as FinanceError {
+                errorMessage = error.errorDescription
+            } catch {
+                errorMessage = "No se pudo eliminar."
+            }
+        }
+    }
+}
+#endif

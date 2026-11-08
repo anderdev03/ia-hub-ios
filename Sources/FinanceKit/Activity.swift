@@ -23,6 +23,18 @@ public enum HomeRange: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public var summaryLabel: String {
+        switch self {
+        case .today: return "Hoy"
+        case .week: return "7 días"
+        case .month: return "Este mes"
+        case .threeMonths: return "3 meses"
+        case .sixMonths: return "6 meses"
+        case .year: return "Este año"
+        case .all: return "Todo el histórico"
+        }
+    }
+
     public func bounds(today: Day) -> (from: Day?, to: Day?) {
         switch self {
         case .today: return (today, today)

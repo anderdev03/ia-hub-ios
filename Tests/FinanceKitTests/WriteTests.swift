@@ -37,6 +37,30 @@ final class WriteTests: XCTestCase {
         XCTAssertEqual(d.makeNew()?.categoryId, "t1")
     }
 
+    func testAdjustmentNeedsNoCategoryAndKeepsSign() {
+        var d = TransactionDraft(day: today)
+        d.kind = .adjustment
+        d.amountText = "12,5"
+        d.accountId = "a1"
+        d.categoryId = "stale"
+        XCTAssertNil(d.problem)
+        XCTAssertEqual(d.makeNew()?.amount, 12.5)
+        XCTAssertNil(d.makeNew()?.categoryId)
+        d.adjustmentNegative = true
+        XCTAssertEqual(d.makeNew()?.amount, -12.5)
+        XCTAssertEqual(d.makeChanges()?.amount, -12.5)
+        XCTAssertNil(d.makeChanges()?.categoryId)
+    }
+
+    func testEditingNegativeAdjustmentRestoresSignAndMagnitude() {
+        let tx = FinanceTransaction(id: "t", accountId: "a1", type: "adjustment", amount: -40, date: "2026-11-01T00:00:00")
+        let d = TransactionDraft(editing: tx)
+        XCTAssertEqual(d.kind, .adjustment)
+        XCTAssertTrue(d.adjustmentNegative)
+        XCTAssertEqual(d.amountText, "40")
+        XCTAssertEqual(d.makeChanges()?.amount, -40)
+    }
+
     func testEmptyNoteFallsBackToCategoryName() {
         var d = TransactionDraft(day: today)
         d.amountText = "5"

@@ -121,6 +121,8 @@ final class ManagementTests: XCTestCase {
         XCTAssertEqual(MonthKey.shift("2026-11", by: 2), "2027-01")
         XCTAssertEqual(MonthKey.label("2026-11"), "Noviembre 2026")
         XCTAssertEqual(MonthKey.monthName("2026-11"), "Noviembre")
+        XCTAssertEqual(MonthKey.parts("2026-11")?.month, 11)
+        XCTAssertNil(MonthKey.parts("2026-13"))
         XCTAssertEqual(MonthKey.shortLabel("2026-09"), "sept 26")
         XCTAssertEqual(MonthKey.deltaPercent(current: 150, previous: 100), 50)
         XCTAssertEqual(MonthKey.deltaPercent(current: 100, previous: 0), nil)
@@ -134,5 +136,98 @@ final class ManagementTests: XCTestCase {
         XCTAssertEqual(p.investmentPercent, 25)
         XCTAssertEqual(p.reserve(pendingExpense: 100), 650)
         XCTAssertNil(p.reserve(pendingExpense: nil))
+    }
+}
+
+final class HistoryTests: XCTestCase {
+    private let today = Day(key: "2026-11-08")!
+
+    func testDefaultFilterIsMonthToDateNewestFirst() {
+        let filter = HistoryFilters().apiFilter(today: today)
+        XCTAssertEqual(filter.from, "2026-11-01")
+        XCTAssertEqual(filter.to, "2026-11-08")
+        XCTAssertEqual(filter.sortBy, "date")
+        XCTAssertEqual(filter.sortOrder, "desc")
+        XCTAssertNil(filter.accountId)
+    }
+
+    func testAllRangeHasNoDatesAndCustomUsesChosenDays() {
+        var f = HistoryFilters()
+        f.range = .all
+        XCTAssertNil(f.apiFilter(today: today).from)
+        f.range = .custom
+        f.customFrom = Day(key: "2026-10-01")
+        f.customTo = Day(key: "2026-10-31")
+        XCTAssertEqual(f.apiFilter(today: today).from, "2026-10-01")
+        XCTAssertEqual(f.apiFilter(today: today).to, "2026-10-31")
+    }
+
+    func testAmountAndSortGoToTheQuery() async throws {
+        var f = HistoryFilters()
+        f.amountMin = "10,5"
+        f.amountMax = "200"
+        f.sort = .highest
+        f.type = "adjustment"
+        XCTAssertEqual(f.activeFilterCount, 3)
+        let mock = MockTransport([HTTPResponse(status: 200, data: Data(#"{"items":[],"total":0,"totals":{"income":0,"expense":0,"net":0},"page":1,"page_size":200,"total_pages":1}"#.utf8))])
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: mock)
+        _ = try await client.transactionPage(filter: f.apiFilter(today: today), page: 1)
+        let url = mock.requests[0].url.absoluteString
+        XCTAssertTrue(url.contains("amount_min=10.5"))
+        XCTAssertTrue(url.contains("amount_max=200"))
+        XCTAssertTrue(url.contains("sort_by=amount"))
+        XCTAssertTrue(url.contains("sort_order=desc"))
+        XCTAssertTrue(url.contains("type=adjustment"))
+    }
+
+    func testClearFiltersKeepsRangeAndSearch() {
+        var f = HistoryFilters()
+        f.range = .year
+        f.search = "luz"
+        f.accountId = "a"
+        f.sort = .oldest
+        f.clearFilters()
+        XCTAssertEqual(f.activeFilterCount, 0)
+        XCTAssertEqual(f.range, .year)
+        XCTAssertEqual(f.search, "luz")
+    }
+
+    func testSummaryLabelsMatchTheWeb() {
+        XCTAssertEqual(HomeRange.month.summaryLabel, "Este mes")
+        XCTAssertEqual(HomeRange.all.summaryLabel, "Todo el histórico")
+        XCTAssertEqual(HomeRange.week.summaryLabel, "7 días")
+    }
+
+    func testMoneyParse() {
+        XCTAssertEqual(Money.parse("12,345"), 12.35)
+        XCTAssertNil(Money.parse("0"))
+        XCTAssertNil(Money.parse("abc"))
+        XCTAssertNil(Money.parse("-3"))
+    }
+}
+
+final class AccountSeriesTests: XCTestCase {
+    private func tx(_ date: String, _ type: String, _ amount: Double) -> FinanceTransaction {
+        FinanceTransaction(id: UUID().uuidString, accountId: "a", type: type, amount: amount, date: date + "T00:00:00")
+    }
+
+    func testSeriesReplaysBalanceFromTheOpeningPoint() {
+        let from = Day(key: "2025-11-08")!
+        let txs = [tx("2026-01-01", "income", 100), tx("2026-01-01", "expense", 30), tx("2026-02-01", "expense", 20)]
+        let series = AccountSeries.build(transactions: txs, balance: 150, from: from)
+        XCTAssertEqual(series.map(\.date), ["2025-11-08", "2026-01-01", "2026-02-01"])
+        XCTAssertEqual(series.map(\.balance), [100, 170, 150])
+        XCTAssertEqual(series[1].income, 100)
+        XCTAssertEqual(series[1].expense, 30)
+    }
+
+    func testNonIncomeTypesCountAsOutflowLikeTheWeb() {
+        let series = AccountSeries.build(transactions: [tx("2026-01-01", "transfer", 50)], balance: 50, from: Day(key: "2025-11-08")!)
+        XCTAssertEqual(series.map(\.balance), [100, 50])
+    }
+
+    func testOneYearBackClampsLeapDay() {
+        XCTAssertEqual(AccountSeries.oneYearBack(from: Day(key: "2028-02-29")!).key, "2027-02-28")
+        XCTAssertEqual(AccountSeries.oneYearBack(from: Day(key: "2026-11-08")!).key, "2025-11-08")
     }
 }

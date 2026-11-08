@@ -101,6 +101,12 @@ public enum MonthKey {
         return "\(Day.monthNames[month - 1]) \(year)"
     }
 
+    public static func parts(_ key: String) -> (year: Int, month: Int)? {
+        let pieces = key.split(separator: "-")
+        guard pieces.count == 2, let year = Int(pieces[0]), let month = Int(pieces[1]), (1...12).contains(month) else { return nil }
+        return (year, month)
+    }
+
     public static func monthName(_ key: String) -> String {
         label(key).split(separator: " ").first.map(String.init) ?? key
     }

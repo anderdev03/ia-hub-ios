@@ -79,3 +79,16 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] Pantallas nativas con datos de ejemplo: Inicio (calendario, workouts recurrentes, volumen semanal, racha y récords) y Rutinas (lista y detalle). Entrar desde el Hub por "gym beta"; "gym" sigue siendo la web real.
 - [ ] Contrato de API escrito en `docs/GYM-API.md`. Pendiente de autorización para implementarla en `finance-app`.
 - [ ] Sustituir `MockGymRepository` por el cliente real cuando exista la API; después sesión en vivo, progreso y ejercicios.
+
+## Paridad con la web de Finance (nov 2026)
+
+Hecho en nativo (mismo comportamiento que la web 0.8.3): home con patrimonio (porcentajes, reserva disponible, piso), avisos de presupuesto, recurrentes (lista, marcar pagado, ajustar pago, editar y borrar plantilla), informe mensual, histórico con filtros (rango, tipo, cuenta, categoría, importe, orden), movimientos con tipo Ajuste y recurrentes, categoría obligatoria, cuentas con detalle (saldo del último año e historial), presupuestos con crear, editar, eliminar e histórico, categorías (crear, editar, eliminar, icono), patrimonio y vivienda (editar piso, añadir pago, sumar o no), ajustes.
+
+Pendiente respecto a la web:
+- Calendario de recurrentes (la web lo muestra por defecto en /recurring).
+- Dashboard desplegable de la home (gráficos por categoría y cuenta).
+- Bancos conectados (open banking): se abre la web desde Ajustes.
+- Reordenar cuentas y categorías arrastrando, y color de cuenta.
+- Editar en un movimiento si es recurrente o está ligado al piso.
+- Dividir un movimiento (split).
+- Pagos con "Estimado" visibles como tales en el calendario.
