@@ -16,10 +16,13 @@ struct TransactionFormView: View {
         self.store = store
         self.editing = editing
         if let editing {
-            _draft = State(initialValue: TransactionDraft(editing: editing))
+            var d = TransactionDraft(editing: editing)
+            d.hasTransferCategories = !store.categoryOptions(for: .transfer).isEmpty
+            _draft = State(initialValue: d)
         } else {
             var d = TransactionDraft(day: Day.today())
             d.accountId = store.activeAccounts.first?.id ?? ""
+            d.hasTransferCategories = !store.categoryOptions(for: .transfer).isEmpty
             _draft = State(initialValue: d)
         }
     }
@@ -49,7 +52,8 @@ struct TransactionFormView: View {
                             Text("Elegir").tag("")
                             ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
                         }
-                    } else {
+                    }
+                    if draft.kind != .transfer || draft.hasTransferCategories {
                         Picker("Categoría", selection: $draft.categoryId) {
                             if draft.categoryId.isEmpty { Text("Elegir").tag("") }
                             ForEach(store.categoryOptions(for: draft.kind)) {
@@ -78,6 +82,9 @@ struct TransactionFormView: View {
             .background(FinanceBackground())
             .onChange(of: draft.kind) { _ in
                 draft.keepCategory(in: store.categoryOptions(for: draft.kind).map(\.id))
+            }
+            .onChange(of: store.categories) { _ in
+                draft.hasTransferCategories = !store.categoryOptions(for: .transfer).isEmpty
             }
             .navigationTitle(editing == nil ? "Nuevo movimiento" : "Editar movimiento")
             .navigationBarTitleDisplayMode(.inline)

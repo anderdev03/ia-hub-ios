@@ -133,6 +133,7 @@ public struct TransactionDraft: Equatable, Sendable {
     public var categoryId = ""
     public var note = ""
     public var day: Day
+    public var hasTransferCategories = false
 
     public init(day: Day) {
         self.day = day
@@ -160,14 +161,15 @@ public struct TransactionDraft: Equatable, Sendable {
         if kind == .transfer {
             if transferToAccountId.isEmpty { return "Elige la cuenta de destino." }
             if transferToAccountId == accountId { return "El origen y el destino deben ser distintos." }
-        } else if categoryId.isEmpty {
-            return "Elige una categoría."
         }
+        if categoryRequired && categoryId.isEmpty { return "Elige una categoría." }
         return nil
     }
 
+    public var categoryRequired: Bool { kind != .transfer || hasTransferCategories }
+
     public mutating func keepCategory(in options: [String]) {
-        if kind == .transfer || !options.contains(categoryId) { categoryId = "" }
+        if !options.contains(categoryId) { categoryId = "" }
     }
 
     public var isValid: Bool { problem == nil }
@@ -180,7 +182,7 @@ public struct TransactionDraft: Equatable, Sendable {
             type: kind.rawValue,
             amount: amount,
             date: day.key,
-            categoryId: kind == .transfer || categoryId.isEmpty ? nil : categoryId,
+            categoryId: categoryId.isEmpty ? nil : categoryId,
             note: trimmed.isEmpty ? nil : trimmed,
             transferToAccountId: kind == .transfer ? transferToAccountId : nil
         )
@@ -194,7 +196,7 @@ public struct TransactionDraft: Equatable, Sendable {
             type: kind.rawValue,
             amount: amount,
             date: day.key,
-            categoryId: kind == .transfer || categoryId.isEmpty ? nil : categoryId,
+            categoryId: categoryId.isEmpty ? nil : categoryId,
             note: trimmed,
             transferToAccountId: kind == .transfer ? transferToAccountId : nil
         )

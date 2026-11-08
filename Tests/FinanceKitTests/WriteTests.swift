@@ -28,7 +28,13 @@ final class WriteTests: XCTestCase {
         XCTAssertEqual(d.makeNew()?.categoryId, "c1")
         d.kind = .transfer
         d.transferToAccountId = "a2"
+        d.categoryId = ""
         XCTAssertNil(d.problem)
+        d.hasTransferCategories = true
+        XCTAssertEqual(d.problem, "Elige una categoría.")
+        d.categoryId = "t1"
+        XCTAssertNil(d.problem)
+        XCTAssertEqual(d.makeNew()?.categoryId, "t1")
     }
 
     func testKeepCategoryDropsOnesFromOtherKind() {
@@ -41,8 +47,11 @@ final class WriteTests: XCTestCase {
         XCTAssertEqual(d.categoryId, "")
         d.categoryId = "nomina"
         d.kind = .transfer
-        d.keepCategory(in: ["nomina"])
+        d.keepCategory(in: ["traspaso"])
         XCTAssertEqual(d.categoryId, "")
+        d.categoryId = "traspaso"
+        d.keepCategory(in: ["traspaso"])
+        XCTAssertEqual(d.categoryId, "traspaso")
     }
 
     func testTransferNeedsDifferentDestination() {
