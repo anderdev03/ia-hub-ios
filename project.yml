@@ -7,7 +7,7 @@ packages:
   IAHubPackage:
     path: .
 targets:
-  IAHub:
+  IAHubApp:
     type: application
     platform: iOS
     sources:
@@ -27,6 +27,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.iahub.hub
+        PRODUCT_NAME: IAHub
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
