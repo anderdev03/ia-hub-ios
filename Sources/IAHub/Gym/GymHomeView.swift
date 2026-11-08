@@ -49,7 +49,7 @@ struct GymHomeView: View {
                     GymHeader(title: "Gym", subtitle: "Hey there", onClose: onClose)
                     if let home = model.home {
                         CalendarCard(sessions: home.calendar, today: model.today)
-                        RecurringCard(home: home, todayIndex: model.today.weekdayMondayFirst)
+                        GymRecurringCard(home: home, todayIndex: model.today.weekdayMondayFirst)
                         VolumeCard(weeks: home.weeklyVolume)
                         HighlightsCard(streak: home.streak, records: home.records)
                     } else if let message = model.errorMessage {
@@ -115,7 +115,7 @@ struct CalendarCard: View {
     }
 }
 
-struct RecurringCard: View {
+struct GymRecurringCard: View {
     let home: GymHome
     let todayIndex: Int
 
@@ -152,7 +152,7 @@ struct RecurringCard: View {
         .glassCard()
     }
 
-    private func subtitle(_ item: RecurringItem) -> String {
+    private func subtitle(_ item: GymRecurringItem) -> String {
         var parts = [weekdayNames[item.weekday], "\(item.exerciseCount) ejercicios"]
         if let avg = item.avgMinutes { parts.append("~\(avg) min") }
         return parts.joined(separator: " · ")

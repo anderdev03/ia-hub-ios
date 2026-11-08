@@ -46,7 +46,7 @@ public struct MockGymRepository: GymRepository {
         let todayIndex = today.weekdayMondayFirst
         let monday = today.adding(days: -todayIndex)
 
-        var recurring: [RecurringItem] = []
+        var recurring: [GymRecurringItem] = []
         for r in routines {
             for w in r.weekdays.sorted() {
                 let status: RecurringStatus
@@ -58,7 +58,7 @@ public struct MockGymRepository: GymRepository {
                     status = .pending
                 }
                 recurring.append(
-                    RecurringItem(
+                    GymRecurringItem(
                         routineId: r.id,
                         name: r.name,
                         weekday: w,

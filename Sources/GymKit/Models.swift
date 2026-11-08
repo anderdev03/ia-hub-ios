@@ -56,7 +56,7 @@ public enum RecurringStatus: String, Codable, Sendable {
     case pending
 }
 
-public struct RecurringItem: Codable, Identifiable, Equatable, Sendable {
+public struct GymRecurringItem: Codable, Identifiable, Equatable, Sendable {
     public let routineId: String
     public let name: String
     public let weekday: Int
@@ -131,14 +131,14 @@ public struct RecordItem: Codable, Identifiable, Equatable, Sendable {
 
 public struct GymHome: Codable, Equatable, Sendable {
     public let calendar: [CalendarSession]
-    public let recurring: [RecurringItem]
+    public let recurring: [GymRecurringItem]
     public let weeklyVolume: [WeekVolume]
     public let streak: Int
     public let records: [RecordItem]
 
     public init(
         calendar: [CalendarSession],
-        recurring: [RecurringItem],
+        recurring: [GymRecurringItem],
         weeklyVolume: [WeekVolume],
         streak: Int,
         records: [RecordItem]
