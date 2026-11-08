@@ -149,7 +149,7 @@ struct AccountFormView: View {
                 Section {
                     TextField("Nombre", text: $name)
                     Picker("Tipo", selection: $type) {
-                        ForEach(AccountKinds.all, id: \.key) { Text($0.label).tag($0.key) }
+                        ForEach(AccountKinds.all) { Text($0.label).tag($0.id) }
                     }
                     TextField("Entidad (opcional)", text: $entity)
                 }

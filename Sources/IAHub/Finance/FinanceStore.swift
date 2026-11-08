@@ -48,13 +48,22 @@ final class FinanceStore: ObservableObject {
     }
 }
 
+struct AccountKind: Identifiable {
+    let id: String
+    let label: String
+}
+
 enum AccountKinds {
-    static let all: [(key: String, label: String)] = [
-        ("bank", "Banco"), ("cash", "Efectivo"), ("card", "Tarjeta"), ("investment", "Inversión"), ("crypto", "Cripto"),
+    static let all: [AccountKind] = [
+        AccountKind(id: "bank", label: "Banco"),
+        AccountKind(id: "cash", label: "Efectivo"),
+        AccountKind(id: "card", label: "Tarjeta"),
+        AccountKind(id: "investment", label: "Inversión"),
+        AccountKind(id: "crypto", label: "Cripto"),
     ]
 
     static func label(_ key: String) -> String {
-        all.first { $0.key == key }?.label ?? key.capitalized
+        all.first { $0.id == key }?.label ?? key.capitalized
     }
 
     static func icon(_ key: String) -> String {

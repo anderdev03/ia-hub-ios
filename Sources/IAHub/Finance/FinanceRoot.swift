@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import FinanceKit
 
 struct FinanceRoot: View {
     let webURL: URL
