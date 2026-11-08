@@ -1,0 +1,123 @@
+import Foundation
+
+public struct Patrimony: Equatable, Sendable {
+    public let liquid: Double
+    public let investment: Double
+    public let propertyPaid: Double
+    public let propertyRemaining: Double?
+
+    public var total: Double { liquid + investment }
+
+    public init(liquid: Double, investment: Double, propertyPaid: Double, propertyRemaining: Double?) {
+        self.liquid = liquid
+        self.investment = investment
+        self.propertyPaid = propertyPaid
+        self.propertyRemaining = propertyRemaining
+    }
+
+    public init(accounts: [Account], property: PropertyTotals?) {
+        let active = accounts.filter { !$0.isArchived }
+        self.init(
+            liquid: active.filter(\.isLiquid).reduce(0) { $0 + $1.balance },
+            investment: active.filter { !$0.isLiquid }.reduce(0) { $0 + $1.balance },
+            propertyPaid: property?.paid ?? 0,
+            propertyRemaining: property?.remaining
+        )
+    }
+}
+
+public struct HomeSnapshot: Equatable, Sendable {
+    public let range: HomeRange
+    public let today: Day
+    public let accounts: [Account]
+    public let categories: [FinanceCategory]
+    public let transactions: [FinanceTransaction]
+    public let weekTransactions: [FinanceTransaction]
+    public let totals: Totals
+    public let property: PropertyTotals?
+
+    public var patrimony: Patrimony { Patrimony(accounts: accounts, property: property) }
+
+    public var activity: ActivityChartData {
+        Activity.build(range: range, transactions: transactions, weekTransactions: weekTransactions, today: today)
+    }
+
+    public var recent: [FinanceTransaction] {
+        Array(transactions.filter { $0.splitOf == nil }.prefix(8))
+    }
+
+    public func categoryName(for id: String?) -> String? {
+        guard let id else { return nil }
+        return categories.first { $0.id == id }?.name
+    }
+}
+
+public enum Money {
+    public static func format(_ value: Double, currency: String = "EUR", hidden: Bool = false) -> String {
+        if hidden { return "••••" }
+        let f = NumberFormatter()
+        f.numberStyle = .currency
+        f.currencyCode = currency
+        f.locale = Locale(identifier: "es_ES")
+        f.maximumFractionDigits = 2
+        f.minimumFractionDigits = 2
+        return f.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    }
+}
+
+extension FinanceClient {
+    public func loadHome(
+        range: HomeRange,
+        now: Date = Date(),
+        timeZone: TimeZone = TimeZone(identifier: "Europe/Madrid") ?? .current,
+        maxPages: Int = 15
+    ) async throws -> HomeSnapshot {
+        let today = Day.today(now: now, timeZone: timeZone)
+        let bounds = range.bounds(today: today)
+        let from = bounds.from?.key
+        let to = bounds.to?.key
+        let monday = today.adding(days: -today.weekdayMondayFirst)
+        let sunday = monday.adding(days: 6)
+
+        async let accounts = self.accounts()
+        async let categories = self.categoriesOrEmpty()
+        async let totals = self.cashflow(from: from ?? "2000-01-01", to: to ?? "2100-01-01")
+        async let property = self.propertyTotalsOrNil()
+        async let week = self.transactions(from: monday.key, to: sunday.key, page: 1)
+        async let first = self.transactions(from: from, to: to, page: 1)
+
+        let firstPage = try await first
+        var all = firstPage.items
+        if firstPage.totalPages > 1 {
+            let lastPage = min(firstPage.totalPages, maxPages)
+            let rest = try await withThrowingTaskGroup(of: (Int, [FinanceTransaction]).self) { group in
+                for p in 2...lastPage {
+                    group.addTask { (p, try await self.transactions(from: from, to: to, page: p).items) }
+                }
+                var collected: [(Int, [FinanceTransaction])] = []
+                for try await item in group { collected.append(item) }
+                return collected.sorted { $0.0 < $1.0 }
+            }
+            for (_, items) in rest { all.append(contentsOf: items) }
+        }
+
+        return HomeSnapshot(
+            range: range,
+            today: today,
+            accounts: try await accounts,
+            categories: await categories,
+            transactions: all,
+            weekTransactions: try await week.items,
+            totals: try await totals,
+            property: await property
+        )
+    }
+
+    func categoriesOrEmpty() async -> [FinanceCategory] {
+        (try? await categories()) ?? []
+    }
+
+    func propertyTotalsOrNil() async -> PropertyTotals? {
+        try? await property().totals
+    }
+}

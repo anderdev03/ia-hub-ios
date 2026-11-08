@@ -9,10 +9,13 @@ let package = Package(
     products: [
         .library(name: "IAHub", targets: ["IAHub"]),
         .library(name: "HubCore", targets: ["HubCore"]),
+        .library(name: "FinanceKit", targets: ["FinanceKit"]),
     ],
     targets: [
         .target(name: "HubCore"),
-        .target(name: "IAHub", dependencies: ["HubCore"]),
+        .target(name: "FinanceKit"),
+        .target(name: "IAHub", dependencies: ["HubCore", "FinanceKit"]),
         .testTarget(name: "HubCoreTests", dependencies: ["HubCore"]),
+        .testTarget(name: "FinanceKitTests", dependencies: ["FinanceKit"]),
     ]
 )

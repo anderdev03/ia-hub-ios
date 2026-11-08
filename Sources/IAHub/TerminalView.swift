@@ -6,6 +6,7 @@ private struct PresentedApp: Identifiable {
     let id = UUID()
     let name: String
     let url: URL
+    let native: Bool
 }
 
 struct TerminalView: View {
@@ -24,7 +25,11 @@ struct TerminalView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .fullScreenCover(item: $presented) { item in
-            WebScreen(title: item.name, url: item.url) { presented = nil }
+            if item.native {
+                FinanceRoot(webURL: item.url) { presented = nil }
+            } else {
+                WebScreen(title: item.name, url: item.url) { presented = nil }
+            }
         }
     }
 
@@ -53,7 +58,7 @@ struct TerminalView: View {
         return Button {
             guard navigator.select(index), let url = app.url else { return }
             Haptics.tap()
-            presented = PresentedApp(name: app.name, url: url)
+            presented = PresentedApp(name: app.name, url: url, native: app.isNative)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(">")
