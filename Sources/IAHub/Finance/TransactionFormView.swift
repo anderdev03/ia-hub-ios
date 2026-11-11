@@ -21,6 +21,7 @@ struct TransactionFormView: View {
     @State private var errorMessage: String?
     @State private var confirmDelete = false
     @State private var picker: FormPicker?
+    @State private var contentHeight: CGFloat = 560
     @FocusState private var conceptFocused: Bool
 
     init(store: FinanceStore, editing: FinanceTransaction? = nil) {
@@ -96,12 +97,19 @@ struct TransactionFormView: View {
             .padding(.horizontal, 24)
             .padding(.top, 28)
             .padding(.bottom, 28)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { value in contentHeight = value }
+                }
+            )
             .frame(maxWidth: 460)
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Palette.textPrimary)
         .scrollDismissesKeyboard(.interactively)
-        .presentationDetents([.fraction(0.84), .large])
+        .presentationDetents([.height(contentHeight + 24)])
         .presentationDragIndicator(.visible)
         .sheetSurface()
         .onChange(of: draft.kind) { _ in

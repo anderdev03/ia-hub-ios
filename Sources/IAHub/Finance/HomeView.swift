@@ -108,28 +108,45 @@ struct HomeView: View {
     @ViewBuilder
     private func content(_ snapshot: HomeSnapshot) -> some View {
         if wide {
-            HStack(alignment: .top, spacing: 18) {
-                VStack(alignment: .leading, spacing: 18) {
-                    activityBlock(snapshot)
-                }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: 18) {
-                    overviewBlock(snapshot)
-                }
-                .frame(width: FinanceLayout.sideColumn, alignment: .topLeading)
+            rangePicker
+            HStack(alignment: .top, spacing: 16) {
+                patrimonyCard(snapshot, stretch: true)
+                ActivityCard(data: snapshot.activity, stretch: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            alertsCard(snapshot)
+            recurringCard(snapshot)
+            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
+            RecentCard(snapshot: snapshot, hidden: hidden)
         } else {
-            overviewBlock(snapshot)
-            activityBlock(snapshot)
+            patrimonyCard(snapshot, stretch: false)
+            alertsCard(snapshot)
+            recurringCard(snapshot)
+            rangePicker
+            ActivityCard(data: snapshot.activity)
+            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
+            RecentCard(snapshot: snapshot, hidden: hidden)
+        }
+    }
+
+    private func patrimonyCard(_ snapshot: HomeSnapshot, stretch: Bool) -> some View {
+        PatrimonyCard(
+            patrimony: snapshot.patrimony,
+            reserve: snapshot.reserve,
+            hidden: hidden,
+            stretch: stretch
+        ) { sheet = .property }
+    }
+
+    @ViewBuilder
+    private func alertsCard(_ snapshot: HomeSnapshot) -> some View {
+        if !snapshot.budgetAlerts.isEmpty {
+            BudgetAlertsCard(alerts: snapshot.budgetAlerts, onOpen: onOpenBudgets)
         }
     }
 
     @ViewBuilder
-    private func overviewBlock(_ snapshot: HomeSnapshot) -> some View {
-        PatrimonyCard(patrimony: snapshot.patrimony, reserve: snapshot.reserve, hidden: hidden) { sheet = .property }
-        if !snapshot.budgetAlerts.isEmpty {
-            BudgetAlertsCard(alerts: snapshot.budgetAlerts, onOpen: onOpenBudgets)
-        }
+    private func recurringCard(_ snapshot: HomeSnapshot) -> some View {
         if let summary = snapshot.recurringSummary {
             RecurringCard(
                 summary: summary,
@@ -140,14 +157,6 @@ struct HomeView: View {
                 onPay: { pay($0) }
             )
         }
-    }
-
-    @ViewBuilder
-    private func activityBlock(_ snapshot: HomeSnapshot) -> some View {
-        rangePicker
-        ActivityCard(data: snapshot.activity)
-        SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
-        RecentCard(snapshot: snapshot, hidden: hidden)
     }
 
     private func pay(_ item: RecurringItem) {
@@ -266,6 +275,7 @@ struct PatrimonyCard: View {
     let patrimony: Patrimony
     let reserve: Double?
     let hidden: Bool
+    var stretch = false
     let onOpen: () -> Void
 
     var body: some View {
@@ -331,7 +341,7 @@ struct PatrimonyCard: View {
                 }
             }
             .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: stretch ? CGFloat.infinity : nil, alignment: .topLeading)
             .contentShape(Rectangle())
             .glassCard()
         }
@@ -395,40 +405,53 @@ struct SummaryRow: View {
     let hidden: Bool
     let rangeLabel: String
 
+    @Environment(\.financeWide) private var wide
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             CaptionLabel(text: "Resumen · " + rangeLabel)
-                .padding(.leading, 4)
-            HStack(spacing: 10) {
-                cell("Ingresos", "+", totals.income, FinanceStyle.income)
-                cell("Gastos", "−", totals.expense, FinanceStyle.expense)
+            HStack(alignment: .top, spacing: 12) {
+                cell("Ingresos", "arrow.up.right", "+", totals.income, FinanceStyle.income)
+                cell("Gastos", "arrow.down.right", "−", totals.expense, FinanceStyle.expense)
                 cell(
                     "Neto",
+                    "chart.line.uptrend.xyaxis",
                     totals.net >= 0 ? "+" : "−",
                     abs(totals.net),
                     totals.net >= 0 ? FinanceStyle.income : FinanceStyle.expense
                 )
             }
         }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
     }
 
-    private func cell(_ title: String, _ sign: String, _ value: Double, _ color: Color) -> some View {
+    private func cell(_ title: String, _ symbol: String, _ sign: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(color)
+                Text(title)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.textSecondary)
+                    .lineLimit(1)
+            }
             Text(hidden ? Money.format(value, hidden: true) : sign + Money.format(value))
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: wide ? 20 : 16, weight: .bold))
+                .monospacedDigit()
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 20)
     }
 }
 
 struct ActivityCard: View {
     let data: ActivityChartData
+    var stretch = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -464,6 +487,7 @@ struct ActivityCard: View {
             .frame(height: 170)
         }
         .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: stretch ? CGFloat.infinity : nil, alignment: .topLeading)
         .glassCard()
     }
 

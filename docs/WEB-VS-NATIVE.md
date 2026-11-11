@@ -19,6 +19,8 @@ Regla de fondo: **misma identidad y mismo comportamiento, pero la app nativa apr
 | Material | `.glass` casi opaco con filete fino y `backdrop-filter` | **Liquid Glass nativo** (`glassEffect`) en iOS 26 o superior en tarjetas, botones, cápsulas y ✓ redondo. Por debajo de iOS 26, el fallback gruvbox casi opaco con filete (`gruvboxSurface`). |
 | Navegación | Dock flotante con lente en móvil y barra lateral de cristal en escritorio | `TabView` nativo: barra de cristal que se minimiza al desplazar (iOS 26) y barra lateral adaptable en iPad (iOS 18 o superior). |
 | Vista móvil / vista web | Cambia por breakpoint CSS (`lg` = 1024 px) | Cambia por ancho de ventana: a partir de 1000 pt, vista web (dos columnas en Home); por debajo, vista móvil. Funciona al redimensionar en iPad. |
+| Selector de rango (Día…Todo) | En la barra lateral en escritorio | Bajo la cabecera, porque la barra lateral es la del sistema. |
+| Últimos movimientos en Home | No existe | Tarjeta nativa al final de Home (pendiente de decidir). |
 | Hojas | Capa propia con arrastre | Hojas nativas con detents y cristal nativo en iOS 26 (no se fuerza fondo). Antes de iOS 26 llevan el fondo gruvbox. |
 | Botón de nuevo movimiento | En el dock y en el encabezado | En el encabezado de Home e Histórico. |
 | Gestos y sistema | Ratón y teclado | Háptica, arrastrar para cerrar, teclado numérico, selector de fecha nativo, Dynamic Type, accesibilidad del sistema, widgets y notificaciones (planeado). |
