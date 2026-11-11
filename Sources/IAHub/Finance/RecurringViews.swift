@@ -182,18 +182,16 @@ struct RecurringCard: View {
     let onPay: (RecurringItem) -> Void
 
     @AppStorage("recurring-only-pending") private var onlyPending = false
+    @AppStorage("recurring-group-mode") private var groupModeRaw = "cadence"
     @AppStorage("finance.hidden") private var hidden = false
-    @State private var showPaid = false
     @State private var showLater = false
 
-    private let maxPending = 5
+    private var groupMode: RecurringGroupMode { RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence }
+    private var cardItems: [RecurringItem] { onlyPending ? summary.pending : summary.pending + summary.paid }
 
     private var isEmpty: Bool { summary.pending.isEmpty && summary.paid.isEmpty && summary.later.isEmpty }
-    private var visiblePending: [RecurringItem] { Array(summary.pending.prefix(maxPending)) }
-    private var hiddenPending: Int { summary.pending.count - visiblePending.count }
-
     private var showsList: Bool {
-        !visiblePending.isEmpty || (!onlyPending && (!summary.paid.isEmpty || !summary.later.isEmpty))
+        !cardItems.isEmpty || (!onlyPending && !summary.later.isEmpty)
     }
 
     var body: some View {
@@ -214,6 +212,9 @@ struct RecurringCard: View {
                         systemImage: "line.3.horizontal.decrease",
                         selected: onlyPending
                     ) { onlyPending.toggle() }
+                    SoftChip(title: groupMode.label, systemImage: "square.3.layers.3d", selected: false) {
+                        groupModeRaw = groupMode.toggled.rawValue
+                    }
                 }
             }
             .padding(.horizontal, 4)
@@ -229,19 +230,17 @@ struct RecurringCard: View {
             }
 
             if showsList {
-                VStack(spacing: 0) {
-                    RecurringRowList(items: visiblePending, today: today, payingId: payingId, onOpen: onSelect, onPay: onPay)
-                    if !onlyPending && !summary.paid.isEmpty {
-                        if !visiblePending.isEmpty { Hairline() }
-                        DisclosureRow(title: showPaid ? "Ocultar pagados" : "Pagados (\(summary.paid.count))", expanded: showPaid) {
-                            showPaid.toggle()
-                        }
-                        if showPaid {
-                            RecurringRowList(items: summary.paid, today: today, payingId: payingId, onOpen: onSelect, onPay: onPay)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    RecurringGroupedList(
+                        items: cardItems,
+                        mode: groupMode,
+                        today: today,
+                        payingId: payingId,
+                        onOpen: onSelect,
+                        onPay: onPay
+                    )
                     if !onlyPending && !summary.later.isEmpty {
-                        Hairline()
+                        Hairline().padding(.top, 8)
                         DisclosureRow(title: showLater ? "Ocultar otros meses" : "Otros meses (\(summary.later.count))", expanded: showLater) {
                             showLater.toggle()
                         }
@@ -250,18 +249,9 @@ struct RecurringCard: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard()
-            }
-
-            if hiddenPending > 0 {
-                Button(action: onOpenAll) {
-                    Text("Ver todos los recurrentes (\(summary.pending.count))")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(FinanceStyle.liquid)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 4)
             }
         }
     }
@@ -294,6 +284,8 @@ struct RecurringView: View {
 
     @StateObject private var model = RecurringModel()
     @AppStorage("recurring-only-pending") private var onlyPending = false
+    @AppStorage("recurring-view") private var viewMode = "calendar"
+    @AppStorage("recurring-group-mode") private var groupModeRaw = "cadence"
     @AppStorage("finance.hidden") private var hidden = false
     @State private var selected: RecurringItem?
     @State private var payingId: String?
@@ -307,7 +299,18 @@ struct RecurringView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     FinanceHeader(title: "Recurrentes", onClose: onClose)
-                    if let response = model.response {
+                    HStack {
+                        Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        SoftSegmented(
+                            options: [(key: "calendar", label: "Calendario"), (key: "list", label: "Lista")],
+                            selection: $viewMode
+                        )
+                        .frame(width: 210)
+                    }
+                    if viewMode == "calendar" {
+                        RecurringCalendarView(store: store) { selected = $0 }
+                    } else if let response = model.response {
                         content(response)
                     } else if let message = model.errorMessage {
                         Text(message).font(.subheadline).foregroundStyle(FinanceStyle.expense)
@@ -331,13 +334,15 @@ struct RecurringView: View {
         let summary = RecurringSummary(items: response.items, month: response.month, today: today)
         let shown = onlyPending ? response.items.filter { !$0.isPaid } : response.items
         HStack {
-            Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(Palette.textSecondary)
             Spacer()
             SoftChip(
                 title: onlyPending ? "Pendientes" : "Todos",
                 systemImage: "line.3.horizontal.decrease",
                 selected: onlyPending
             ) { onlyPending.toggle() }
+            SoftChip(title: (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).label, systemImage: "square.3.layers.3d", selected: false) {
+                groupModeRaw = (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).toggled.rawValue
+            }
         }
         if summary.hasTotals || summary.pendingExpense > 0 || summary.pendingIncome > 0 || summary.nextDue != nil {
             RecurringTotalsLine(summary: summary, today: today, hidden: hidden)
@@ -345,18 +350,17 @@ struct RecurringView: View {
         if response.items.isEmpty {
             Text("Sin movimientos recurrentes todavía.").font(.subheadline).foregroundStyle(Palette.textSecondary)
         }
-        ForEach(RecurringGrouping.byCadence(shown)) { group in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(group.title).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
-                    Spacer()
-                    Text("\(group.items.count)").font(.caption).foregroundStyle(Palette.textSecondary)
-                }
-                RecurringRowList(items: group.items, today: today, payingId: payingId, onOpen: { selected = $0 }, onPay: { pay($0) })
-                    .padding(.horizontal, 14)
-                    .glassCard(radius: 22)
-            }
-        }
+        RecurringGroupedList(
+            items: shown,
+            mode: RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence,
+            today: today,
+            payingId: payingId,
+            onOpen: { selected = $0 },
+            onPay: { pay($0) }
+        )
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
     }
 
     private func pay(_ item: RecurringItem) {

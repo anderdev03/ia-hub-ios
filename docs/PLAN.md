@@ -85,7 +85,6 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 Hecho en nativo (mismo comportamiento que la web 0.8.3): home con patrimonio (porcentajes, reserva disponible, piso), avisos de presupuesto, recurrentes (lista, marcar pagado, ajustar pago, editar y borrar plantilla), informe mensual, histórico con filtros (rango, tipo, cuenta, categoría, importe, orden), movimientos con tipo Ajuste y recurrentes, categoría obligatoria, cuentas con detalle (saldo del último año e historial), presupuestos con crear, editar, eliminar e histórico, categorías (crear, editar, eliminar, icono), patrimonio y vivienda (editar piso, añadir pago, sumar o no), ajustes.
 
 Pendiente respecto a la web:
-- Calendario de recurrentes (la web lo muestra por defecto en /recurring).
 - Dashboard desplegable de la home (gráficos por categoría y cuenta).
 - Bancos conectados (open banking): se abre la web desde Ajustes.
 - Reordenar cuentas y categorías arrastrando, y color de cuenta.
@@ -124,3 +123,6 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [ ] Versión 0.9.0 de Finance: esperar a tener todas las pantallas migradas y la vista adaptable. La versión que muestra el Hub para Finance es la de `package.json` de la web (hoy 0.8.3); subirla implica un release de la web, así que se hace en las dos a la vez, no antes.
 - [ ] Ancho de contenido en iPad: hoy 640 pt centrado; valorar rejilla de dos columnas.
 - [ ] Gym sigue con su acento naranja; alinear cuando se decida.
+
+- [x] Recurrentes: calendario mensual (con detalle del día) y lista, con el interruptor de la web; widget y lista agrupados en dos niveles con el botón Cadencia/Categoría.
+- [x] Dashboard: donut de gasto por categoría como el de la web y tarjeta Ingresos vs Gastos mensual.

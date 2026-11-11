@@ -23,6 +23,14 @@ public struct CumulativePoint: Identifiable, Equatable, Sendable {
     public var id: Int { day.ordinal }
 }
 
+public struct MonthTotal: Identifiable, Equatable, Sendable {
+    public let key: String
+    public let income: Double
+    public let expense: Double
+
+    public var id: String { key }
+}
+
 public struct CategoryTotal: Identifiable, Equatable, Sendable {
     public let name: String
     public let amount: Double
@@ -188,5 +196,18 @@ public enum Dashboard {
     private static func sampleStep(from: Day, to: Day, maxPoints: Int) -> Int {
         let span = to.ordinal - from.ordinal + 1
         return max(1, Int((Double(span) / Double(max(maxPoints, 1))).rounded(.up)))
+    }
+
+    public static func monthly(transactions: [FinanceTransaction]) -> [MonthTotal] {
+        var map: [String: (income: Double, expense: Double)] = [:]
+        for tx in transactions where tx.splitOf == nil {
+            let key = String(tx.day.prefix(7))
+            guard key.count == 7 else { continue }
+            var entry = map[key] ?? (0, 0)
+            if tx.type == "income" { entry.income += tx.amount }
+            if tx.type == "expense" { entry.expense += tx.amount }
+            map[key] = entry
+        }
+        return map.keys.sorted().map { MonthTotal(key: $0, income: map[$0]!.income, expense: map[$0]!.expense) }
     }
 }

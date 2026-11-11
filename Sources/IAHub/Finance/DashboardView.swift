@@ -32,6 +32,7 @@ struct DashboardSection: View {
                         accountsCard
                         cumulativeCard
                         categoryDonutCard
+                        monthlyCard
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 16) {
@@ -46,6 +47,7 @@ struct DashboardSection: View {
                 accountsCard
                 cumulativeCard
                 categoryDonutCard
+                monthlyCard
                 patrimonyCard
                 topMovesCard
                 topCategoriesCard
@@ -207,33 +209,59 @@ struct DashboardSection: View {
             name: { snapshot.categoryName(for: $0) },
             limit: 8
         )
-        let total = rows.reduce(0) { $0 + $1.amount }
         return card("Gastos por categoría") {
             if rows.isEmpty {
                 emptyText
             } else {
-                HStack(alignment: .center, spacing: 24) {
-                    DonutView(slices: rows.indices.map { (value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count]) })
-                        .frame(width: 150, height: 150)
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(rows.indices, id: \.self) { index in
-                            HStack(spacing: 8) {
-                                Circle().fill(Palette.chart[index % Palette.chart.count]).frame(width: 8, height: 8)
-                                Text(rows[index].name).font(.subheadline).lineLimit(1)
-                                Spacer(minLength: 8)
-                                Text(total > 0 ? String(format: "%.0f%%", rows[index].amount / total * 100) : "")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Palette.textTertiary)
-                                Text(Money.format(rows[index].amount, hidden: hidden))
-                                    .font(.subheadline)
-                                    .monospacedDigit()
-                                    .foregroundStyle(Palette.textSecondary)
-                            }
+                RingChart(slices: rows.indices.map { (value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count]) })
+                    .frame(width: 240, height: 240)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(rows.indices, id: \.self) { index in
+                        HStack(spacing: 10) {
+                            Circle().fill(Palette.chart[index % Palette.chart.count]).frame(width: 8, height: 8)
+                            Text(rows[index].name).font(.system(size: 13)).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(Money.format(rows[index].amount, hidden: hidden))
+                                .font(.system(size: 13))
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.textSecondary)
                         }
                     }
                 }
             }
         }
+    }
+
+    private var monthlyCard: some View {
+        let months = Dashboard.monthly(transactions: snapshot.transactions)
+        return card("Ingresos vs Gastos mensual") {
+            if months.isEmpty {
+                emptyText
+            } else {
+                Chart {
+                    ForEach(months) { month in
+                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.income), width: .fixed(20))
+                            .cornerRadius(10)
+                            .foregroundStyle(FinanceStyle.income.opacity(0.9))
+                            .position(by: .value("Tipo", "Ingresos"))
+                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.expense), width: .fixed(20))
+                            .cornerRadius(10)
+                            .foregroundStyle(FinanceStyle.expense.opacity(0.9))
+                            .position(by: .value("Tipo", "Gastos"))
+                    }
+                }
+                .subtleChartGrid(showY: !hidden)
+                .frame(height: 220)
+            }
+        }
+    }
+
+    private static func monthLabel(_ key: String) -> String {
+        let parts = key.split(separator: "-")
+        guard parts.count == 2, let m = Int(parts[1]), (1...12).contains(m) else { return key }
+        return Day.shortMonthNames[m - 1]
     }
 
     private var patrimonyCard: some View {
@@ -329,6 +357,54 @@ struct DashboardSection: View {
     private func dateText(_ key: String) -> String {
         guard let day = Day(key: key) else { return key }
         return String(format: "%02d/%02d/%d", day.day, day.month, day.year)
+    }
+}
+
+struct RingChart: View {
+    let slices: [(value: Double, color: Color)]
+    var lineWidth: CGFloat = 38
+    var diameter: CGFloat = 240
+
+    private struct Arc: Identifiable {
+        let id: Int
+        let start: CGFloat
+        let end: CGFloat
+        let color: Color
+        let rounded: Bool
+    }
+
+    private var arcs: [Arc] {
+        let positives = slices.filter { $0.value > 0 }
+        let total = positives.reduce(0) { $0 + $1.value }
+        guard total > 0 else { return [] }
+        let radius = (diameter - lineWidth) / 2
+        let cap = (lineWidth / 2) / (2 * .pi * radius)
+        let gap: CGFloat = 0.008
+        var offset: CGFloat = 0
+        var result: [Arc] = []
+        for (index, slice) in positives.enumerated() {
+            let fraction = CGFloat(slice.value / total)
+            let rounded = fraction > 2 * cap + 0.02
+            let inset = rounded ? cap + gap / 2 : gap / 2
+            let start = offset + inset
+            let end = max(offset + fraction - inset, start + 0.001)
+            result.append(Arc(id: index, start: start, end: end, color: slice.color, rounded: rounded))
+            offset += fraction
+        }
+        return result
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(arcs) { arc in
+                Circle()
+                    .trim(from: arc.start, to: arc.end)
+                    .stroke(arc.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: arc.rounded ? .round : .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .padding(lineWidth / 2)
+        .frame(width: diameter, height: diameter)
     }
 }
 #endif

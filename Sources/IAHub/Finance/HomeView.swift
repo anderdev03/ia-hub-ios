@@ -546,7 +546,7 @@ struct ActivityCard: View {
         return bucket.key == highlight ? 0.9 : 0.6
     }
 
-    private var barWidth: CGFloat { data.buckets.count > 12 ? 5 : (data.buckets.count > 7 ? 9 : 14) }
+    private var barWidth: CGFloat { data.buckets.count > 12 ? 8 : (data.buckets.count > 7 ? 13 : 20) }
 
     private func legend(_ color: Color, _ title: String) -> some View {
         HStack(spacing: 4) {

@@ -82,4 +82,15 @@ final class DashboardTests: XCTestCase {
         let items = [tx("1", "expense", 5, "2026-11-01"), tx("2", "expense", 50, "2026-11-01"), tx("3", "income", 500, "2026-11-01")]
         XCTAssertEqual(Dashboard.topExpenses(transactions: items, limit: 2).map(\.id), ["2", "1"])
     }
+
+    func testMonthlyGroupsIncomeAndExpense() {
+        let items = [
+            tx("1", "income", 100, "2026-10-03"), tx("2", "expense", 40, "2026-10-04"),
+            tx("3", "expense", 10, "2026-11-01"), tx("4", "transfer", 999, "2026-11-01"),
+        ]
+        let months = Dashboard.monthly(transactions: items)
+        XCTAssertEqual(months.map(\.key), ["2026-10", "2026-11"])
+        XCTAssertEqual(months[0].income, 100)
+        XCTAssertEqual(months[1].expense, 10)
+    }
 }
