@@ -511,13 +511,13 @@ struct ActivityCard: View {
             }
             Chart {
                 ForEach(data.buckets) { bucket in
-                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.income), width: .fixed(barWidth))
-                        .cornerRadius(barWidth / 2)
+                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.income), width: .ratio(0.86))
+                        .cornerRadius(7)
                         .foregroundStyle(FinanceStyle.income)
                         .position(by: .value("Tipo", "Ingresos"))
                         .opacity(opacity(bucket))
-                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.expense), width: .fixed(barWidth))
-                        .cornerRadius(barWidth / 2)
+                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.expense), width: .ratio(0.86))
+                        .cornerRadius(7)
                         .foregroundStyle(FinanceStyle.expense)
                         .position(by: .value("Tipo", "Gastos"))
                         .opacity(opacity(bucket))
@@ -546,7 +546,6 @@ struct ActivityCard: View {
         return bucket.key == highlight ? 0.9 : 0.6
     }
 
-    private var barWidth: CGFloat { data.buckets.count > 12 ? 8 : (data.buckets.count > 7 ? 13 : 20) }
 
     private func legend(_ color: Color, _ title: String) -> some View {
         HStack(spacing: 4) {

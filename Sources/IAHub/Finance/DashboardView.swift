@@ -277,12 +277,12 @@ struct DashboardSection: View {
             } else {
                 Chart {
                     ForEach(months) { month in
-                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.income), width: .fixed(20))
-                            .cornerRadius(10)
+                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.income), width: .ratio(0.86))
+                            .cornerRadius(7)
                             .foregroundStyle(FinanceStyle.income.opacity(0.9))
                             .position(by: .value("Tipo", "Ingresos"))
-                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.expense), width: .fixed(20))
-                            .cornerRadius(10)
+                        BarMark(x: .value("Mes", Self.monthLabel(month.key)), y: .value("Importe", month.expense), width: .ratio(0.86))
+                            .cornerRadius(7)
                             .foregroundStyle(FinanceStyle.expense.opacity(0.9))
                             .position(by: .value("Tipo", "Gastos"))
                     }
