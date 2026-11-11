@@ -148,7 +148,7 @@ struct CategoriesView: View {
                 .background(Circle().fill(Palette.soft))
             Text(item.category.name).font(.subheadline).lineLimit(1)
             Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -243,7 +243,7 @@ struct CategoryFormSheet: View {
     private func iconButton(id: String, symbol: String, label: String) -> some View {
         Button { icon = id } label: {
             Image(systemName: symbol)
-                .font(.system(size: 17))
+                .font(.system(size: 17, weight: .light))
                 .frame(width: 44, height: 44)
                 .foregroundStyle(icon == id ? Palette.onAccent : Palette.textSecondary)
                 .background(Circle().fill(icon == id ? FinanceStyle.liquid : Palette.soft))

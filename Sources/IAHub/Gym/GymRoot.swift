@@ -42,7 +42,7 @@ struct GymHeader: View {
         HStack(spacing: 12) {
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15, weight: .light))
                     .frame(width: 40, height: 40)
                     .glassCapsule()
             }
@@ -80,7 +80,7 @@ struct GymPlaceholder: View {
                 GymHeader(title: title, subtitle: nil, onClose: onClose)
                 Spacer()
                 VStack(spacing: 14) {
-                    Image(systemName: icon).font(.system(size: 40)).foregroundStyle(GymStyle.accent)
+                    Image(systemName: icon).font(.system(size: 40, weight: .light)).foregroundStyle(GymStyle.accent)
                     Text("Próximamente en nativo").font(.headline)
                     Text("Mientras tanto puedes usar la versión web.")
                         .font(.subheadline)

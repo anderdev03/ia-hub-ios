@@ -214,14 +214,11 @@ struct DashboardSection: View {
             if rows.isEmpty {
                 emptyText
             } else {
-                let visible = rows.indices.filter { !hiddenCategories.contains(rows[$0].name) }
                 CategoryDonut(
-                    slices: visible.map {
-                        DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
-                    },
                     all: rows.indices.map {
                         DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
-                    }
+                    },
+                    hidden: hiddenCategories
                 )
                 .frame(width: 240, height: 240)
                 .frame(maxWidth: .infinity)
@@ -395,91 +392,112 @@ struct DashboardSection: View {
     }
 }
 
+struct DonutSegment: Shape {
+    var start: Double
+    var end: Double
+    var cornerRadius: CGFloat = 9
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(start, end) }
+        set {
+            start = newValue.first
+            end = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard end - start > 0.0004 else { return path }
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let outer = min(rect.width, rect.height) / 2
+        let inner = outer * 0.62
+        let gap = 0.012
+        let a0 = -Double.pi / 2 + 2 * Double.pi * start + gap / 2
+        let a1 = -Double.pi / 2 + 2 * Double.pi * end - gap / 2
+        guard a1 - a0 > 0.002 else { return path }
+
+        let half = (a1 - a0) / 2 * 0.98
+        let sine = sin(half)
+        var c = min(Double(cornerRadius), (Double(outer - inner)) / 2 - 0.1, Double(inner) * sine / (1 - sine))
+        c = max(c, 0.01)
+        let R = Double(outer), r = Double(inner)
+        let theta = asin(c / (R - c))
+        let phi = asin(c / (r + c))
+
+        func point(_ radius: Double, _ angle: Double) -> CGPoint {
+            CGPoint(x: center.x + CGFloat(radius * cos(angle)), y: center.y + CGFloat(radius * sin(angle)))
+        }
+        func arc(around middle: CGPoint, radius: Double, from: Double, to: Double) -> [CGPoint] {
+            let steps = max(3, Int(abs(to - from) / 0.08))
+            return (0...steps).map { index in
+                let angle = from + (to - from) * Double(index) / Double(steps)
+                return CGPoint(x: middle.x + CGFloat(radius * cos(angle)), y: middle.y + CGFloat(radius * sin(angle)))
+            }
+        }
+        func ring(_ radius: Double, from: Double, to: Double) -> [CGPoint] {
+            let steps = max(3, Int(abs(to - from) / 0.04))
+            return (0...steps).map { index in point(radius, from + (to - from) * Double(index) / Double(steps)) }
+        }
+
+        var points: [CGPoint] = []
+        points += arc(around: point(R - c, a0 + theta), radius: c, from: a0 - .pi / 2, to: a0 + theta)
+        points += ring(R, from: a0 + theta, to: a1 - theta)
+        points += arc(around: point(R - c, a1 - theta), radius: c, from: a1 - theta, to: a1 + .pi / 2)
+        points += arc(around: point(r + c, a1 - phi), radius: c, from: a1 + .pi / 2, to: a1 - phi + .pi)
+        points += ring(r, from: a1 - phi, to: a0 + phi)
+        points += arc(around: point(r + c, a0 + phi), radius: c, from: a0 + phi + .pi, to: a0 + 1.5 * .pi)
+
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() { path.addLine(to: point) }
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct CategoryDonut: View {
+    let all: [DonutSlice]
+    let hidden: Set<String>
+
+    @State private var appeared = false
+
+    private struct Layout: Identifiable {
+        let id: String
+        let start: Double
+        let end: Double
+        let color: Color
+    }
+
+    private var layout: [Layout] {
+        let visibleTotal = all.filter { !hidden.contains($0.id) }.reduce(0) { $0 + $1.value }
+        var offset = 0.0
+        return all.map { slice in
+            let isHidden = hidden.contains(slice.id) || visibleTotal <= 0
+            let fraction = isHidden ? 0 : slice.value / visibleTotal
+            let item = Layout(id: slice.id, start: offset, end: offset + fraction, color: slice.color)
+            offset += fraction
+            return item
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(layout) { item in
+                DonutSegment(start: appeared ? item.start : 0, end: appeared ? item.end : 0)
+                    .fill(item.color)
+            }
+        }
+        .animation(.spring(response: 0.6, dampingFraction: 0.82), value: hidden)
+        .onAppear {
+            withAnimation(.easeOut(duration: 1.0)) { appeared = true }
+        }
+    }
+}
+
 struct DonutSlice: Identifiable {
     let id: String
     let value: Double
     let color: Color
 }
 
-struct CategoryDonut: View {
-    let slices: [DonutSlice]
-    let all: [DonutSlice]
-
-    private var signature: String {
-        slices.map { "\($0.id):\($0.value)" }.joined(separator: "|")
-    }
-
-    var body: some View {
-        if #available(iOS 17.0, *) {
-            Chart(slices) { slice in
-                SectorMark(angle: .value("Importe", slice.value), innerRadius: .ratio(0.62), angularInset: 1.5)
-                    .cornerRadius(9)
-                    .foregroundStyle(by: .value("Categoría", slice.id))
-            }
-            .chartForegroundStyleScale(domain: all.map(\.id), range: all.map(\.color))
-            .chartLegend(.hidden)
-            .animation(.spring(response: 0.55, dampingFraction: 0.8), value: signature)
-        } else {
-            RingChart(slices: slices)
-        }
-    }
-}
-
-struct RingChart: View {
-    let slices: [DonutSlice]
-    var lineWidth: CGFloat = 38
-    var diameter: CGFloat = 240
-
-    @State private var appeared = false
-
-    private var signature: String {
-        slices.map { "\($0.id):\($0.value)" }.joined(separator: "|")
-    }
-
-    private struct Arc: Identifiable {
-        let id: String
-        let start: CGFloat
-        let end: CGFloat
-        let color: Color
-        let rounded: Bool
-    }
-
-    private var arcs: [Arc] {
-        let positives = slices.filter { $0.value > 0 }
-        let total = positives.reduce(0) { $0 + $1.value }
-        guard total > 0 else { return [] }
-        let radius = (diameter - lineWidth) / 2
-        let cap = (lineWidth / 2) / (2 * .pi * radius)
-        let gap: CGFloat = 0.008
-        var offset: CGFloat = 0
-        var result: [Arc] = []
-        for slice in positives {
-            let fraction = CGFloat(slice.value / total)
-            let rounded = fraction > 2 * cap + 0.02
-            let inset = rounded ? cap + gap / 2 : gap / 2
-            let start = offset + inset
-            let end = max(offset + fraction - inset, start + 0.001)
-            result.append(Arc(id: slice.id, start: start, end: end, color: slice.color, rounded: rounded))
-            offset += fraction
-        }
-        return result
-    }
-
-    var body: some View {
-        ZStack {
-            ForEach(arcs) { arc in
-                Circle()
-                    .trim(from: arc.start, to: appeared ? arc.end : arc.start)
-                    .stroke(arc.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: arc.rounded ? .round : .butt))
-                    .rotationEffect(.degrees(-90))
-            }
-        }
-        .padding(lineWidth / 2)
-        .frame(width: diameter, height: diameter)
-        .animation(.spring(response: 0.55, dampingFraction: 0.78), value: signature)
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.9)) { appeared = true }
-        }
-    }
-}
 #endif

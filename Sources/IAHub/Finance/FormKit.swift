@@ -238,7 +238,7 @@ struct SquareCheck: View {
                     .strokeBorder(isOn ? Color.clear : Palette.textTertiary.opacity(0.7), lineWidth: 1.5)
                 if isOn {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .heavy))
+                        .font(.system(size: 11, weight: .light))
                         .foregroundStyle(Palette.onAccentFill)
                 }
             }

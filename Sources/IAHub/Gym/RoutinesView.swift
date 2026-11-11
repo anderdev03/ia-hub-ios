@@ -72,7 +72,7 @@ struct RoutineRow: View {
                 WeekdayChips(weekdays: routine.weekdays)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,7 +110,7 @@ struct RoutineDetailView: View {
                     HStack(spacing: 12) {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 15, weight: .light))
                                 .frame(width: 40, height: 40)
                                 .glassCapsule()
                         }

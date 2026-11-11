@@ -125,7 +125,7 @@ struct AccountsView: View {
         let entity = (account.entity ?? "").isEmpty ? "Sin entidad" : (account.entity ?? "")
         return HStack(spacing: 12) {
             Image(systemName: AccountKinds.icon(account.type))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 14, weight: .light))
                 .frame(width: 32, height: 32)
                 .foregroundStyle(tint)
                 .background(Circle().fill(tint.opacity(0.14)))
@@ -220,7 +220,7 @@ struct AccountDetailSheet: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: AccountKinds.icon(current.type))
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 18, weight: .light))
                     .frame(width: 44, height: 44)
                     .foregroundStyle(tint)
                     .background(Circle().fill(tint.opacity(0.14)))

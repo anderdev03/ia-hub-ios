@@ -198,7 +198,7 @@ struct TransactionsView: View {
     private func row(_ tx: FinanceTransaction) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon(tx))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 14, weight: .light))
                 .frame(width: 32, height: 32)
                 .foregroundStyle(color(tx))
                 .background(Circle().fill(color(tx).opacity(0.14)))

@@ -119,6 +119,8 @@ struct RecurringCalendarView: View {
                 }
             }
             grid
+                .id("\(year)-\(month)")
+                .transition(.opacity)
             legend
         }
         .padding(wide ? 18 : 12)
@@ -159,7 +161,7 @@ struct RecurringCalendarView: View {
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 12, weight: .light))
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Palette.soft))
@@ -290,13 +292,17 @@ struct RecurringCalendarView: View {
 
     private func shift(_ delta: Int) {
         let base = Day(year: year, month: month, day: 1).addingMonths(delta)
-        year = base.year
-        month = base.month
+        withAnimation(.easeInOut(duration: 0.28)) {
+            year = base.year
+            month = base.month
+        }
     }
 
     private func goToday() {
-        year = today.year
-        month = today.month
+        withAnimation(.easeInOut(duration: 0.28)) {
+            year = today.year
+            month = today.month
+        }
     }
 
     private func load() async {

@@ -82,6 +82,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
+                .animation(.easeInOut(duration: 0.4), value: model.snapshot)
                 .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
             }
             .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
@@ -141,7 +142,7 @@ struct HomeView: View {
                 CaptionLabel(text: "Dashboard")
                 Spacer()
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .light))
                     .foregroundStyle(Palette.textTertiary)
                     .rotationEffect(.degrees(showDashboard ? 180 : 0))
             }
@@ -151,6 +152,7 @@ struct HomeView: View {
         .buttonStyle(.plain)
         if showDashboard {
             DashboardSection(snapshot: snapshot, hidden: hidden)
+                .transition(.opacity.combined(with: .move(edge: .top)))
         }
     }
 
@@ -333,6 +335,7 @@ struct PatrimonyCard: View {
                     CaptionLabel(text: "Patrimonio")
                     Spacer()
                     Text(Money.format(patrimony.total, hidden: hidden))
+                        .contentTransition(.numericText())
                         .font(.system(size: 26, weight: .bold))
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
@@ -479,7 +482,7 @@ struct SummaryRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11, weight: .light))
                     .foregroundStyle(color)
                 Text(title)
                     .font(.system(size: 11))
@@ -487,6 +490,7 @@ struct SummaryRow: View {
                     .lineLimit(1)
             }
             Text(hidden ? Money.format(value, hidden: true) : sign + Money.format(value))
+                .contentTransition(.numericText())
                 .font(.system(size: wide ? 20 : 16, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(color)

@@ -134,7 +134,7 @@ struct GymRecurringCard: View {
             ForEach(home.recurring.sorted { $0.weekday < $1.weekday }) { item in
                 HStack(spacing: 12) {
                     Image(systemName: icon(item.status))
-                        .font(.system(size: 20))
+                        .font(.system(size: 20, weight: .light))
                         .foregroundStyle(color(item.status))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).font(.subheadline.weight(.medium))
@@ -160,7 +160,7 @@ struct GymRecurringCard: View {
 
     private func icon(_ status: RecurringStatus) -> String {
         switch status {
-        case .done: return "checkmark.circle.fill"
+        case .done: return "checkmark.circle"
         case .skipped: return "minus.circle"
         case .pending: return "circle"
         }

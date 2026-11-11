@@ -56,14 +56,15 @@ struct RecurringRow: View {
             .buttonStyle(.plain)
             trailing
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, item.estimated ? 8 : 0)
+        .padding(.vertical, item.estimated ? 12 : 8)
+        .padding(.horizontal, item.estimated ? 14 : 0)
         .overlay {
             if item.estimated {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Palette.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
+        .padding(.vertical, item.estimated ? 4 : 0)
     }
 
     private var subtitle: Text {
@@ -78,8 +79,8 @@ struct RecurringRow: View {
     @ViewBuilder
     private var trailing: some View {
         if item.isPaid {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 20))
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 20, weight: .light))
                 .foregroundStyle(FinanceStyle.income)
         } else {
             Button(action: onPay) {
@@ -87,7 +88,7 @@ struct RecurringRow: View {
                     ProgressView().frame(width: 22, height: 22)
                 } else {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 20))
+                        .font(.system(size: 20, weight: .light))
                         .foregroundStyle(Palette.textSecondary)
                 }
             }
@@ -226,9 +227,9 @@ struct RecurringCard: View {
                         title: onlyPending ? "Pendientes" : "Todos",
                         systemImage: "line.3.horizontal.decrease",
                         selected: onlyPending
-                    ) { onlyPending.toggle() }
+                    ) { withAnimation(.easeInOut(duration: 0.3)) { onlyPending.toggle() } }
                     SoftChip(title: groupMode.label, systemImage: "square.3.layers.3d", selected: false) {
-                        groupModeRaw = groupMode.toggled.rawValue
+                        withAnimation(.easeInOut(duration: 0.3)) { groupModeRaw = groupMode.toggled.rawValue }
                     }
                 }
             }
@@ -354,9 +355,9 @@ struct RecurringView: View {
                 title: onlyPending ? "Pendientes" : "Todos",
                 systemImage: "line.3.horizontal.decrease",
                 selected: onlyPending
-            ) { onlyPending.toggle() }
+            ) { withAnimation(.easeInOut(duration: 0.3)) { onlyPending.toggle() } }
             SoftChip(title: (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).label, systemImage: "square.3.layers.3d", selected: false) {
-                groupModeRaw = (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).toggled.rawValue
+                withAnimation(.easeInOut(duration: 0.3)) { groupModeRaw = (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).toggled.rawValue }
             }
         }
         if summary.hasTotals || summary.pendingExpense > 0 || summary.pendingIncome > 0 || summary.nextDue != nil {
@@ -638,7 +639,7 @@ struct RecurringPaymentSheet: View {
             }
             Button { picker = .date } label: {
                 Image(systemName: "calendar")
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .light))
                     .foregroundStyle(custom ? Palette.onAccentFill : Palette.textSecondary)
                     .frame(width: 34, height: 30)
                     .background(Capsule().fill(custom ? Palette.accentFill : Palette.soft))
