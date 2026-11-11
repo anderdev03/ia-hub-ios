@@ -22,6 +22,7 @@ struct DashboardSection: View {
 
     @Environment(\.financeWide) private var wide
     @State private var hiddenAccounts: Set<String> = []
+    @State private var hiddenCategories: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -213,25 +214,54 @@ struct DashboardSection: View {
             if rows.isEmpty {
                 emptyText
             } else {
-                RingChart(slices: rows.indices.map { (value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count]) })
-                    .frame(width: 240, height: 240)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                VStack(alignment: .leading, spacing: 8) {
+                let visible = rows.indices.filter { !hiddenCategories.contains(rows[$0].name) }
+                RingChart(slices: visible.map {
+                    (id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
+                })
+                .frame(width: 240, height: 240)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(rows.indices, id: \.self) { index in
-                        HStack(spacing: 10) {
-                            Circle().fill(Palette.chart[index % Palette.chart.count]).frame(width: 8, height: 8)
-                            Text(rows[index].name).font(.system(size: 13)).foregroundStyle(Palette.textSecondary).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(Money.format(rows[index].amount, hidden: hidden))
-                                .font(.system(size: 13))
-                                .monospacedDigit()
-                                .foregroundStyle(Palette.textSecondary)
+                        let row = rows[index]
+                        let on = !hiddenCategories.contains(row.name)
+                        Button {
+                            toggleCategory(row.name, all: rows.map(\.name))
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(on ? Palette.chart[index % Palette.chart.count] : Palette.textTertiary.opacity(0.35))
+                                    .frame(width: 8, height: 8)
+                                Text(row.name)
+                                    .strikethrough(!on)
+                                    .font(.system(size: 13))
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(Money.format(row.amount, hidden: hidden))
+                                    .font(.system(size: 13))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(on ? Palette.textSecondary : Palette.textTertiary)
+                            .opacity(on ? 1 : 0.6)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+    }
+
+    private func toggleCategory(_ name: String, all: [String]) {
+        var next = hiddenCategories
+        if next.contains(name) {
+            next.remove(name)
+        } else {
+            next.insert(name)
+            if all.allSatisfy({ next.contains($0) }) { return }
+        }
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) { hiddenCategories = next }
     }
 
     private var monthlyCard: some View {
@@ -361,12 +391,18 @@ struct DashboardSection: View {
 }
 
 struct RingChart: View {
-    let slices: [(value: Double, color: Color)]
+    let slices: [(id: String, value: Double, color: Color)]
     var lineWidth: CGFloat = 38
     var diameter: CGFloat = 240
 
+    @State private var appeared = false
+
+    private var signature: String {
+        slices.map { "\($0.id):\($0.value)" }.joined(separator: "|")
+    }
+
     private struct Arc: Identifiable {
-        let id: Int
+        let id: String
         let start: CGFloat
         let end: CGFloat
         let color: Color
@@ -382,13 +418,13 @@ struct RingChart: View {
         let gap: CGFloat = 0.008
         var offset: CGFloat = 0
         var result: [Arc] = []
-        for (index, slice) in positives.enumerated() {
+        for slice in positives {
             let fraction = CGFloat(slice.value / total)
             let rounded = fraction > 2 * cap + 0.02
             let inset = rounded ? cap + gap / 2 : gap / 2
             let start = offset + inset
             let end = max(offset + fraction - inset, start + 0.001)
-            result.append(Arc(id: index, start: start, end: end, color: slice.color, rounded: rounded))
+            result.append(Arc(id: slice.id, start: start, end: end, color: slice.color, rounded: rounded))
             offset += fraction
         }
         return result
@@ -398,13 +434,17 @@ struct RingChart: View {
         ZStack {
             ForEach(arcs) { arc in
                 Circle()
-                    .trim(from: arc.start, to: arc.end)
+                    .trim(from: arc.start, to: appeared ? arc.end : arc.start)
                     .stroke(arc.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: arc.rounded ? .round : .butt))
                     .rotationEffect(.degrees(-90))
             }
         }
         .padding(lineWidth / 2)
         .frame(width: diameter, height: diameter)
+        .animation(.spring(response: 0.55, dampingFraction: 0.78), value: signature)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { appeared = true }
+        }
     }
 }
 #endif
