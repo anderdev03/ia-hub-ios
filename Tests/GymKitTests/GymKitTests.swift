@@ -54,4 +54,95 @@ final class GymKitTests: XCTestCase {
         let routines = try await MockGymRepository().routines()
         XCTAssertEqual(routines.first?.totalSets, 14)
     }
+
+    func testDueLabels() {
+        let names = GymText.weekdayNames
+        XCTAssertEqual(DueLabel.of(weekday: 1, todayIndex: 3, names: names), DueLabel(text: "Sin hacer", tone: .overdue))
+        XCTAssertEqual(DueLabel.of(weekday: 3, todayIndex: 3, names: names).tone, .today)
+        XCTAssertEqual(DueLabel.of(weekday: 4, todayIndex: 3, names: names).text, "Mañana")
+        XCTAssertEqual(DueLabel.of(weekday: 6, todayIndex: 3, names: names).text, "Domingo")
+    }
+
+    func testAgoAndKg() {
+        XCTAssertEqual(GymText.ago("2026-11-08", today: "2026-11-08"), "hoy")
+        XCTAssertEqual(GymText.ago("2026-11-07", today: "2026-11-08"), "ayer")
+        XCTAssertEqual(GymText.ago("2026-11-03", today: "2026-11-08"), "hace 5 días")
+        XCTAssertEqual(GymText.lastLabel(nil, today: "2026-11-08"), "Aún no la has hecho")
+        XCTAssertEqual(GymText.lastLabel("2026-11-07", today: "2026-11-08"), "Ayer")
+        XCTAssertEqual(GymText.kg(82.5), "82.5")
+        XCTAssertEqual(GymText.kg(80), "80")
+    }
+
+    func testMockSetCheckOverridesStatus() async throws {
+        let repo = MockGymRepository()
+        let today = Day(key: "2026-11-04")!
+        try await repo.setCheck(routineId: "r1", weekday: 3, status: .skipped)
+        var home = try await repo.home(today: today)
+        XCTAssertEqual(home.recurring.first { $0.id == "r1:3" }?.status, .skipped)
+        try await repo.setCheck(routineId: "r1", weekday: 3, status: nil)
+        home = try await repo.home(today: today)
+        XCTAssertEqual(home.recurring.first { $0.id == "r1:3" }?.status, .pending)
+    }
+
+    func testRangeFilterAndStats() async throws {
+        let today = Day(key: "2026-11-11")!
+        let all = try await MockGymRepository().sessions(today: today)
+        let week = GymSession.inRange(all, range: .week, today: today)
+        XCTAssertTrue(week.allSatisfy { (Day(key: $0.day)!) >= Day(key: "2026-11-09")! })
+        XCTAssertEqual(GymSession.inRange(all, range: .all, today: today).count, all.count)
+        XCTAssertEqual(SessionStats(week).sessions, week.count)
+        XCTAssertLessThanOrEqual(GymSession.inRange(all, range: .month, today: today).count, all.count)
+    }
+
+    func testCatalogFilterIgnoresAccentsAndGroups() async throws {
+        let items = try await MockGymRepository().catalog()
+        XCTAssertEqual(CatalogFilter.apply(items, query: "triceps", category: nil).map(\.name).contains("Fondos"), true)
+        XCTAssertEqual(CatalogFilter.apply(items, query: "", category: "core").count, 2)
+        XCTAssertEqual(CatalogFilter.groups(items).first?.category, "pecho")
+        XCTAssertEqual(CatalogFilter.apply(items, query: "zzz", category: nil).count, 0)
+    }
+
+    func testDurationAndProgressRows() async throws {
+        XCTAssertEqual(GymFormat.duration(3900), "1 h 5 min")
+        XCTAssertEqual(GymFormat.duration(2700), "45 min")
+        let data = try await MockGymRepository().progress()
+        XCTAssertEqual(data.rows(.muscles).count, 4)
+        XCTAssertEqual(ProgressSection.allCases.count, 3)
+    }
+
+    func testLiveSessionFlow() async throws {
+        let routine = try await MockGymRepository().routines().first!
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        var live = LiveSession.start(routine: routine, now: t0)
+        XCTAssertEqual(live.totalSets, 14)
+        let ex = live.exercises[0]
+        XCTAssertEqual(live.toggle(exerciseId: ex.id, setId: ex.sets[0].id), ex.restSeconds)
+        XCTAssertEqual(live.doneSets, 1)
+        live.setValue(exerciseId: ex.id, setId: ex.sets[1].id, weightKg: 85)
+        XCTAssertNotNil(live.toggle(exerciseId: ex.id, setId: ex.sets[1].id))
+        XCTAssertTrue(live.exercises[0].sets[1].isRecord)
+        XCTAssertFalse(live.exercises[0].sets[0].isRecord)
+        live.addSet(exerciseId: ex.id)
+        XCTAssertEqual(live.exercises[0].sets.count, 5)
+        live.setSkipped(exerciseId: live.exercises[1].id, true)
+        XCTAssertEqual(live.totalSets, 14 - live.exercises[1].sets.count + 1)
+        let summary = live.summary(now: t0.addingTimeInterval(125))
+        XCTAssertEqual(summary.durationSeconds, 125)
+        XCTAssertEqual(summary.records.count, 1)
+        XCTAssertEqual(summary.volume, Int((80.0 * 8 + 85.0 * 8).rounded()))
+        XCTAssertEqual(LiveSession.clock(125), "2:05")
+    }
+
+    func testRestTimer() {
+        let t0 = Date(timeIntervalSince1970: 500)
+        var timer = RestTimer(total: 90, now: t0)
+        XCTAssertEqual(timer.left(now: t0.addingTimeInterval(30)), 60)
+        timer.pause(now: t0.addingTimeInterval(30))
+        XCTAssertEqual(timer.left(now: t0.addingTimeInterval(200)), 60)
+        timer.add(15, now: t0.addingTimeInterval(200))
+        XCTAssertEqual(timer.left(now: t0.addingTimeInterval(200)), 75)
+        timer.resume(now: t0.addingTimeInterval(200))
+        XCTAssertEqual(timer.left(now: t0.addingTimeInterval(220)), 55)
+        XCTAssertEqual(timer.left(now: t0.addingTimeInterval(400)), 0)
+    }
 }

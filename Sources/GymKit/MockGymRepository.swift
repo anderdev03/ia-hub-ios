@@ -1,7 +1,15 @@
 import FinanceKit
 
-public struct MockGymRepository: GymRepository {
+public actor MockGymRepository: GymRepository {
+    private var checks: [String: RecurringStatus] = [:]
+
     public init() {}
+
+    public func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws {
+        let key = "\(routineId):\(weekday)"
+        if let status { checks[key] = status } else { checks[key] = nil }
+    }
+
 
     private static let exercises: [GymExercise] = [
         GymExercise(id: "e1", name: "Press banca", category: "pecho", equipment: "barra"),
@@ -49,13 +57,17 @@ public struct MockGymRepository: GymRepository {
         var recurring: [GymRecurringItem] = []
         for r in routines {
             for w in r.weekdays.sorted() {
-                let status: RecurringStatus
+                var status: RecurringStatus
                 var doneDay: String?
                 if w < todayIndex {
-                    status = (r.id == "r2" && w == 4) ? .skipped : .done
-                    if status == .done { doneDay = monday.adding(days: w).key }
+                    status = .done
+                    doneDay = monday.adding(days: w).key
                 } else {
                     status = .pending
+                }
+                if let manual = checks["\(r.id):\(w)"] {
+                    status = manual
+                    doneDay = nil
                 }
                 recurring.append(
                     GymRecurringItem(
@@ -90,5 +102,76 @@ public struct MockGymRepository: GymRepository {
         ]
 
         return GymHome(calendar: calendar, recurring: recurring, weeklyVolume: weeklyVolume, streak: 4, records: records)
+    }
+
+    public func sessions(today: Day) async throws -> [GymSession] {
+        let names = ["Empuje", "Tirón", "Pierna"]
+        let counts = [4, 3, 3]
+        let offsets = [-1, -3, -4, -6, -8, -10, -11, -13, -15, -18, -20, -22, -25, -28, -35, -49, -63, -80, -110, -150, -220, -300]
+        return offsets.enumerated().map { i, off in
+            let k = i % 3
+            let total = [14, 11, 11][k]
+            return GymSession(
+                id: "s\(i)",
+                day: today.adding(days: off).key,
+                routineName: i == 7 ? nil : names[k],
+                exerciseCount: counts[k],
+                doneSets: i % 5 == 4 ? total - 2 : total,
+                totalSets: total,
+                volume: Double(7800 + (i * 370) % 4200),
+                durationSeconds: 2700 + (i * 240) % 1800
+            )
+        }
+    }
+
+    public func progress() async throws -> ProgressData {
+        ProgressData(
+            routines: [
+                ProgressRow(id: "r1", title: "Empuje", subtitle: "14 sesiones", value: "10.640 kg", hint: "última sesión", trend: .up),
+                ProgressRow(id: "r2", title: "Tirón", subtitle: "12 sesiones", value: "9.120 kg", hint: "última sesión", trend: .flat),
+                ProgressRow(id: "r3", title: "Pierna", subtitle: "9 sesiones", value: "12.300 kg", hint: "última sesión", trend: .down),
+            ],
+            muscles: [
+                ProgressRow(id: "pecho", title: "Pecho", subtitle: "2 ejercicios", value: "18.450 kg", hint: "volumen total", trend: .up),
+                ProgressRow(id: "espalda", title: "Espalda", subtitle: "2 ejercicios", value: "16.200 kg", hint: "volumen total", trend: .up),
+                ProgressRow(id: "piernas", title: "Piernas", subtitle: "3 ejercicios", value: "31.900 kg", hint: "volumen total", trend: .flat),
+                ProgressRow(id: "hombros", title: "Hombros", subtitle: "1 ejercicio", value: "3.800 kg", hint: "volumen total", trend: .down),
+            ],
+            exercises: [
+                ProgressRow(id: "e1", title: "Press banca", subtitle: "Pecho · 14 sesiones", value: "82.5 kg × 6", hint: "mejor marca", trend: .up),
+                ProgressRow(id: "e8", title: "Sentadilla", subtitle: "Piernas · 9 sesiones", value: "105 kg × 5", hint: "mejor marca", trend: .up),
+                ProgressRow(id: "e6", title: "Remo con barra", subtitle: "Espalda · 12 sesiones", value: "72.5 kg × 8", hint: "mejor marca", trend: .flat),
+                ProgressRow(id: "e5", title: "Dominadas", subtitle: "Espalda · 12 sesiones", value: "12 reps", hint: "mejor marca", trend: .down),
+            ]
+        )
+    }
+
+    public func catalog() async throws -> [CatalogExercise] {
+        func e(_ id: String, _ name: String, _ cat: String, _ eq: String, _ muscle: String, _ level: String = "intermedio", _ kind: String = "fuerza") -> CatalogExercise {
+            CatalogExercise(id: id, name: name, category: cat, equipment: eq, primaryMuscle: muscle, level: level, kind: kind)
+        }
+        return [
+            e("c1", "Press banca", "pecho", "barra", "pectorales"),
+            e("c2", "Press inclinado con mancuernas", "pecho", "mancuernas", "pectorales"),
+            e("c3", "Aperturas en polea", "pecho", "polea", "pectorales"),
+            e("c4", "Flexiones", "pecho", "peso corporal", "pectorales", "principiante"),
+            e("c5", "Dominadas", "espalda", "peso corporal", "dorsales"),
+            e("c6", "Remo con barra", "espalda", "barra", "dorsales"),
+            e("c7", "Jalón al pecho", "espalda", "polea", "dorsales", "principiante"),
+            e("c8", "Press militar", "hombros", "barra", "deltoides"),
+            e("c9", "Elevaciones laterales", "hombros", "mancuernas", "deltoides", "principiante"),
+            e("c10", "Pájaros", "hombros", "mancuernas", "deltoides"),
+            e("c11", "Curl con barra", "bíceps", "barra", "bíceps", "principiante"),
+            e("c12", "Curl martillo", "bíceps", "mancuernas", "bíceps", "principiante"),
+            e("c13", "Fondos", "tríceps", "peso corporal", "tríceps"),
+            e("c14", "Extensión en polea", "tríceps", "polea", "tríceps", "principiante"),
+            e("c15", "Sentadilla", "piernas", "barra", "cuádriceps"),
+            e("c16", "Peso muerto rumano", "piernas", "barra", "isquiotibiales"),
+            e("c17", "Prensa", "piernas", "máquina", "cuádriceps", "principiante"),
+            e("c18", "Zancadas", "piernas", "mancuernas", "glúteos"),
+            e("c19", "Curl de muñeca", "antebrazo", "barra", "antebrazo", "principiante"),
+            e("c20", "Plancha", "core", "peso corporal", "abdominales", "principiante", "estático"),
+            e("c21", "Elevación de piernas", "core", "peso corporal", "abdominales"),
+        ]
     }
 }

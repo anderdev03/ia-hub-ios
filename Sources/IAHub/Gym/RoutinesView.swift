@@ -23,10 +23,17 @@ final class RoutinesModel: ObservableObject {
 
 struct RoutinesView: View {
     @StateObject private var model: RoutinesModel
+    @Environment(\.financeWide) private var wide
+    let repository: GymRepository
     let onClose: () -> Void
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14), count: wide ? 2 : 1)
+    }
 
     init(repository: GymRepository, onClose: @escaping () -> Void) {
         _model = StateObject(wrappedValue: RoutinesModel(repository: repository))
+        self.repository = repository
         self.onClose = onClose
     }
 
@@ -40,17 +47,23 @@ struct RoutinesView: View {
                         if model.loaded && model.routines.isEmpty {
                             Text("Todavía no hay rutinas.").font(.subheadline).foregroundStyle(Palette.textSecondary)
                         }
-                        ForEach(model.routines) { routine in
-                            NavigationLink(destination: RoutineDetailView(routine: routine)) {
-                                RoutineRow(routine: routine)
+                        if !model.loaded {
+                            SkeletonCard(height: 110)
+                            SkeletonCard(height: 110)
+                        }
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(Array(model.routines.enumerated()), id: \.element.id) { index, routine in
+                                NavigationLink(destination: RoutineDetailView(routine: routine, repository: repository)) {
+                                    RoutineRow(routine: routine)
+                                }
+                                .buttonStyle(.plain)
+                                .staggerIn(index)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
+                    .pageColumn()
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -65,14 +78,14 @@ struct RoutineRow: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(routine.name).font(.system(size: 18, weight: .semibold))
+                Text(routine.name).font(Typeface.serif(20, weight: .semibold))
                 Text("\(routine.exerciseCount) ejercicios · \(routine.totalSets) series")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
                 WeekdayChips(weekdays: routine.weekdays)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,8 +103,8 @@ struct WeekdayChips: View {
                 Text(shortWeekdays[index])
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 22, height: 22)
-                    .foregroundStyle(on ? Palette.onAccent : Palette.textSecondary)
-                    .background(Circle().fill(on ? GymStyle.accent : Palette.soft))
+                    .foregroundStyle(on ? GymStyle.onFill : Palette.textTertiary)
+                    .background(Circle().fill(on ? GymStyle.fill : Palette.soft))
             }
         }
     }
@@ -99,7 +112,9 @@ struct WeekdayChips: View {
 
 struct RoutineDetailView: View {
     let routine: Routine
+    let repository: GymRepository
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.financeWide) private var wide
     @State private var showStart = false
 
     var body: some View {
@@ -112,10 +127,11 @@ struct RoutineDetailView: View {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 15, weight: .light))
                                 .frame(width: 40, height: 40)
-                                .glassCapsule()
+                                .glassCapsule(interactive: true)
                         }
                         .buttonStyle(.plain)
-                        Text(routine.name).font(.system(size: 22, weight: .bold))
+                        .accessibilityLabel("Volver")
+                        Text(routine.name).pageTitleStyle(wide ? 32 : 26)
                         Spacer()
                     }
                     .padding(.top, 8)
@@ -145,10 +161,10 @@ struct RoutineDetailView: View {
                                 }
                                 Spacer()
                                 if let kg = line.lastWeightKg {
-                                    Text("\(kg.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(kg)) : String(kg)) kg")
-                                        .font(.footnote.weight(.semibold))
+                                    Text("\(GymText.kg(kg)) kg")
+                                        .font(.footnote.weight(.medium))
                                         .monospacedDigit()
-                                        .foregroundStyle(GymStyle.accent)
+                                        .foregroundStyle(Palette.textSecondary)
                                 }
                             }
                             .padding(.vertical, 12)
@@ -159,28 +175,25 @@ struct RoutineDetailView: View {
                     .glassCard()
 
                     Button { showStart = true } label: {
-                        HStack {
-                            Image(systemName: "play")
-                            Text("Iniciar entrenamiento").fontWeight(.semibold)
+                        HStack(spacing: 8) {
+                            Image(systemName: "play").font(.system(size: 14, weight: .light))
+                            Text("Iniciar entrenamiento").font(.system(size: 15, weight: .semibold))
                         }
+                        .foregroundStyle(GymStyle.onFill)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .glassCapsule()
+                        .padding(.vertical, 15)
+                        .background(Capsule().fill(GymStyle.fill))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(GymStyle.accent)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .alert("Sesión en vivo", isPresented: $showStart) {
-            Button("Vale", role: .cancel) {}
-        } message: {
-            Text("La sesión en vivo nativa llegará cuando esté la API de Gym. Por ahora son datos de ejemplo.")
+        .fullScreenCover(isPresented: $showStart) {
+            GymLiveView(routine: routine, repository: repository) { showStart = false }
         }
     }
 }

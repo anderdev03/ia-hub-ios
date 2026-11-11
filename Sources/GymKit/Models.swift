@@ -157,4 +157,54 @@ public struct GymHome: Codable, Equatable, Sendable {
 public protocol GymRepository: Sendable {
     func home(today: Day) async throws -> GymHome
     func routines() async throws -> [Routine]
+    func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws
+    func sessions(today: Day) async throws -> [GymSession]
+    func progress() async throws -> ProgressData
+    func catalog() async throws -> [CatalogExercise]
+}
+
+public enum DueTone: Sendable {
+    case overdue
+    case today
+    case soon
+    case later
+}
+
+public struct DueLabel: Equatable, Sendable {
+    public let text: String
+    public let tone: DueTone
+
+    public static func of(weekday: Int, todayIndex: Int, names: [String]) -> DueLabel {
+        let diff = weekday - todayIndex
+        if diff < 0 { return DueLabel(text: "Sin hacer", tone: .overdue) }
+        if diff == 0 { return DueLabel(text: "Hoy", tone: .today) }
+        if diff == 1 { return DueLabel(text: "Mañana", tone: .soon) }
+        return DueLabel(text: names[weekday], tone: .later)
+    }
+}
+
+public enum GymText {
+    public static let weekdayNames = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+
+    public static func daysBetween(_ from: String, _ to: String) -> Int {
+        guard let a = Day(key: from), let b = Day(key: to) else { return 0 }
+        return b.ordinal - a.ordinal
+    }
+
+    public static func ago(_ day: String, today: String) -> String {
+        let d = daysBetween(day, today)
+        if d <= 0 { return "hoy" }
+        if d == 1 { return "ayer" }
+        return "hace \(d) días"
+    }
+
+    public static func lastLabel(_ day: String?, today: String) -> String {
+        guard let day else { return "Aún no la has hecho" }
+        let text = ago(day, today: today)
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    public static func kg(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(format: "%.1f", value)
+    }
 }
