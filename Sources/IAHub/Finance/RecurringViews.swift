@@ -377,6 +377,15 @@ struct RecurringView: View {
     }
 }
 
+private enum PayPicker: Int, Identifiable {
+    case account
+    case category
+    case date
+    case templateDate
+
+    var id: Int { rawValue }
+}
+
 struct RecurringPaymentSheet: View {
     @ObservedObject var store: FinanceStore
     let item: RecurringItem
@@ -398,6 +407,9 @@ struct RecurringPaymentSheet: View {
     @State private var errorMessage: String?
     @State private var confirmUndo = false
     @State private var confirmDeleteTemplate = false
+    @State private var picker: PayPicker?
+    @State private var contentHeight: CGFloat = 520
+    @FocusState private var noteFocused: Bool
 
     init(store: FinanceStore, item: RecurringItem) {
         self.store = store
@@ -421,120 +433,243 @@ struct RecurringPaymentSheet: View {
     private var categoryOk: Bool { !store.categoryRequired(for: kind) || !categoryId.isEmpty }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button(templateMode ? "← Volver al pago" : "Editar plantilla") {
-                        templateMode.toggle()
-                        if templateMode { amountText = Money.editableText(item.amount) }
+        ScrollView {
+            VStack(spacing: 18) {
+                Button {
+                    templateMode.toggle()
+                    if templateMode { amountText = Money.editableText(item.amount) }
+                } label: {
+                    Text(templateMode ? "Volver al pago" : "Editar plantilla")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Palette.soft))
+                }
+                .buttonStyle(.plain)
+
+                VStack(spacing: 2) {
+                    AmountField(text: $amountText, tint: amountTint)
+                    Text(caption)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.textTertiary)
+                }
+
+                TextField(
+                    templateMode ? "Nombre" : "Concepto",
+                    text: $note,
+                    prompt: Text(templateMode ? "Nombre" : "Concepto").foregroundColor(Palette.textTertiary.opacity(0.7))
+                )
+                .font(.system(size: 16))
+                .multilineTextAlignment(.center)
+                .focused($noteFocused)
+                .underlined(active: noteFocused)
+
+                HStack(spacing: 6) {
+                    ForEach(TransactionKind.recurringKinds) { kind in
+                        ChipChoice(title: kind.label, active: type == kind.rawValue) { type = kind.rawValue }
                     }
                 }
-                if templateMode { templateForm } else { paymentForm }
+                .frame(maxWidth: 330)
+
+                fields
+
                 if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(FinanceStyle.expense)
+                        .multilineTextAlignment(.center)
                 }
+
+                actions
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle(templateMode ? "Editar plantilla" : (item.isPaid ? "Ajustar pago" : "Registrar pago"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: templateMode ? saveTemplate : savePayment) {
-                        if isWorking { ProgressView() } else { Text(saveLabel).fontWeight(.semibold) }
-                    }
-                    .disabled(isWorking || accountId.isEmpty || !amountValid || (templateMode && !categoryOk))
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 28)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { value in contentHeight = value }
                 }
-            }
-            .task { propertyId = (try? await store.client.propertyOverview())?.property?.id }
-            .confirmationDialog("¿Deshacer este pago?", isPresented: $confirmUndo, titleVisibility: .visible) {
-                Button("Deshacer pago", role: .destructive, action: undoPayment)
-                Button("Cancelar", role: .cancel) {}
-            }
-            .confirmationDialog("¿Eliminar esta plantilla?", isPresented: $confirmDeleteTemplate, titleVisibility: .visible) {
-                Button("Eliminar plantilla", role: .destructive, action: deleteTemplate)
-                Button("Cancelar", role: .cancel) {}
+            )
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.height(contentHeight + 24)])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+        .onChange(of: type) { _ in
+            if !categoryId.isEmpty, !store.categoryOptions(for: kind).contains(where: { $0.id == categoryId }) {
+                categoryId = ""
             }
         }
+        .task { propertyId = (try? await store.client.propertyOverview())?.property?.id }
+        .sheet(item: $picker) { item in pickerSheet(item) }
+        .confirmationDialog("¿Deshacer este pago?", isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button("Deshacer pago", role: .destructive, action: undoPayment)
+            Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog("¿Eliminar esta plantilla?", isPresented: $confirmDeleteTemplate, titleVisibility: .visible) {
+            Button("Eliminar plantilla", role: .destructive, action: deleteTemplate)
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var amountTint: Color {
+        switch kind {
+        case .expense: return FinanceStyle.expense
+        case .income: return FinanceStyle.income
+        case .transfer, .adjustment: return Palette.textPrimary
+        }
+    }
+
+    private var caption: String {
+        if templateMode { return "Importe base" }
+        if item.isPaid { return "Ajustar pago" }
+        return item.categoryName.map { "Registrar pago · \($0)" } ?? "Registrar pago"
     }
 
     private var saveLabel: String {
-        if templateMode { return "Guardar" }
-        return item.isPaid ? "Guardar" : "Marcar pagado"
+        if templateMode { return "Guardar plantilla" }
+        return item.isPaid ? "Guardar cambios" : "Marcar pagado"
+    }
+
+    private var accountName: String? {
+        accountId.isEmpty ? nil : store.accounts.first { $0.id == accountId }?.name
+    }
+
+    private var categoryName: String? {
+        categoryId.isEmpty ? nil : store.categoryName(categoryId)
+    }
+
+    private var showsCategory: Bool {
+        store.categoryRequired(for: kind) || !store.categoryOptions(for: kind).isEmpty
+    }
+
+    private var fields: some View {
+        VStack(spacing: 0) {
+            Hairline()
+            FieldRow(symbol: "wallet.pass") {
+                PickerButton(placeholder: "Cuenta", value: accountName) { picker = .account }
+            }
+            if templateMode {
+                if showsCategory {
+                    Hairline()
+                    FieldRow(symbol: "tag") {
+                        PickerButton(placeholder: "Categoría", value: categoryName) { picker = .category }
+                    }
+                }
+                Hairline()
+                FieldRow(symbol: "calendar") {
+                    PickerButton(placeholder: "Cobro", value: DayLabel.text(templateDay)) { picker = .templateDate }
+                }
+                Hairline()
+                FieldRow(symbol: "repeat") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 6)], spacing: 6) {
+                        ForEach(Recurrence.all) { option in
+                            ChipChoice(title: option.chip, active: recurrence == option.id) { recurrence = option.id }
+                        }
+                    }
+                }
+                .padding(.vertical, 10)
+                Hairline()
+                FieldRow(symbol: "plusminus") {
+                    Text("Estimado (importe no fijo)")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.textSecondary)
+                    Spacer(minLength: 0)
+                    SquareCheck(isOn: $estimated)
+                }
+                .padding(.vertical, 13)
+                if propertyId != nil && type == "expense" {
+                    Hairline()
+                    FieldRow(symbol: "house") {
+                        Picker("Piso", selection: $propertyPhase) {
+                            Text("No es piso").tag("")
+                            ForEach(PropertyPhases.all) { Text($0.label).tag($0.id) }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(Palette.textSecondary)
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                Hairline()
+                FieldRow(symbol: "calendar") { dateChips }
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private var dateChips: some View {
+        let today = Day.today()
+        let options: [(String, Day)] = [
+            ("Hoy", today),
+            ("Ayer", today.adding(days: -1)),
+            ("Hace 2 días", today.adding(days: -2)),
+        ]
+        let custom = !options.contains { $0.1 == day }
+        return HStack(spacing: 6) {
+            ForEach(options.indices, id: \.self) { index in
+                ChipChoice(title: options[index].0, active: day == options[index].1) { day = options[index].1 }
+            }
+            Button { picker = .date } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 13))
+                    .foregroundStyle(custom ? Palette.onAccentFill : Palette.textSecondary)
+                    .frame(width: 34, height: 30)
+                    .background(Capsule().fill(custom ? Palette.accentFill : Palette.soft))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Elegir fecha")
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 16) {
+            if templateMode {
+                RoundButton(symbol: "trash", label: "Eliminar plantilla", danger: true) { confirmDeleteTemplate = true }
+            } else if item.isPaid {
+                RoundButton(symbol: "arrow.uturn.backward", label: "Deshacer pago", danger: true) { confirmUndo = true }
+            }
+            RoundButton(
+                symbol: "checkmark",
+                label: saveLabel,
+                disabled: accountId.isEmpty || !amountValid || (templateMode && !categoryOk),
+                saving: isWorking
+            ) {
+                if templateMode { saveTemplate() } else { savePayment() }
+            }
+        }
+        .padding(.top, 4)
     }
 
     @ViewBuilder
-    private var paymentForm: some View {
-        Section {
-            Picker("Tipo", selection: $type) {
-                ForEach(TransactionKind.recurringKinds) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-        }
-        Section {
-            TextField("0,00", text: $amountText)
-                .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold))
-        } header: {
-            Text(item.isPaid ? "Ajustar pago" : (item.categoryName.map { "Registrar pago · \($0)" } ?? "Registrar pago"))
-        }
-        Section {
-            TextField("Concepto", text: $note)
-            Picker("Cuenta", selection: $accountId) {
-                ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-            }
-            DatePicker("Fecha", selection: $day.asDate, displayedComponents: .date)
-        }
-        if item.isPaid {
-            Section {
-                Button("Deshacer pago", role: .destructive) { confirmUndo = true }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var templateForm: some View {
-        Section {
-            Picker("Tipo", selection: $type) {
-                ForEach(TransactionKind.recurringKinds) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-        }
-        Section {
-            TextField("0,00", text: $amountText)
-                .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold))
-        } header: {
-            Text("Importe base")
-        }
-        Section {
-            TextField("Nombre", text: $note)
-            Picker("Se repite", selection: $recurrence) {
-                ForEach(Recurrence.all) { Text($0.chip).tag($0.id) }
-            }
-            Picker("Cuenta", selection: $accountId) {
-                ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-            }
-            if store.categoryRequired(for: kind) || !store.categoryOptions(for: kind).isEmpty {
-                Picker("Categoría", selection: $categoryId) {
-                    if categoryId.isEmpty { Text("Elegir").tag("") }
-                    ForEach(store.categoryOptions(for: kind)) { Text(store.categoryLabel($0)).tag($0.id) }
-                }
-            }
-            DatePicker("Cobro", selection: $templateDay.asDate, displayedComponents: .date)
-            Toggle("Estimado (importe no fijo)", isOn: $estimated)
-        }
-        if propertyId != nil && type == "expense" {
-            Section("Piso") {
-                Picker("Piso", selection: $propertyPhase) {
-                    Text("No es piso").tag("")
-                    ForEach(PropertyPhases.all) { Text($0.label).tag($0.id) }
-                }
-            }
-        }
-        Section {
-            Button("Eliminar plantilla", role: .destructive) { confirmDeleteTemplate = true }
+    private func pickerSheet(_ item: PayPicker) -> some View {
+        switch item {
+        case .account:
+            GridPickerSheet(
+                sections: PickerSections.accounts(store.activeAccounts),
+                selected: accountId
+            ) { accountId = $0 }
+        case .category:
+            GridPickerSheet(
+                sections: PickerSections.categories(
+                    store.categoryTree,
+                    kind: kind,
+                    required: store.categoryRequired(for: kind)
+                ),
+                selected: categoryId,
+                compact: true
+            ) { categoryId = $0 }
+        case .date:
+            DateSheet(day: $day)
+        case .templateDate:
+            DateSheet(day: $templateDay)
         }
     }
 
