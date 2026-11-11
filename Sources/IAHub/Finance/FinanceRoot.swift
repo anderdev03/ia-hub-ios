@@ -49,6 +49,8 @@ struct FinanceTabs: View {
     @State private var selection = 0
     @State private var visited: Set<Int> = [0]
     @State private var width: CGFloat = 0
+    @State private var showRecurring = false
+    @State private var showSettings = false
     @AppStorage("finance.appearance") private var appearance = "dark"
     let webURL: URL
     let onClose: () -> Void
@@ -102,6 +104,8 @@ struct FinanceTabs: View {
                 loading: store.homeLoading,
                 dark: appearance != "light",
                 onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
+                onOpenRecurring: { showRecurring = true },
+                onOpenSettings: { showSettings = true },
                 onLogout: onLogout
             )
             .padding(16)
@@ -115,6 +119,12 @@ struct FinanceTabs: View {
         }
         .background(FinanceBackground())
         .onChange(of: selection) { value in visited.insert(value) }
+        .fullScreenCover(isPresented: $showRecurring) {
+            RecurringView(store: store) { showRecurring = false }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
+        }
     }
 
     @ViewBuilder
@@ -187,13 +197,17 @@ private struct FinanceSidebar: View {
     let loading: Bool
     let dark: Bool
     let onToggleTheme: () -> Void
+    let onOpenRecurring: () -> Void
+    let onOpenSettings: () -> Void
     let onLogout: () -> Void
 
     private let items: [(id: Int, title: String, symbol: String)] = [
         (0, "Home", "house"),
+        (10, "Recurrentes", "repeat"),
         (1, "Cuentas", "creditcard"),
         (2, "Histórico", "clock"),
         (3, "Presupuestos", "target"),
+        (11, "Ajustes", "gearshape"),
     ]
 
     var body: some View {
@@ -248,7 +262,11 @@ private struct FinanceSidebar: View {
         let active = selection == item.id
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return Button {
-            withAnimation(.easeInOut(duration: 0.18)) { selection = item.id }
+            switch item.id {
+            case 10: onOpenRecurring()
+            case 11: onOpenSettings()
+            default: withAnimation(.easeInOut(duration: 0.18)) { selection = item.id }
+            }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
@@ -275,7 +293,7 @@ private struct FinanceSidebar: View {
                         withAnimation(.easeInOut(duration: 0.15)) { range = item }
                     } label: {
                         HStack(spacing: 8) {
-                            Text(item.label)
+                            Text(item.sidebarLabel)
                                 .font(.system(size: 12))
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                             ZStack {

@@ -254,7 +254,7 @@ struct HomeView: View {
 
     private var rangePicker: some View {
         HStack(spacing: 20) {
-            ForEach(HomeRange.allCases) { item in
+            ForEach(HomeRange.mobileCases) { item in
                 Button {
                     withAnimation(.easeInOut(duration: 0.15)) { store.homeRange = item }
                 } label: {
