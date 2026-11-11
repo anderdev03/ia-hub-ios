@@ -121,7 +121,7 @@ struct RecurringCalendarView: View {
             grid
             legend
         }
-        .padding(18)
+        .padding(wide ? 18 : 12)
         .glassCard()
         .task(id: CalendarLoadKey(year: year, month: month, revision: store.revision)) { await load() }
         .sheet(item: $detail) { key in detailSheet(key.id) }
@@ -184,6 +184,9 @@ struct RecurringCalendarView: View {
         if let day {
             let list = loading ? [] : (byDay[day.key] ?? [])
             let isToday = day == today
+            if !wide {
+                compactCell(day, list, isToday: isToday)
+            } else {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("\(day.day)")
@@ -216,9 +219,36 @@ struct RecurringCalendarView: View {
             .padding(4)
             .frame(maxWidth: .infinity, minHeight: wide ? 104 : 76, alignment: .topLeading)
             .background(Palette.bg1)
+            }
         } else {
-            Palette.bg1.frame(minHeight: wide ? 104 : 76)
+            Palette.bg1.frame(minHeight: wide ? 104 : 54)
         }
+    }
+
+    private func compactCell(_ day: Day, _ list: [RecurringItem], isToday: Bool) -> some View {
+        Button {
+            if !list.isEmpty { detail = DayKey(id: day.key) }
+        } label: {
+            VStack(spacing: 4) {
+                Text("\(day.day)")
+                    .font(.system(size: 12, weight: isToday ? .bold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isToday ? Palette.onAccentFill : Palette.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(isToday ? Palette.accentFill : Color.clear))
+                HStack(spacing: 3) {
+                    ForEach(list.prefix(3)) { item in
+                        Circle().fill(color(item)).frame(width: 5, height: 5).opacity(item.isPaid ? 0.7 : 1)
+                    }
+                }
+                .frame(height: 6)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Palette.bg1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func color(_ item: RecurringItem) -> Color {

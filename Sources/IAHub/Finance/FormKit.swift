@@ -169,7 +169,7 @@ struct FieldRow<Content: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 14))
+                .font(.system(size: 14, weight: .light))
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 18)
             content

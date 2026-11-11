@@ -215,9 +215,14 @@ struct DashboardSection: View {
                 emptyText
             } else {
                 let visible = rows.indices.filter { !hiddenCategories.contains(rows[$0].name) }
-                CategoryDonut(slices: visible.map {
-                    DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
-                })
+                CategoryDonut(
+                    slices: visible.map {
+                        DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
+                    },
+                    all: rows.indices.map {
+                        DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
+                    }
+                )
                 .frame(width: 240, height: 240)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -398,6 +403,7 @@ struct DonutSlice: Identifiable {
 
 struct CategoryDonut: View {
     let slices: [DonutSlice]
+    let all: [DonutSlice]
 
     private var signature: String {
         slices.map { "\($0.id):\($0.value)" }.joined(separator: "|")
@@ -408,8 +414,9 @@ struct CategoryDonut: View {
             Chart(slices) { slice in
                 SectorMark(angle: .value("Importe", slice.value), innerRadius: .ratio(0.62), angularInset: 1.5)
                     .cornerRadius(9)
-                    .foregroundStyle(slice.color)
+                    .foregroundStyle(by: .value("Categoría", slice.id))
             }
+            .chartForegroundStyleScale(domain: all.map(\.id), range: all.map(\.color))
             .chartLegend(.hidden)
             .animation(.spring(response: 0.55, dampingFraction: 0.8), value: signature)
         } else {

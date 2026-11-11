@@ -148,6 +148,7 @@ struct FinanceTabs: View {
             }
             .tabViewStyle(.sidebarAdaptable)
             .nativeTabBar()
+            .environment(\.symbolVariants, .none)
         } else {
             TabView(selection: $selection) {
                 homePage
@@ -163,6 +164,7 @@ struct FinanceTabs: View {
                     .tabItem { Label("Presupuestos", systemImage: "target") }
                     .tag(3)
             }
+            .environment(\.symbolVariants, .none)
         }
     }
 
@@ -248,7 +250,7 @@ private struct FinanceSidebar: View {
     private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14))
+                .font(.system(size: 14, weight: .light))
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 34, height: 34)
                 .contentShape(Rectangle())
@@ -269,7 +271,7 @@ private struct FinanceSidebar: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .light))
                     .frame(width: 18)
                 Text(item.title)
                     .font(.system(size: 13, weight: .medium))
