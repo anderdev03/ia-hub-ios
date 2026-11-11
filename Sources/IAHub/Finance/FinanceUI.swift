@@ -41,7 +41,7 @@ struct CaptionLabel: View {
         Text(text.uppercased())
             .font(.caption2.weight(.semibold))
             .tracking(1.2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.textTertiary)
     }
 }
 
@@ -53,14 +53,19 @@ struct MonthBar: View {
 
     var body: some View {
         HStack {
-            Button(action: onBack) { Image(systemName: "chevron.left").frame(width: 36, height: 36) }
-                .buttonStyle(.plain)
+            Button(action: onBack) {
+                Image(systemName: "chevron.left").foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
             Spacer()
             Text(title).font(.subheadline.weight(.semibold))
             Spacer()
-            Button(action: onForward) { Image(systemName: "chevron.right").frame(width: 36, height: 36) }
-                .buttonStyle(.plain)
-                .disabled(!canGoForward)
+            Button(action: onForward) {
+                Image(systemName: "chevron.right").foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canGoForward)
+            .opacity(canGoForward ? 1 : 0.35)
         }
         .padding(.horizontal, 6)
         .glassCapsule()
@@ -82,8 +87,8 @@ struct SoftChip: View {
             .font(.caption.weight(selected ? .semibold : .regular))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(Capsule().fill(selected ? Color.primary.opacity(0.14) : Color.primary.opacity(0.06)))
+            .foregroundStyle(selected ? Palette.accent : Palette.textSecondary)
+            .background(Capsule().fill(selected ? Palette.accent.opacity(0.16) : Palette.soft))
         }
         .buttonStyle(.plain)
     }
@@ -106,7 +111,7 @@ struct ProgressBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(Palette.soft)
                 Capsule().fill(tint).frame(width: max(proxy.size.width * min(max(value, 0), 1), value > 0 ? 6 : 0))
             }
         }

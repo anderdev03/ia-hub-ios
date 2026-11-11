@@ -5,7 +5,7 @@ import GymKit
 enum GymStyle {
     static let accent = Color(red: 0.96, green: 0.56, blue: 0.22)
     static let done = Color(red: 0.20, green: 0.70, blue: 0.45)
-    static let skipped = Color.secondary
+    static let skipped = Palette.textSecondary
 }
 
 struct GymRoot: View {
@@ -49,9 +49,9 @@ struct GymHeader: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Volver al hub")
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 22, weight: .bold, design: .rounded))
+                Text(title).font(.system(size: 22, weight: .bold))
                 if let subtitle {
-                    Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+                    Text(subtitle).font(.footnote).foregroundStyle(Palette.textSecondary)
                 }
             }
             Spacer()
@@ -84,7 +84,7 @@ struct GymPlaceholder: View {
                     Text("Próximamente en nativo").font(.headline)
                     Text("Mientras tanto puedes usar la versión web.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.textSecondary)
                     Button("Abrir versión web", action: onOpenWeb)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 10)

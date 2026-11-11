@@ -77,7 +77,7 @@ struct BudgetsView: View {
                     FinanceHeader(title: "Presupuestos", onClose: onClose, onAdd: { showNew = true })
                     Text("Límites mensuales por categoría · \(model.viewLabel)")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.textSecondary)
                     MonthBar(
                         title: MonthKey.shortLabel(model.viewKey),
                         canGoForward: true,
@@ -88,14 +88,14 @@ struct BudgetsView: View {
                     if model.loaded && model.budgets.isEmpty && model.errorMessage == nil {
                         Text("No hay presupuestos para \(model.viewLabel). Define un límite mensual para controlar una categoría.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                             .padding(.top, 10)
                     }
                     if !model.budgets.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(model.budgets.enumerated()), id: \.element.identity) { index, budget in
                                 card(budget)
-                                if index < model.budgets.count - 1 { Divider() }
+                                if index < model.budgets.count - 1 { Hairline() }
                             }
                         }
                         .padding(.horizontal, 14)
@@ -160,8 +160,8 @@ struct BudgetsView: View {
                 Button { editing = budget } label: {
                     HStack(spacing: 8) {
                         Text(budget.categoryName).font(.subheadline.weight(.medium)).lineLimit(1)
-                        if let alias = budget.alias, !alias.isEmpty { badge(alias, color: .secondary) }
-                        if budget.inherited { badge("heredado", color: .secondary) }
+                        if let alias = budget.alias, !alias.isEmpty { badge(alias, color: Palette.textSecondary) }
+                        if budget.inherited { badge("heredado", color: Palette.textSecondary) }
                         badge("\(BudgetRules.percent(budget.progress))%", color: tint)
                         Spacer(minLength: 0)
                     }
@@ -170,7 +170,7 @@ struct BudgetsView: View {
                 .buttonStyle(.plain)
                 if !budget.inherited {
                     Button { pendingDelete = budget } label: {
-                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
@@ -181,8 +181,8 @@ struct BudgetsView: View {
                 ProgressBar(value: budget.progress, tint: tint)
                 HStack(spacing: 0) {
                     Text(Money.format(budget.spent, hidden: hidden))
-                        .foregroundStyle(level == .over ? FinanceStyle.expense : Color.primary)
-                    Text(" / " + Money.format(budget.amount, hidden: hidden)).foregroundStyle(.secondary)
+                        .foregroundStyle(level == .over ? FinanceStyle.expense : Palette.textPrimary)
+                    Text(" / " + Money.format(budget.amount, hidden: hidden)).foregroundStyle(Palette.textSecondary)
                 }
                 .font(.caption)
                 .monospacedDigit()
@@ -190,7 +190,7 @@ struct BudgetsView: View {
             }
             Text(status(budget, level: level))
                 .font(.caption)
-                .foregroundStyle(level == .ok ? Color.secondary : tint)
+                .foregroundStyle(level == .ok ? Palette.textSecondary : tint)
         }
         .padding(.vertical, 12)
     }
@@ -225,11 +225,11 @@ struct BudgetsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Text("Categoría").font(.caption2.weight(.semibold)).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                        Text("Categoría").font(.caption2.weight(.semibold)).foregroundStyle(Palette.textSecondary).frame(width: 110, alignment: .leading)
                         ForEach(model.history.first?.series ?? []) { point in
                             Text(MonthKey.shortLabel(point.month))
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(point.month == MonthKey.current(today: model.today) ? Color.primary : Color.secondary)
+                                .foregroundStyle(point.month == MonthKey.current(today: model.today) ? Palette.textPrimary : Palette.textSecondary)
                                 .frame(width: 64)
                         }
                     }
@@ -250,9 +250,9 @@ struct BudgetsView: View {
         let color = BudgetStyle.color(point.level)
         return VStack(spacing: 1) {
             Text("\(point.percent)%").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(color)
-            Text(Money.format(point.spent, hidden: hidden)).font(.system(size: 9)).foregroundStyle(.secondary)
+            Text(Money.format(point.spent, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textSecondary)
             if point.amount > 0 {
-                Text("tope " + Money.format(point.amount, hidden: hidden)).font(.system(size: 9)).foregroundStyle(.tertiary)
+                Text("tope " + Money.format(point.amount, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textTertiary)
             }
         }
         .lineLimit(1)
@@ -303,7 +303,7 @@ struct BudgetFormSheet: View {
                 Section {
                     TextField("0,00", text: $amountText)
                         .keyboardType(.decimalPad)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 28, weight: .bold))
                 } header: {
                     Text(amountHeader)
                 }

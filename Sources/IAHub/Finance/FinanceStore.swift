@@ -97,20 +97,22 @@ struct FinanceHeader: View {
         HStack(spacing: 12) {
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.textSecondary)
                     .frame(width: 40, height: 40)
-                    .glassCapsule()
+                    .glassCapsule(interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Volver al hub")
-            Text(title).font(.system(size: 22, weight: .bold, design: .rounded))
+            Text(title).pageTitleStyle(size: 25)
             Spacer()
             if let onAdd {
                 Button(action: onAdd) {
                     Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 15))
+                        .foregroundStyle(Palette.textSecondary)
                         .frame(width: 40, height: 40)
-                        .glassCapsule()
+                        .glassCapsule(interactive: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Añadir")

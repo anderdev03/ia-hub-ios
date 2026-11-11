@@ -85,7 +85,7 @@ struct CategoriesView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Organiza tus gastos, ingresos y movimientos")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.textSecondary)
                     ForEach(CategoryKind.allCases) { kind in
                         section(kind)
                     }
@@ -122,15 +122,15 @@ struct CategoriesView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(kind.sectionTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(kind.sectionTitle).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                     Spacer()
-                    Text("\(items.count)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(items.count)").font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         Button { editing = item.category } label: { row(item) }
                             .buttonStyle(.plain)
-                        if index < items.count - 1 { Divider().padding(.leading, 52 + CGFloat(item.depth) * 18) }
+                        if index < items.count - 1 { Hairline().padding(.leading, 52 + CGFloat(item.depth) * 18) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -145,11 +145,11 @@ struct CategoriesView: View {
             CategoryGlyph(name: item.category.icon)
                 .font(.system(size: 14, weight: .medium))
                 .frame(width: 32, height: 32)
-                .foregroundStyle(.secondary)
-                .background(Circle().fill(Color.primary.opacity(0.08)))
+                .foregroundStyle(Palette.textSecondary)
+                .background(Circle().fill(Palette.soft))
             Text(item.category.name).font(.subheadline).lineLimit(1)
             Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -246,8 +246,8 @@ struct CategoryFormSheet: View {
             Image(systemName: symbol)
                 .font(.system(size: 17))
                 .frame(width: 44, height: 44)
-                .foregroundStyle(icon == id ? Color.white : Color.secondary)
-                .background(Circle().fill(icon == id ? FinanceStyle.liquid : Color.primary.opacity(0.08)))
+                .foregroundStyle(icon == id ? Palette.onAccent : Palette.textSecondary)
+                .background(Circle().fill(icon == id ? FinanceStyle.liquid : Palette.soft))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

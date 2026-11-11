@@ -56,11 +56,11 @@ struct AccountsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     FinanceHeader(title: "Cuentas", onClose: onClose, onAdd: { showNew = true })
-                    Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(.secondary)
+                    Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(Palette.textSecondary)
                     if active.isEmpty && store.accounts.isEmpty {
                         Text("Todavía no tienes cuentas. Añade la primera con el botón +.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                             .padding(.top, 20)
                     }
                     ForEach(groups) { group in
@@ -73,7 +73,7 @@ struct AccountsView: View {
                                 Spacer()
                                 Image(systemName: showArchived ? "chevron.up" : "chevron.down").font(.footnote)
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                         }
                         .buttonStyle(.plain)
                         if showArchived { groupView(title: nil, accounts: archived) }
@@ -96,22 +96,22 @@ struct AccountsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let title {
                     HStack {
-                        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                         Spacer()
                         Text("\(accounts.count) \(accounts.count == 1 ? "cuenta" : "cuentas")")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                         Text(Money.format(accounts.reduce(0) { $0 + $1.balance }, hidden: hidden))
                             .font(.footnote.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                         Button { detail = account } label: { row(account) }
                             .buttonStyle(.plain)
-                        if index < accounts.count - 1 { Divider().padding(.leading, 56) }
+                        if index < accounts.count - 1 { Hairline().padding(.leading, 56) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -144,14 +144,14 @@ struct AccountsView: View {
                 }
                 Text(entity + " · " + (note?.detail ?? AccountKinds.label(account.type)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
             }
             Spacer()
             Text(Money.format(account.balance, currency: account.currency, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(account.balance < 0 ? FinanceStyle.expense : Color.primary)
+                .foregroundStyle(account.balance < 0 ? FinanceStyle.expense : Palette.textPrimary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -227,13 +227,13 @@ struct AccountDetailSheet: View {
                     .background(Circle().fill(tint.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(current.name).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(subtitle).font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 Spacer()
             }
             Text(Money.format(current.balance, currency: current.currency, hidden: hidden))
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(current.balance < 0 ? FinanceStyle.expense : Color.primary)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(current.balance < 0 ? FinanceStyle.expense : Palette.textPrimary)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             HStack(spacing: 8) {
@@ -275,7 +275,7 @@ struct AccountDetailSheet: View {
             } else {
                 Text("Sin movimientos en este periodo")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
             }
         }
@@ -286,7 +286,7 @@ struct AccountDetailSheet: View {
 
     private func flow(_ title: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
             Text(Money.format(value, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -300,14 +300,14 @@ struct AccountDetailSheet: View {
         if history.isEmpty {
             Text("Sin transacciones en esta cuenta")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 30)
         } else {
             VStack(spacing: 0) {
                 ForEach(Array(history.enumerated()), id: \.element.id) { index, tx in
                     historyRow(tx)
-                    if index < history.count - 1 { Divider() }
+                    if index < history.count - 1 { Hairline() }
                 }
             }
             .padding(.horizontal, 14)
@@ -325,7 +325,7 @@ struct AccountDetailSheet: View {
                     .lineLimit(1)
                 Text(shortDate(tx.day) + " · " + (category ?? "Sin categoría"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
             }
             Spacer()

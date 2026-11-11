@@ -8,7 +8,7 @@ enum DueStyle {
         case .paid: return FinanceStyle.income
         case .today, .soon: return FinanceStyle.liquid
         case .overdue: return FinanceStyle.expense
-        case .upcoming: return Color.secondary
+        case .upcoming: return Palette.textSecondary
         }
     }
 }
@@ -34,7 +34,7 @@ struct RecurringRow: View {
                             .font(.subheadline.weight(.medium))
                             .lineLimit(1)
                             .opacity(item.isPaid ? 0.6 : 1)
-                        subtitle.font(.caption).foregroundColor(.secondary).lineLimit(1)
+                        subtitle.font(.caption).foregroundColor(Palette.textSecondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text((item.isIncome ? "+" : "−") + Money.format(item.shownAmount, hidden: hidden))
@@ -73,7 +73,7 @@ struct RecurringRow: View {
                 } else {
                     Image(systemName: "checkmark.circle")
                         .font(.system(size: 20))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.textSecondary)
                 }
             }
             .buttonStyle(.plain)
@@ -100,7 +100,7 @@ struct RecurringRowList: View {
                     onOpen: { onOpen(item) },
                     onPay: { onPay(item) }
                 )
-                if index < items.count - 1 { Divider() }
+                if index < items.count - 1 { Hairline() }
             }
         }
     }
@@ -120,7 +120,7 @@ struct DisclosureRow: View {
                 Spacer()
                 Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.textSecondary)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
@@ -140,7 +140,7 @@ struct RecurringTotalsLine: View {
     private var text: Text {
         var parts: [Text] = []
         if summary.hasTotals {
-            parts.append(Text("Fijos ").foregroundColor(.secondary))
+            parts.append(Text("Fijos ").foregroundColor(Palette.textSecondary))
             if summary.totalExpense > 0 {
                 parts.append(money(summary.totalExpense, sign: "−").foregroundColor(FinanceStyle.expense))
                 parts.append(Text("  "))
@@ -151,18 +151,18 @@ struct RecurringTotalsLine: View {
             }
         }
         if summary.pendingExpense > 0 {
-            parts.append(Text("Pendiente ").foregroundColor(.secondary))
+            parts.append(Text("Pendiente ").foregroundColor(Palette.textSecondary))
             parts.append(money(summary.pendingExpense, sign: "−").foregroundColor(FinanceStyle.expense))
             parts.append(Text("  "))
         }
         if summary.pendingIncome > 0 {
-            parts.append(Text("Por cobrar ").foregroundColor(.secondary))
+            parts.append(Text("Por cobrar ").foregroundColor(Palette.textSecondary))
             parts.append(money(summary.pendingIncome, sign: "+").foregroundColor(FinanceStyle.income))
             parts.append(Text("  "))
         }
         let next = RecurringDue.nextLabel(summary.nextDue, today: today)
         if !next.isEmpty {
-            parts.append(Text("Próximo ").foregroundColor(.secondary))
+            parts.append(Text("Próximo ").foregroundColor(Palette.textSecondary))
             parts.append(Text(next).bold())
         }
         return parts.reduce(Text("")) { $0 + $1 }
@@ -208,7 +208,7 @@ struct RecurringCard: View {
                     Text(summary.pending.isEmpty ? "Todo pagado" : "\(summary.pending.count) pendiente\(summary.pending.count == 1 ? "" : "s")")
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(summary.pending.isEmpty ? FinanceStyle.income : Color.secondary)
+                        .foregroundStyle(summary.pending.isEmpty ? FinanceStyle.income : Palette.textSecondary)
                     SoftChip(
                         title: onlyPending ? "Pendientes" : "Todos",
                         systemImage: "line.3.horizontal.decrease",
@@ -221,7 +221,7 @@ struct RecurringCard: View {
             if isEmpty {
                 Text("Sin movimientos recurrentes todavía.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .padding(.horizontal, 4)
             } else if summary.hasTotals || summary.pendingExpense > 0 || summary.pendingIncome > 0 || summary.nextDue != nil {
                 RecurringTotalsLine(summary: summary, today: today, hidden: hidden)
@@ -232,7 +232,7 @@ struct RecurringCard: View {
                 VStack(spacing: 0) {
                     RecurringRowList(items: visiblePending, today: today, payingId: payingId, onOpen: onSelect, onPay: onPay)
                     if !onlyPending && !summary.paid.isEmpty {
-                        if !visiblePending.isEmpty { Divider() }
+                        if !visiblePending.isEmpty { Hairline() }
                         DisclosureRow(title: showPaid ? "Ocultar pagados" : "Pagados (\(summary.paid.count))", expanded: showPaid) {
                             showPaid.toggle()
                         }
@@ -241,7 +241,7 @@ struct RecurringCard: View {
                         }
                     }
                     if !onlyPending && !summary.later.isEmpty {
-                        Divider()
+                        Hairline()
                         DisclosureRow(title: showLater ? "Ocultar otros meses" : "Otros meses (\(summary.later.count))", expanded: showLater) {
                             showLater.toggle()
                         }
@@ -332,7 +332,7 @@ struct RecurringView: View {
         let summary = RecurringSummary(items: response.items, month: response.month, today: today)
         let shown = onlyPending ? response.items.filter { !$0.isPaid } : response.items
         HStack {
-            Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(.secondary)
+            Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(Palette.textSecondary)
             Spacer()
             SoftChip(
                 title: onlyPending ? "Pendientes" : "Todos",
@@ -344,14 +344,14 @@ struct RecurringView: View {
             RecurringTotalsLine(summary: summary, today: today, hidden: hidden)
         }
         if response.items.isEmpty {
-            Text("Sin movimientos recurrentes todavía.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Sin movimientos recurrentes todavía.").font(.subheadline).foregroundStyle(Palette.textSecondary)
         }
         ForEach(RecurringGrouping.byCadence(shown)) { group in
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(group.title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(group.title).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                     Spacer()
-                    Text("\(group.items.count)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(group.items.count)").font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 RecurringRowList(items: group.items, today: today, payingId: payingId, onOpen: { selected = $0 }, onPay: { pay($0) })
                     .padding(.horizontal, 14)
@@ -476,7 +476,7 @@ struct RecurringPaymentSheet: View {
         Section {
             TextField("0,00", text: $amountText)
                 .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .bold))
         } header: {
             Text(item.isPaid ? "Ajustar pago" : (item.categoryName.map { "Registrar pago · \($0)" } ?? "Registrar pago"))
         }
@@ -505,7 +505,7 @@ struct RecurringPaymentSheet: View {
         Section {
             TextField("0,00", text: $amountText)
                 .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .bold))
         } header: {
             Text("Importe base")
         }

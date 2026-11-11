@@ -147,9 +147,10 @@ struct HomeView: View {
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.textSecondary)
                 .frame(width: 36, height: 36)
-                .glassCapsule()
+                .glassCapsule(interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -159,11 +160,9 @@ struct HomeView: View {
         HStack(alignment: .center, spacing: 8) {
             headerButton("chevron.left", label: "Volver al hub", action: onClose)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Finance")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                BrandMark(size: 16)
                 Text("Hey there, Andia")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .pageTitleStyle(size: 21)
                     .lineLimit(1)
             }
             .layoutPriority(1)
@@ -177,25 +176,17 @@ struct HomeView: View {
     }
 
     private var rangePicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(HomeRange.allCases) { item in
-                    Button { model.range = item } label: {
-                        Text(item.label)
-                            .font(.subheadline.weight(item == model.range ? .semibold : .regular))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(item == model.range ? Color.primary : Color.secondary)
-                            .background(
-                                Capsule().fill(item == model.range ? Color.primary.opacity(0.12) : Color.clear)
-                            )
-                    }
-                    .buttonStyle(.plain)
+        HStack(spacing: 0) {
+            ForEach(HomeRange.allCases) { item in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { model.range = item }
+                } label: {
+                    DotTab(title: item.label, selected: item == model.range)
                 }
+                .buttonStyle(.plain)
             }
-            .padding(4)
         }
-        .glassCapsule()
+        .padding(.horizontal, 4)
     }
 
     private func errorCard(_ message: String) -> some View {
@@ -236,7 +227,7 @@ struct DonutView: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color.primary.opacity(0.1), lineWidth: 11)
+            Circle().stroke(Palette.soft, lineWidth: 11)
             ForEach(arcs) { arc in
                 Circle()
                     .trim(from: arc.start, to: arc.end)
@@ -261,7 +252,7 @@ struct PatrimonyCard: View {
                     CaptionLabel(text: "Patrimonio")
                     Spacer()
                     Text(Money.format(patrimony.total, hidden: hidden))
-                        .font(.system(size: 26, weight: .heavy, design: .rounded))
+                        .font(.system(size: 26, weight: .bold))
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                 }
@@ -278,40 +269,40 @@ struct PatrimonyCard: View {
                     }
                 }
 
-                Divider()
+                Hairline()
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Reserva disponible").font(.caption)
                         Text("Líquido menos recurrentes pendientes este mes")
                             .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
                     Text(reserve.map { Money.format($0, hidden: hidden) } ?? "—")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 16, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle((reserve ?? 0) < 0 ? FinanceStyle.expense : Color.primary)
+                        .foregroundStyle((reserve ?? 0) < 0 ? FinanceStyle.expense : Palette.textPrimary)
                 }
 
-                Divider()
+                Hairline()
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Piso").font(.caption)
                         Text("Aportado, aparte del dinero")
                             .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(Money.format(patrimony.propertyPaid, hidden: hidden))
                             .font(.subheadline.weight(.medium))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                         if let remaining = patrimony.propertyRemaining {
                             Text("Quedan " + Money.format(remaining, hidden: hidden))
                                 .font(.system(size: 10))
                                 .monospacedDigit()
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Palette.textTertiary)
                         }
                     }
                 }
@@ -328,8 +319,8 @@ struct PatrimonyCard: View {
     private func row(_ title: String, _ value: Double, _ percent: Double, _ color: Color) -> some View {
         HStack(spacing: 10) {
             Circle().fill(color).frame(width: 9, height: 9)
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Text(String(format: "%.0f%%", percent)).font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text(title).font(.subheadline).foregroundStyle(Palette.textSecondary)
+            Text(String(format: "%.0f%%", percent)).font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
             Spacer()
             Text(Money.format(value, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
@@ -354,7 +345,7 @@ struct BudgetAlertsCard: View {
                 }
                 ForEach(Array(alerts.prefix(3)), id: \.identity) { budget in
                     HStack {
-                        Text(budget.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(budget.title).font(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
                         Spacer()
                         Text("\(BudgetRules.percent(budget.progress))%")
                             .font(.caption.weight(.semibold))
@@ -363,7 +354,7 @@ struct BudgetAlertsCard: View {
                     }
                 }
                 if alerts.count > 3 {
-                    Text("y \(alerts.count - 3) más").font(.system(size: 10)).foregroundStyle(.tertiary)
+                    Text("y \(alerts.count - 3) más").font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
                 }
             }
             .padding(.horizontal, 16)
@@ -400,9 +391,9 @@ struct SummaryRow: View {
 
     private func cell(_ title: String, _ sign: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
             Text(hidden ? Money.format(value, hidden: true) : sign + Money.format(value))
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -461,7 +452,7 @@ struct ActivityCard: View {
     private func legend(_ color: Color, _ title: String) -> some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(title).font(.caption2).foregroundStyle(Palette.textSecondary)
         }
     }
 }
@@ -478,13 +469,13 @@ struct RecentCard: View {
             if snapshot.recent.isEmpty {
                 Text("No hay movimientos en este periodo.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
             }
             ForEach(snapshot.recent) { tx in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title(for: tx)).font(.subheadline).lineLimit(1)
-                        Text(dateLabel(tx.day)).font(.caption).foregroundStyle(.secondary)
+                        Text(dateLabel(tx.day)).font(.caption).foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
                     Text(amount(tx))
@@ -522,7 +513,7 @@ struct RecentCard: View {
         case "expense": return FinanceStyle.expense
         case "income": return FinanceStyle.income
         case "adjustment": return tx.amount < 0 ? FinanceStyle.expense : FinanceStyle.income
-        default: return .secondary
+        default: return Palette.textSecondary
         }
     }
 

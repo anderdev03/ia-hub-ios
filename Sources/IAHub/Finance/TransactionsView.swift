@@ -70,7 +70,7 @@ struct TransactionsView: View {
                     if model.sections.isEmpty && !model.isLoading {
                         Text("No hay movimientos con estos filtros.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 30)
                     }
@@ -95,13 +95,13 @@ struct TransactionsView: View {
 
     private var searchBar: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.textSecondary)
             TextField("Buscar", text: $model.filters.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !model.filters.search.isEmpty {
                 Button { model.filters.search = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.textSecondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -112,7 +112,7 @@ struct TransactionsView: View {
                         Text("\(model.filters.activeFilterCount)").font(.caption.weight(.bold))
                     }
                 }
-                .foregroundStyle(model.filters.activeFilterCount > 0 ? FinanceStyle.liquid : Color.secondary)
+                .foregroundStyle(model.filters.activeFilterCount > 0 ? FinanceStyle.liquid : Palette.textSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Filtros")
@@ -159,9 +159,9 @@ struct TransactionsView: View {
 
     private func cell(_ title: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(title).font(.caption2).foregroundStyle(Palette.textSecondary)
             Text(Money.format(value, hidden: hidden))
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -176,19 +176,19 @@ struct TransactionsView: View {
             HStack {
                 Text(TransactionList.dayTitle(section.day, today: model.today))
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                 Spacer()
                 Text(Money.format(section.net, hidden: hidden))
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
             }
             .padding(.bottom, 8)
             VStack(spacing: 0) {
                 ForEach(Array(section.items.enumerated()), id: \.element.id) { index, tx in
                     Button { editing = tx } label: { row(tx) }
                         .buttonStyle(.plain)
-                    if index < section.items.count - 1 { Divider().padding(.leading, 56) }
+                    if index < section.items.count - 1 { Hairline().padding(.leading, 56) }
                 }
             }
             .padding(.horizontal, 14)
@@ -205,7 +205,7 @@ struct TransactionsView: View {
                 .background(Circle().fill(color(tx).opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(tx)).font(.subheadline).lineLimit(1)
-                Text(subtitle(tx)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle(tx)).font(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
             }
             Spacer()
             Text(amount(tx))

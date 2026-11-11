@@ -89,7 +89,7 @@ struct CalendarCard: View {
             }
             HStack(spacing: 0) {
                 ForEach(Array(MonthGrid.weekdayLabels.enumerated()), id: \.offset) { _, label in
-                    Text(label).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                    Text(label).font(.caption2).foregroundStyle(Palette.textSecondary).frame(maxWidth: .infinity)
                 }
             }
             ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
@@ -98,7 +98,7 @@ struct CalendarCard: View {
                         VStack(spacing: 3) {
                             Text("\(cell.day.day)")
                                 .font(.system(size: 14, weight: cell.isToday ? .bold : .regular))
-                                .foregroundStyle(cell.inMonth ? Color.primary : Color.secondary.opacity(0.4))
+                                .foregroundStyle(cell.inMonth ? Palette.textPrimary : Palette.textTertiary.opacity(0.4))
                                 .frame(width: 30, height: 30)
                                 .background(Circle().fill(cell.isToday ? GymStyle.accent.opacity(0.25) : Color.clear))
                             Circle()
@@ -138,7 +138,7 @@ struct GymRecurringCard: View {
                         .foregroundStyle(color(item.status))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).font(.subheadline.weight(.medium))
-                        Text(subtitle(item)).font(.caption).foregroundStyle(.secondary)
+                        Text(subtitle(item)).font(.caption).foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
                     if item.weekday == todayIndex && item.status == .pending {
@@ -170,7 +170,7 @@ struct GymRecurringCard: View {
         switch status {
         case .done: return GymStyle.done
         case .skipped: return GymStyle.skipped
-        case .pending: return Color.secondary
+        case .pending: return Palette.textSecondary
         }
     }
 }
@@ -220,8 +220,8 @@ struct HighlightsCard: View {
                     .font(.subheadline.weight(.semibold))
             }
             if !records.isEmpty {
-                Divider()
-                Text("Récords recientes").font(.caption).foregroundStyle(.secondary)
+                Hairline()
+                Text("Récords recientes").font(.caption).foregroundStyle(Palette.textSecondary)
                 ForEach(records) { record in
                     HStack {
                         Text(record.exercise).font(.subheadline)
