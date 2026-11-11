@@ -2,6 +2,17 @@ import FinanceKit
 
 public actor MockGymRepository: GymRepository {
     private var checks: [String: RecurringStatus] = [:]
+    private var stored: [Routine]?
+
+    public func saveRoutine(_ routine: Routine) async throws {
+        var list = try await routines()
+        if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
+        stored = list
+    }
+
+    public func deleteRoutine(id: String) async throws {
+        stored = try await routines().filter { $0.id != id }
+    }
 
     public init() {}
 
@@ -29,6 +40,11 @@ public actor MockGymRepository: GymRepository {
     }
 
     public func routines() async throws -> [Routine] {
+        if let stored { return stored }
+        return seed()
+    }
+
+    private func seed() -> [Routine] {
         [
             Routine(id: "r1", name: "Empuje", weekdays: [0, 3], exercises: [
                 Self.line("l1", 0, sets: 4, reps: 8, rest: 120, kg: 80),

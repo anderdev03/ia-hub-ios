@@ -18,9 +18,9 @@ public struct GymExercise: Codable, Identifiable, Equatable, Sendable {
 public struct RoutineExercise: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let exercise: GymExercise
-    public let sets: Int
-    public let reps: Int
-    public let restSeconds: Int
+    public var sets: Int
+    public var reps: Int
+    public var restSeconds: Int
     public let lastWeightKg: Double?
 
     public init(id: String, exercise: GymExercise, sets: Int, reps: Int, restSeconds: Int, lastWeightKg: Double? = nil) {
@@ -35,9 +35,9 @@ public struct RoutineExercise: Codable, Identifiable, Equatable, Sendable {
 
 public struct Routine: Codable, Identifiable, Equatable, Sendable {
     public let id: String
-    public let name: String
-    public let weekdays: [Int]
-    public let exercises: [RoutineExercise]
+    public var name: String
+    public var weekdays: [Int]
+    public var exercises: [RoutineExercise]
 
     public var exerciseCount: Int { exercises.count }
     public var totalSets: Int { exercises.reduce(0) { $0 + $1.sets } }
@@ -47,6 +47,32 @@ public struct Routine: Codable, Identifiable, Equatable, Sendable {
         self.name = name
         self.weekdays = weekdays
         self.exercises = exercises
+    }
+}
+
+extension Routine {
+    public mutating func toggleWeekday(_ day: Int) {
+        if weekdays.contains(day) { weekdays.removeAll { $0 == day } } else { weekdays.append(day); weekdays.sort() }
+    }
+
+    public mutating func addExercise(_ exercise: GymExercise, lineId: String) {
+        exercises.append(RoutineExercise(id: lineId, exercise: exercise, sets: 3, reps: 10, restSeconds: 90))
+    }
+
+    public mutating func removeExercise(lineId: String) {
+        exercises.removeAll { $0.id == lineId }
+    }
+
+    public mutating func updateLine(lineId: String, sets: Int? = nil, reps: Int? = nil, restSeconds: Int? = nil) {
+        guard let i = exercises.firstIndex(where: { $0.id == lineId }) else { return }
+        if let sets { exercises[i].sets = min(max(sets, 1), 20) }
+        if let reps { exercises[i].reps = min(max(reps, 1), 100) }
+        if let restSeconds { exercises[i].restSeconds = min(max(restSeconds, 0), 600) }
+    }
+
+    public mutating func moveExercise(from source: Int, to destination: Int) {
+        guard exercises.indices.contains(source), exercises.indices.contains(destination), source != destination else { return }
+        exercises.insert(exercises.remove(at: source), at: destination)
     }
 }
 
@@ -158,6 +184,8 @@ public protocol GymRepository: Sendable {
     func home(today: Day) async throws -> GymHome
     func routines() async throws -> [Routine]
     func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws
+    func saveRoutine(_ routine: Routine) async throws
+    func deleteRoutine(id: String) async throws
     func sessions(today: Day) async throws -> [GymSession]
     func progress() async throws -> ProgressData
     func catalog() async throws -> [CatalogExercise]

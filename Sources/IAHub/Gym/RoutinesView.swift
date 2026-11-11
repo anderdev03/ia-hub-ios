@@ -24,6 +24,7 @@ final class RoutinesModel: ObservableObject {
 struct RoutinesView: View {
     @StateObject private var model: RoutinesModel
     @Environment(\.financeWide) private var wide
+    @State private var creating = false
     let repository: GymRepository
     let onClose: () -> Void
 
@@ -47,6 +48,20 @@ struct RoutinesView: View {
                         if model.loaded && model.routines.isEmpty {
                             Text("Todavía no hay rutinas.").font(.subheadline).foregroundStyle(Palette.textSecondary)
                         }
+                        Button {
+                            Haptics.tap()
+                            creating = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus").font(.system(size: 13, weight: .light))
+                                Text("Nueva rutina").font(.system(size: 14, weight: .medium))
+                            }
+                            .foregroundStyle(Palette.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Capsule().fill(Palette.soft))
+                        }
+                        .buttonStyle(.plain)
                         if !model.loaded {
                             SkeletonCard(height: 110)
                             SkeletonCard(height: 110)
@@ -69,6 +84,16 @@ struct RoutinesView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .task { await model.load() }
+        .onAppear { Task { await model.load() } }
+        .sheet(isPresented: $creating) {
+            RoutineEditSheet(routine: Routine(id: UUID().uuidString, name: "", weekdays: [], exercises: []), isNew: true) { saved, _ in
+                Task {
+                    try? await repository.saveRoutine(saved)
+                    await model.load()
+                }
+                creating = false
+            }
+        }
     }
 }
 
@@ -111,11 +136,24 @@ struct WeekdayChips: View {
 }
 
 struct RoutineDetailView: View {
-    let routine: Routine
+    @State private var routine: Routine
     let repository: GymRepository
     @Environment(\.dismiss) private var dismiss
     @Environment(\.financeWide) private var wide
     @State private var showStart = false
+    @State private var editing = false
+    @State private var adding = false
+    @State private var editingLine: RoutineExercise?
+
+    init(routine: Routine, repository: GymRepository) {
+        _routine = State(initialValue: routine)
+        self.repository = repository
+    }
+
+    private func save() {
+        let value = routine
+        Task { try? await repository.saveRoutine(value) }
+    }
 
     var body: some View {
         ZStack {
@@ -131,8 +169,17 @@ struct RoutineDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Volver")
-                        Text(routine.name).pageTitleStyle(wide ? 32 : 26)
+                        Text(routine.name).pageTitleStyle(wide ? 32 : 26).lineLimit(1)
                         Spacer()
+                        Button { editing = true } label: {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 15, weight: .light))
+                                .foregroundStyle(Palette.textSecondary)
+                                .frame(width: 40, height: 40)
+                                .glassCapsule(interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Editar rutina")
                     }
                     .padding(.top, 8)
 
@@ -147,32 +194,33 @@ struct RoutineDetailView: View {
                     .glassCard()
 
                     VStack(spacing: 0) {
+                        if routine.exercises.isEmpty {
+                            Text("Esta rutina aún no tiene ejercicios.")
+                                .font(.subheadline)
+                                .foregroundStyle(Palette.textSecondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 18)
+                        }
                         ForEach(Array(routine.exercises.enumerated()), id: \.element.id) { index, line in
-                            HStack(spacing: 12) {
-                                Text("\(index + 1)")
-                                    .font(.caption.weight(.bold))
-                                    .frame(width: 24, height: 24)
-                                    .background(Circle().fill(Palette.soft))
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(line.exercise.name).font(.subheadline.weight(.medium))
-                                    Text("\(line.sets) × \(line.reps) · descanso \(line.restSeconds)s")
-                                        .font(.caption)
-                                        .foregroundStyle(Palette.textSecondary)
-                                }
-                                Spacer()
-                                if let kg = line.lastWeightKg {
-                                    Text("\(GymText.kg(kg)) kg")
-                                        .font(.footnote.weight(.medium))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Palette.textSecondary)
-                                }
-                            }
-                            .padding(.vertical, 12)
+                            lineRow(index, line)
                             if index < routine.exercises.count - 1 { Hairline() }
                         }
                     }
                     .padding(.horizontal, 18)
                     .glassCard()
+                    .animation(.easeInOut(duration: 0.25), value: routine.exercises.map(\.id))
+
+                    Button { adding = true } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus").font(.system(size: 13, weight: .light))
+                            Text("Añadir ejercicio").font(.system(size: 14, weight: .medium))
+                        }
+                        .foregroundStyle(Palette.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Capsule().fill(Palette.soft))
+                    }
+                    .buttonStyle(.plain)
 
                     Button { showStart = true } label: {
                         HStack(spacing: 8) {
@@ -185,6 +233,8 @@ struct RoutineDetailView: View {
                         .background(Capsule().fill(GymStyle.fill))
                     }
                     .buttonStyle(.plain)
+                    .disabled(routine.exercises.isEmpty)
+                    .opacity(routine.exercises.isEmpty ? 0.4 : 1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -195,6 +245,183 @@ struct RoutineDetailView: View {
         .fullScreenCover(isPresented: $showStart) {
             GymLiveView(routine: routine, repository: repository) { showStart = false }
         }
+        .sheet(isPresented: $editing) {
+            RoutineEditSheet(routine: routine, isNew: false) { saved, delete in
+                editing = false
+                if delete {
+                    Task { try? await repository.deleteRoutine(id: routine.id) }
+                    dismiss()
+                } else {
+                    routine.name = saved.name
+                    routine.weekdays = saved.weekdays
+                    save()
+                }
+            }
+        }
+        .sheet(isPresented: $adding) {
+            GymExercisePicker(repository: repository) { exercise in
+                routine.addExercise(exercise, lineId: UUID().uuidString)
+                save()
+                adding = false
+            }
+        }
+        .sheet(item: $editingLine) { line in
+            LineEditSheet(line: line) { sets, reps, rest in
+                routine.updateLine(lineId: line.id, sets: sets, reps: reps, restSeconds: rest)
+                save()
+                editingLine = nil
+            }
+        }
+    }
+
+    private func lineRow(_ index: Int, _ line: RoutineExercise) -> some View {
+        HStack(spacing: 12) {
+            Text("\(index + 1)")
+                .font(.caption.weight(.bold))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Palette.soft))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(line.exercise.name).font(.subheadline.weight(.medium))
+                Text("\(line.sets) × \(line.reps) · descanso \(line.restSeconds)s")
+                    .font(.caption)
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            Spacer()
+            if let kg = line.lastWeightKg {
+                Text("\(GymText.kg(kg)) kg")
+                    .font(.footnote.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            Menu {
+                Button("Series y repeticiones") { editingLine = line }
+                if index > 0 {
+                    Button("Subir") { withAnimation { routine.moveExercise(from: index, to: index - 1) }; save() }
+                }
+                if index < routine.exercises.count - 1 {
+                    Button("Bajar") { withAnimation { routine.moveExercise(from: index, to: index + 1) }; save() }
+                }
+                Button("Quitar de la rutina", role: .destructive) {
+                    withAnimation { routine.removeExercise(lineId: line.id) }
+                    save()
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 15, weight: .light))
+                    .foregroundStyle(Palette.textTertiary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+struct RoutineEditSheet: View {
+    @State private var draft: Routine
+    let isNew: Bool
+    let onSave: (Routine, Bool) -> Void
+
+    private let names = ["L", "M", "X", "J", "V", "S", "D"]
+
+    init(routine: Routine, isNew: Bool, onSave: @escaping (Routine, Bool) -> Void) {
+        _draft = State(initialValue: routine)
+        self.isNew = isNew
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        FormSheet {
+            UnderlineField(placeholder: "Nombre de la rutina", text: $draft.name)
+            VStack(spacing: 10) {
+                CaptionLabel(text: "Días")
+                HStack(spacing: 6) {
+                    ForEach(0..<7, id: \.self) { day in
+                        let on = draft.weekdays.contains(day)
+                        Button {
+                            Haptics.selection()
+                            withAnimation(.easeInOut(duration: 0.15)) { draft.toggleWeekday(day) }
+                        } label: {
+                            Text(names[day])
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(on ? GymStyle.onFill : Palette.textSecondary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 38)
+                                .background(Circle().fill(on ? GymStyle.fill : Palette.soft))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            HStack(spacing: 16) {
+                if !isNew {
+                    RoundButton(symbol: "trash", label: "Eliminar rutina", danger: true) { onSave(draft, true) }
+                }
+                RoundButton(label: "Guardar", disabled: draft.name.trimmingCharacters(in: .whitespaces).isEmpty) {
+                    draft.name = draft.name.trimmingCharacters(in: .whitespaces)
+                    onSave(draft, false)
+                }
+            }
+        }
+    }
+}
+
+struct LineEditSheet: View {
+    let line: RoutineExercise
+    let onSave: (Int, Int, Int) -> Void
+
+    @State private var sets: Int
+    @State private var reps: Int
+    @State private var rest: Int
+
+    init(line: RoutineExercise, onSave: @escaping (Int, Int, Int) -> Void) {
+        self.line = line
+        self.onSave = onSave
+        _sets = State(initialValue: line.sets)
+        _reps = State(initialValue: line.reps)
+        _rest = State(initialValue: line.restSeconds)
+    }
+
+    var body: some View {
+        FormSheet {
+            Text(line.exercise.name).font(Typeface.serif(20, weight: .semibold)).multilineTextAlignment(.center)
+            VStack(spacing: 4) {
+                stepper("Series", value: $sets, step: 1, range: 1...20, suffix: "")
+                Hairline()
+                stepper("Repeticiones", value: $reps, step: 1, range: 1...100, suffix: "")
+                Hairline()
+                stepper("Descanso", value: $rest, step: 15, range: 0...600, suffix: " s")
+            }
+            RoundButton(label: "Guardar") { onSave(sets, reps, rest) }
+        }
+    }
+
+    private func stepper(_ title: String, value: Binding<Int>, step: Int, range: ClosedRange<Int>, suffix: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 14)).foregroundStyle(Palette.textSecondary)
+            Spacer()
+            roundStep("minus") { value.wrappedValue = max(range.lowerBound, value.wrappedValue - step) }
+            Text("\(value.wrappedValue)\(suffix)")
+                .font(.system(size: 16, weight: .semibold))
+                .monospacedDigit()
+                .frame(minWidth: 56)
+            roundStep("plus") { value.wrappedValue = min(range.upperBound, value.wrappedValue + step) }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func roundStep(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .light))
+                .foregroundStyle(Palette.textSecondary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
     }
 }
 #endif

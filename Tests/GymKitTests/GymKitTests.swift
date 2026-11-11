@@ -145,4 +145,33 @@ final class GymKitTests: XCTestCase {
         XCTAssertEqual(timer.left(now: t0.addingTimeInterval(220)), 55)
         XCTAssertEqual(timer.left(now: t0.addingTimeInterval(400)), 0)
     }
+
+    func testRoutineEditing() async throws {
+        let repo = MockGymRepository()
+        var routine = try await repo.routines()[0]
+        let count = routine.exerciseCount
+        routine.addExercise(GymExercise(id: "z", name: "Prueba", category: "core", equipment: "ninguno"), lineId: "lz")
+        XCTAssertEqual(routine.exerciseCount, count + 1)
+        routine.updateLine(lineId: "lz", sets: 0, reps: 500, restSeconds: 45)
+        XCTAssertEqual(routine.exercises.last?.sets, 1)
+        XCTAssertEqual(routine.exercises.last?.reps, 100)
+        XCTAssertEqual(routine.exercises.last?.restSeconds, 45)
+        routine.moveExercise(from: count, to: 0)
+        XCTAssertEqual(routine.exercises.first?.id, "lz")
+        routine.removeExercise(lineId: "lz")
+        XCTAssertEqual(routine.exerciseCount, count)
+        routine.toggleWeekday(5)
+        routine.toggleWeekday(0)
+        XCTAssertEqual(routine.weekdays, [3, 5])
+        try await repo.saveRoutine(routine)
+        let saved = try await repo.routines()
+        XCTAssertEqual(saved[0].weekdays, [3, 5])
+        let fresh = Routine(id: "new", name: "Nueva", weekdays: [], exercises: [])
+        try await repo.saveRoutine(fresh)
+        let four = try await repo.routines().count
+        XCTAssertEqual(four, 4)
+        try await repo.deleteRoutine(id: "new")
+        let three = try await repo.routines().count
+        XCTAssertEqual(three, 3)
+    }
 }

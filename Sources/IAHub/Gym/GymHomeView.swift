@@ -89,6 +89,7 @@ struct GymHomeView: View {
             .refreshable { await model.load() }
         }
         .task { await model.load() }
+        .onAppear { Task { await model.load() } }
         .sheet(item: $checking) { item in
             CheckSheet(item: item, today: model.today.key) { status in
                 let ok = await model.setCheck(item, status: status)
