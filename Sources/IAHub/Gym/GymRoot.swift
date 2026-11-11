@@ -266,7 +266,7 @@ struct GymHeader: View {
                 .accessibilityLabel("Volver al hub")
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).pageTitleStyle(wide ? 32 : 26)
+                Text(title).pageTitleStyle(size: wide ? 32 : 26)
                 if let subtitle {
                     Text(subtitle).font(.footnote).foregroundStyle(Palette.textSecondary)
                 }

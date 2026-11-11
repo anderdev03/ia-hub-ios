@@ -169,7 +169,7 @@ struct RoutineDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Volver")
-                        Text(routine.name).pageTitleStyle(wide ? 32 : 26).lineLimit(1)
+                        Text(routine.name).pageTitleStyle(size: wide ? 32 : 26).lineLimit(1)
                         Spacer()
                         Button { editing = true } label: {
                             Image(systemName: "pencil")

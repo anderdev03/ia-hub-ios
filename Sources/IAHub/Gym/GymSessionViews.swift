@@ -91,7 +91,7 @@ struct SessionDetailSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(detail?.routineName ?? "Entrenamiento")
-                    .pageTitleStyle(26)
+                    .pageTitleStyle(size: 26)
                     .frame(maxWidth: .infinity, alignment: .center)
                 if let detail {
                     SessionDetailBody(detail: detail)
@@ -133,7 +133,7 @@ struct DaySessionsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text(dayTitle(day).prefix(1).uppercased() + dayTitle(day).dropFirst())
-                    .pageTitleStyle(24)
+                    .pageTitleStyle(size: 24)
                     .frame(maxWidth: .infinity, alignment: .center)
                 ForEach(sessions) { session in
                     VStack(alignment: .leading, spacing: 12) {

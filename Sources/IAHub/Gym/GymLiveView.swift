@@ -107,7 +107,7 @@ struct GymLiveView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Salir")
             VStack(alignment: .leading, spacing: 2) {
-                Text(live.routineName).pageTitleStyle(26).lineLimit(1)
+                Text(live.routineName).pageTitleStyle(size: 26).lineLimit(1)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(LiveSession.clock(live.elapsed(now: context.date)))
                         .font(.system(size: 13, weight: .medium))
