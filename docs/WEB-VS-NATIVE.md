@@ -1,0 +1,31 @@
+# Web vs app nativa: qué es igual y qué no
+
+Regla de fondo: **misma identidad y mismo comportamiento, pero la app nativa aprovecha iOS.** La web (`finance-app`) no cambia por nada de esto: lo nativo se adapta a iOS, no al revés.
+
+## Igual en las dos (paridad obligatoria)
+
+| Qué | Detalle |
+|---|---|
+| Comportamiento y reglas | Validaciones, textos, flujos, campos obligatorios (categoría en gastos e ingresos, solo categorías hoja, concepto vacío = nombre de la categoría), cálculos y formatos de importe. Un cambio funcional va a las dos a la vez. |
+| Identidad visual | Paleta gruvbox de `globals.css` (fondo `#202021`, acento tan `#CFC3AB`, ingreso sage, gasto rose), claro y oscuro. Implementada en `Palette.swift`. |
+| Tipografía | Marca "I&A Finance App" en serif, títulos de página en serif cursiva y sage, SF para el resto, cifras tabulares. |
+| Norma de UI | Formulario de nuevo movimiento como referencia: importe grande sin caja, campos con solo línea inferior, sin títulos ni X de cerrar, selectores en cuadrícula con icono, ✓ redondo para guardar, pestañas con punto bajo el texto, aire y márgenes laterales. Piezas en `FormKit.swift`. |
+| Versiones | El Hub muestra la versión de cada web (`HubCatalog`). |
+
+## Distinto a propósito (solo nativa)
+
+| Qué | Web | App nativa |
+|---|---|---|
+| Material | `.glass` casi opaco con filete fino y `backdrop-filter` | **Liquid Glass nativo** (`glassEffect`) en iOS 26 o superior en tarjetas, botones, cápsulas y ✓ redondo. Por debajo de iOS 26, el fallback gruvbox casi opaco con filete (`gruvboxSurface`). |
+| Navegación | Dock flotante con lente en móvil y barra lateral de cristal en escritorio | `TabView` nativo: barra de cristal que se minimiza al desplazar (iOS 26) y barra lateral adaptable en iPad (iOS 18 o superior). |
+| Hojas | Capa propia con arrastre | Hojas nativas con detents y cristal nativo en iOS 26 (no se fuerza fondo). Antes de iOS 26 llevan el fondo gruvbox. |
+| Botón de nuevo movimiento | En el dock y en el encabezado | En el encabezado de Home e Histórico. |
+| Gestos y sistema | Ratón y teclado | Háptica, arrastrar para cerrar, teclado numérico, selector de fecha nativo, Dynamic Type, accesibilidad del sistema, widgets y notificaciones (planeado). |
+| Distribución | Vercel | Sideloading con Impactor; el certificado caduca a los 7 días. |
+
+## Regla para cambiar cosas
+
+1. Cambio de **comportamiento o de identidad** (colores, textos, reglas, norma de formularios): web y nativa a la vez.
+2. Cambio de **material o de navegación**: solo nativa, usando lo que da iOS. No se replica en la web.
+3. Si dudas si algo es identidad o material: identidad es lo que se reconoce con los ojos entrecerrados (color, tipografía, aire, minimalismo); material es cómo se dibuja la superficie.
+4. La web no se toca desde este repo. Si un cambio nativo exige uno en la web, se avisa antes.

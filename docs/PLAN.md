@@ -68,7 +68,7 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] `FinanceKit` (Foundation, probado en Linux): modelos, cliente con JWT y reinicio de sesión en 401, rangos y datos de la gráfica, patrimonio. 16 tests.
 - [x] Pantallas: login (credenciales en Keychain), home con patrimonio, rangos, resumen, gráfica de actividad y últimos movimientos; privacidad; abrir versión web.
 - [ ] Compilar la UI nueva en CI y revisar en el iPhone (nunca se ha compilado).
-- [ ] Liquid Glass real: el código usa `glassEffect` solo si el compilador es Swift 6.2+ (Xcode 26) y iOS 26+; si no, material. El workflow elige el Xcode 2x más reciente disponible.
+- [x] Liquid Glass nativo conservado y combinado con la identidad gruvbox en la rama `feat/gruvbox-ipad` (ver "Identidad visual e iPad" y `docs/WEB-VS-NATIVE.md`).
 - [x] Movimientos (mes, filtro por tipo, búsqueda, nuevo/editar/eliminar), Cuentas (alta, edición, archivar, eliminar) y Presupuestos (lectura por mes), con pestañas. Sin compilar aún en CI.
 - [ ] Siguiente: recurrentes, informe mensual, vivienda, categorías, edición de presupuestos; luego widgets, pantalla de bloqueo y notificaciones.
 - Nota API: el JWT dura 60 min y no hay refresco; por eso se guardan credenciales y se reautentica al recibir 401.
@@ -92,3 +92,25 @@ Pendiente respecto a la web:
 - Editar en un movimiento si es recurrente o está ligado al piso.
 - Dividir un movimiento (split).
 - Pagos con "Estimado" visibles como tales en el calendario.
+
+## Identidad visual e iPad (rama `feat/gruvbox-ipad`)
+
+Motivo: la UI de Finance se construyó con piezas de sistema (`Form`, `Picker`, `TabView`, `glassEffect`, tipografía redondeada, colores saturados) y perdió el gruvbox y el minimalismo de la web. El iPad pasa a ser el dispositivo de desarrollo; el iPhone se actualiza cuando haya una versión sólida.
+
+Hecho (sin compilar en CI todavía; solo análisis sintáctico y tests de la lógica en Linux):
+- [x] `Palette` con los tokens de la web (`globals.css`) en oscuro y claro, dinámicos. `FinanceStyle` apunta a ellos (ingreso sage, gasto rose, líquido beige, inversión, piso tan).
+- [x] Liquid Glass nativo (`glassEffect`) en tarjetas, cápsulas y ✓ redondo en iOS 26 o superior; fallback gruvbox casi opaco con filete por debajo (`gruvboxSurface`). Fondo liso `bg0`, `Hairline` en lugar de `Divider`.
+- [x] Tipografía: marca `I&A Finance App` en serif, títulos de página en serif cursiva sage, sin `.rounded`.
+- [x] Navegación: `TabView` nativo (barra de cristal que se minimiza al desplazar en iOS 26; barra lateral adaptable en iPad con iOS 18 o superior). El botón de nuevo movimiento vuelve al encabezado.
+- [x] `FormKit`: selector de tipo en píldora suave, importe de 56 pt sin caja, campos con solo línea inferior, filas con icono, selector en cuadrícula con hoja inferior, pestañas con punto, ✓ redondo, casilla cuadrada.
+- [x] Formulario de nuevo movimiento rehecho según la norma (sin título, sin X, sin `Form`).
+- [x] Login con campos de línea inferior y botón redondo.
+- [x] iPad: `TARGETED_DEVICE_FAMILY` 1,2 y las cuatro orientaciones. Hub 0.4.0.
+
+Pendiente (misma norma de UI, pantalla a pantalla):
+- [ ] Sustituir `Form`/`List`/`Picker` de sistema en Cuentas, Presupuestos, Categorías, Ajustes, Vivienda y pagos recurrentes por `FormKit`.
+- [ ] `SheetContainer` aún lleva título y "Cerrar": la norma pide arrastrar para cerrar y sin título.
+- [ ] Selector de fecha con calendario propio como la web (hoy hoja con `DatePicker` gráfico).
+- [ ] Recurrentes y Ajustes como destinos propios en la barra lateral del iPad.
+- [ ] Ancho de contenido en iPad: hoy 640 pt centrado; valorar rejilla de dos columnas.
+- [ ] Gym sigue con su acento naranja; alinear cuando se decida.

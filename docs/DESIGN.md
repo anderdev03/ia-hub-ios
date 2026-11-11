@@ -34,3 +34,22 @@ Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt, "p
 - Ajustar tamaños al iPhone 13 mini (pantalla pequeña).
 - Icono de la app y pantalla de lanzamiento con el fondo `#202021` (hay `icon.png` y `apple-icon.png` en el Hub web para reutilizar).
 - Háptica al tocar un ítem (ya hay un `Haptics.tap()` ligero).
+
+## Finance (tokens de la web, `apps/finance/web/src/styles/globals.css`)
+
+Implementados en `Sources/IAHub/Finance/Palette.swift`, dinámicos claro/oscuro.
+
+| Token | Oscuro | Claro | Uso |
+|---|---|---|---|
+| bg0 / bg1 / bg2 | `#202021` / `#252526` / `#2C2C2D` | `#F3F0E7` / `#EAE6DA` / `#DFDACD` | fondo, hojas, superficies |
+| textPrimary / Secondary / Tertiary | `#FBF1C7` / `#BDAE93` / `#A89984` | `#3C3836` / `#665C54` / `#756A5F` | texto |
+| accent | `#CFC3AB` | `#76674C` | acento, lente del dock, estado activo |
+| sage / rose | `#87AF87` / `#C58882` | `#4F7355` / `#A0544F` | ingreso / gasto, títulos de página |
+| liquid / investment | `#A89984` / `#BDAE93` | `#7C6F64` / `#665C54` | cuentas líquidas / inversión |
+| glassFill / glassBorder | `#252526` 94 % / `#A89984` 14 % | `#FAF8F3` 92 % / `#3C3836` 14 % | solo el fallback por debajo de iOS 26; en iOS 26 manda el Liquid Glass nativo |
+
+Tipografía: SF para la interfaz; serif (New York) para la marca y los títulos de página, que van en cursiva y sage. Importes con cifras tabulares.
+
+Norma de UI (formulario de nuevo movimiento como referencia): importe grande sin caja, campos con solo línea inferior, sin títulos ni X de cerrar, pestañas con punto bajo el texto (nunca raya ni píldora con borde), interruptores en píldora suave, selectores en cuadrícula con icono, ✓ redondo para guardar, aire y márgenes laterales antes que ocupar todo el ancho. Piezas en `FormKit.swift`.
+
+Diferencias con la web (material, navegación, hojas): ver `docs/WEB-VS-NATIVE.md`.
