@@ -30,10 +30,18 @@ struct RecurringRow: View {
                 HStack(spacing: 12) {
                     Circle().fill(tint).frame(width: 8, height: 8).opacity(item.isPaid ? 0.45 : 1)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
-                            .opacity(item.isPaid ? 0.6 : 1)
+                        HStack(spacing: 5) {
+                            Text(item.title)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            if item.estimated {
+                                Text("≈")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .accessibilityLabel("Importe estimado")
+                            }
+                        }
+                        .opacity(item.isPaid ? 0.6 : 1)
                         subtitle.font(.caption).foregroundColor(Palette.textSecondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
@@ -49,6 +57,13 @@ struct RecurringRow: View {
             trailing
         }
         .padding(.vertical, 8)
+        .padding(.horizontal, item.estimated ? 8 : 0)
+        .overlay {
+            if item.estimated {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Palette.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
     }
 
     private var subtitle: Text {
