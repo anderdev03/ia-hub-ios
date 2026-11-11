@@ -33,6 +33,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
+        IAHubCommit: "$(GIT_SHA)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.iahub.hub
@@ -40,5 +41,6 @@ targets:
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: "1"
+        GIT_SHA: local
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO

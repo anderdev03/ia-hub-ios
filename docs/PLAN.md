@@ -106,11 +106,14 @@ Hecho (sin compilar en CI todavía; solo análisis sintáctico y tests de la ló
 - [x] Formulario de nuevo movimiento rehecho según la norma (sin título, sin X, sin `Form`).
 - [x] Login con campos de línea inferior y botón redondo.
 - [x] iPad: `TARGETED_DEVICE_FAMILY` 1,2 y las cuatro orientaciones. Hub 0.4.0.
+- [x] Sello de compilación en el Hub (`v0.4.0 · #número de ejecución · commit`) para saber qué `.ipa` hay instalado; el workflow pasa `CURRENT_PROJECT_VERSION` y `GIT_SHA`. Solo nativo.
 
 Pendiente (misma norma de UI, pantalla a pantalla):
 - [ ] Sustituir `Form`/`List`/`Picker` de sistema en Cuentas, Presupuestos, Categorías, Ajustes, Vivienda y pagos recurrentes por `FormKit`.
 - [ ] `SheetContainer` aún lleva título y "Cerrar": la norma pide arrastrar para cerrar y sin título.
 - [ ] Selector de fecha con calendario propio como la web (hoy hoja con `DatePicker` gráfico).
 - [ ] Recurrentes y Ajustes como destinos propios en la barra lateral del iPad.
+- [ ] **Vista adaptable por ancho (requisito del usuario):** como la web, la app debe pasar de vista móvil a vista web según un umbral de ancho de ventana (hoy iPad siempre se ve como móvil, con el contenido a 640 pt). Debe reaccionar al redimensionar (Split View, Stage Manager) y no solo a la orientación. Ancho = barra lateral y rejilla de varias columnas; estrecho = la vista móvil actual. Conviene hacerlo antes de migrar el resto de pantallas, porque afecta al diseño de todas.
+- [ ] Versión 0.9.0 de Finance: esperar a tener todas las pantallas migradas y la vista adaptable. La versión que muestra el Hub para Finance es la de `package.json` de la web (hoy 0.8.3); subirla implica un release de la web, así que se hace en las dos a la vez, no antes.
 - [ ] Ancho de contenido en iPad: hoy 640 pt centrado; valorar rejilla de dos columnas.
 - [ ] Gym sigue con su acento naranja; alinear cuando se decida.
