@@ -355,6 +355,66 @@ struct FormError: View {
     }
 }
 
+struct ColorSheet: View {
+    let selected: String?
+    let onSelect: (String?) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 22) {
+                ForEach(AccountPalettes.groups, id: \.name) { group in
+                    VStack(alignment: .leading, spacing: 10) {
+                        CaptionLabel(text: group.name)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
+                            ForEach(group.colors, id: \.self) { hex in
+                                Button {
+                                    Haptics.selection()
+                                    onSelect(hex)
+                                    dismiss()
+                                } label: {
+                                    Circle()
+                                        .fill(Color(hexString: hex) ?? Palette.liquid)
+                                        .aspectRatio(1, contentMode: .fit)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(Palette.accent, lineWidth: selected == hex ? 2 : 0)
+                                                .padding(-4)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(hex)
+                            }
+                        }
+                    }
+                }
+                Button {
+                    onSelect(nil)
+                    dismiss()
+                } label: {
+                    Text("Color automático")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selected == nil ? Palette.onAccentFill : Palette.textSecondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(selected == nil ? Palette.accentFill : Palette.soft))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 26)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+    }
+}
+
 enum GridIcon {
     case none
     case symbol(String)

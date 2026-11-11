@@ -185,4 +185,48 @@ final class WriteTests: XCTestCase {
         XCTAssertEqual(mock.requests[2].method, "DELETE")
         XCTAssertEqual(mock.requests[2].url.path, "/api/v1/transactions/t")
     }
+
+    private func json<T: Encodable>(_ value: T) throws -> [String: Any] {
+        let data = try FinanceClient.encode(value)
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    func testUnlinkSendsExplicitNullsForProperty() throws {
+        let object = try json(TransactionChanges(note: "x", propertyLink: .unlink))
+        XCTAssertTrue(object["property_id"] is NSNull)
+        XCTAssertTrue(object["property_phase"] is NSNull)
+    }
+
+    func testLinkSendsPropertyAndPhase() throws {
+        let object = try json(TransactionChanges(propertyLink: .link(id: "p1", phase: "down_payment")))
+        XCTAssertEqual(object["property_id"] as? String, "p1")
+        XCTAssertEqual(object["property_phase"] as? String, "down_payment")
+    }
+
+    func testNoPropertyKeysWhenUntouched() throws {
+        let object = try json(TransactionChanges(note: "x"))
+        XCTAssertNil(object["property_id"])
+    }
+
+    func testAutoColorSendsNullAndSetColorSendsHex() throws {
+        XCTAssertTrue(try json(AccountChanges(color: .auto))["color"] is NSNull)
+        XCTAssertEqual(try json(AccountChanges(color: .set("#7c6f64")))["color"] as? String, "#7c6f64")
+        XCTAssertNil(try json(AccountChanges(name: "A"))["color"])
+    }
+
+    func testEditingDraftKeepsPropertyLinkAndUnlinks() {
+        let tx = FinanceTransaction(id: "t", accountId: "a", type: "expense", amount: 10, date: "2026-11-01", propertyId: "p", propertyPhase: "furniture")
+        var draft = TransactionDraft(editing: tx)
+        draft.categoryId = "c"
+        XCTAssertEqual(draft.makeChanges()?.propertyLink, .link(id: "p", phase: "furniture"))
+        draft.propertyPhase = ""
+        XCTAssertEqual(draft.makeChanges()?.propertyLink, .unlink)
+    }
+
+    func testReorderBodyIsAListOfIdAndOrder() throws {
+        let data = try FinanceClient.encode([OrderItem(id: "a", order: 0), OrderItem(id: "b", order: 1)])
+        let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        XCTAssertEqual(list?.count, 2)
+        XCTAssertEqual(list?[1]["order"] as? Int, 1)
+    }
 }

@@ -136,3 +136,7 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [ ] Pendiente (paridad con la web): reordenar cuentas y categorías arrastrando, color de cuenta, dividir un movimiento (split), movimiento ligado al piso al editar, bancos conectados nativo.
 - [ ] Atajo de añadir movimiento **sin abrir la app**: iOS no permite un formulario propio en widgets ni en la isla dinámica (solo botones). Alternativa viable: App Intent "Añadir gasto" para botón de Acción, Spotlight y Atajos, que pide importe, categoría y cuenta con el diálogo del sistema y lo crea con la sesión guardada. Pendiente de decidir cuenta y categoría por defecto.
 - [ ] Notificaciones locales de recurrentes que vencen (más adelante, a petición del usuario). Atajos de teclado en iPad (aplazados).
+
+- [x] Paridad web (tanda 3): color de cuenta con las paletas Tierra y Arena (colores usados en filas y detalle), reordenar cuentas (dentro de su grupo) y categorías (entre hermanas) con botones subir y bajar, "Piso" al editar un gasto (vincular, cambiar de fase o desvincular, con `null` explícito), y Bancos conectados nativo (listar, sincronizar, enlazar cuentas, desvincular; conectar uno nuevo abre la web porque el retorno OAuth apunta a una página web).
+- Sin paridad posible: **dividir un movimiento (split)**. La API tiene `POST /transactions/{id}/split`, pero la web no tiene ninguna pantalla que lo use.
+- [ ] Reordenar arrastrando (hoy son botones subir y bajar).

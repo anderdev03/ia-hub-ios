@@ -46,6 +46,51 @@ final class FinanceStore: ObservableObject {
         }
     }
 
+    func moveAccount(_ id: String, among ids: [String], by delta: Int) async {
+        guard let from = ids.firstIndex(of: id) else { return }
+        let to = from + delta
+        guard ids.indices.contains(to) else { return }
+        var ordered = ids
+        ordered.swapAt(from, to)
+        var slots = ids.compactMap { gid in accounts.first { $0.id == gid }?.order }.sorted()
+        if slots.count != ordered.count || Set(slots).count != slots.count { slots = Array(0..<ordered.count) }
+        let items = zip(ordered, slots).map { OrderItem(id: $0, order: $1) }
+        let order = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.order) })
+        accounts = accounts
+            .map { account in
+                guard let value = order[account.id] else { return account }
+                return Account(
+                    id: account.id,
+                    name: account.name,
+                    type: account.type,
+                    entity: account.entity,
+                    currency: account.currency,
+                    color: account.color,
+                    balance: account.balance,
+                    isArchived: account.isArchived,
+                    order: value
+                )
+            }
+            .sorted { $0.order < $1.order }
+        Haptics.selection()
+        do {
+            try await client.reorderAccounts(items)
+        } catch {
+            await loadReference()
+        }
+    }
+
+    func moveCategory(_ id: String, among ids: [String], by delta: Int) async {
+        guard let from = ids.firstIndex(of: id) else { return }
+        let to = from + delta
+        guard ids.indices.contains(to) else { return }
+        var ordered = ids
+        ordered.swapAt(from, to)
+        Haptics.selection()
+        try? await client.reorderCategories(ordered.enumerated().map { OrderItem(id: $1, order: $0) })
+        await loadReference()
+    }
+
     func didMutate() {
         Haptics.success()
         revision += 1

@@ -22,6 +22,7 @@ struct TransactionFormView: View {
     @State private var confirmDelete = false
     @State private var picker: FormPicker?
     @State private var contentHeight: CGFloat = 560
+    @State private var hasProperty = false
     @FocusState private var conceptFocused: Bool
 
     init(store: FinanceStore, editing: FinanceTransaction? = nil) {
@@ -117,6 +118,13 @@ struct TransactionFormView: View {
         .onChange(of: store.categories) { _ in
             draft.hasTransferCategories = !store.categoryOptions(for: .transfer).isEmpty
         }
+        .task {
+            guard editing != nil else { return }
+            if let id = (try? await store.client.propertyOverview())?.property?.id {
+                hasProperty = true
+                if draft.propertyId.isEmpty { draft.propertyId = id }
+            }
+        }
         .sheet(item: $picker) { item in
             pickerSheet(item)
         }
@@ -180,6 +188,19 @@ struct TransactionFormView: View {
                 .padding(.vertical, 13)
 
                 if draft.isRecurring { recurringOptions }
+            }
+
+            if editing != nil, hasProperty, draft.kind == .expense {
+                Hairline()
+                FieldRow(symbol: "house") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+                        ChipChoice(title: "No es piso", active: draft.propertyPhase.isEmpty) { draft.propertyPhase = "" }
+                        ForEach(PropertyPhases.all) { phase in
+                            ChipChoice(title: phase.label, active: draft.propertyPhase == phase.id) { draft.propertyPhase = phase.id }
+                        }
+                    }
+                }
+                .padding(.vertical, 10)
             }
         }
         .padding(.horizontal, 12)

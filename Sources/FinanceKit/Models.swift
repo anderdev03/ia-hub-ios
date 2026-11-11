@@ -145,6 +145,8 @@ public struct FinanceTransaction: Codable, Identifiable, Equatable, Sendable {
     public let note: String?
     public let splitOf: String?
     public let transferToAccountId: String?
+    public let propertyId: String?
+    public let propertyPhase: String?
 
     public var day: String { String(date.prefix(10)) }
 
@@ -158,7 +160,9 @@ public struct FinanceTransaction: Codable, Identifiable, Equatable, Sendable {
         categoryId: String? = nil,
         note: String? = nil,
         splitOf: String? = nil,
-        transferToAccountId: String? = nil
+        transferToAccountId: String? = nil,
+        propertyId: String? = nil,
+        propertyPhase: String? = nil
     ) {
         self.id = id
         self.accountId = accountId
@@ -170,10 +174,12 @@ public struct FinanceTransaction: Codable, Identifiable, Equatable, Sendable {
         self.note = note
         self.splitOf = splitOf
         self.transferToAccountId = transferToAccountId
+        self.propertyId = propertyId
+        self.propertyPhase = propertyPhase
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, accountId, type, amount, currency, date, categoryId, note, splitOf, transferToAccountId
+        case id, accountId, type, amount, currency, date, categoryId, note, splitOf, transferToAccountId, propertyId, propertyPhase
     }
 
     public init(from decoder: Decoder) throws {
@@ -188,6 +194,8 @@ public struct FinanceTransaction: Codable, Identifiable, Equatable, Sendable {
         note = try c.decodeIfPresent(String.self, forKey: .note)
         splitOf = try c.decodeIfPresent(String.self, forKey: .splitOf)
         transferToAccountId = try c.decodeIfPresent(String.self, forKey: .transferToAccountId)
+        propertyId = try c.decodeIfPresent(String.self, forKey: .propertyId)
+        propertyPhase = try c.decodeIfPresent(String.self, forKey: .propertyPhase)
     }
 }
 

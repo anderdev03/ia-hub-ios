@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
 import UIKit
+import FinanceKit
 
 extension UIColor {
     convenience init(hex: UInt32, alpha: CGFloat = 1) {
@@ -77,6 +78,28 @@ extension Palette {
         UITabBar.appearance().scrollEdgeAppearance = bar
         UITabBar.appearance().unselectedItemTintColor = tertiary
         UITabBar.appearance().tintColor = accent
+    }
+}
+
+extension Color {
+    init?(hexString: String?) {
+        guard var raw = hexString?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return nil }
+        if raw.hasPrefix("#") { raw.removeFirst() }
+        guard raw.count == 6, let value = UInt32(raw, radix: 16) else { return nil }
+        self.init(hex: value)
+    }
+}
+
+enum AccountPalettes {
+    static let earth = ["#7c6f64", "#b07a72", "#928374", "#665c54", "#a89984", "#8f9f84", "#a58a94", "#5f5850"]
+    static let sand = ["#cfc3ab", "#bdae93", "#a89984", "#928374", "#7c6f64", "#d9cfba", "#aa9f8b", "#c3b8a2"]
+    static let groups: [(name: String, colors: [String])] = [("Tierra", earth), ("Arena", sand)]
+}
+
+enum AccountTint {
+    static func color(_ account: Account) -> Color {
+        if let custom = Color(hexString: account.color) { return custom }
+        return account.isLiquid ? FinanceStyle.liquid : FinanceStyle.investment
     }
 }
 

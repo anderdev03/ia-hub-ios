@@ -134,6 +134,14 @@ public actor FinanceClient {
         try await send("PUT", "/accounts/\(id)", body: Self.encode(changes))
     }
 
+    public func reorderAccounts(_ items: [OrderItem]) async throws {
+        try await sendVoid("PUT", "/accounts/reorder", body: Self.encode(items))
+    }
+
+    public func reorderCategories(_ items: [OrderItem]) async throws {
+        try await sendVoid("PUT", "/categories/reorder", body: Self.encode(items))
+    }
+
     public func deleteAccount(id: String) async throws {
         try await sendVoid("DELETE", "/accounts/\(id)")
     }

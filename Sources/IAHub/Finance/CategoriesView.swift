@@ -77,15 +77,30 @@ struct CategoriesView: View {
 
     @State private var showNew = false
     @State private var editing: FinanceCategory?
+    @State private var reordering = false
+
+    private func siblingIds(_ category: FinanceCategory) -> [String] {
+        if let pid = category.parentCategoryId, let parent = store.categories.first(where: { $0.id == pid }) {
+            return parent.children.map(\.id)
+        }
+        let kind = CategoryKind(rawValue: category.type ?? "expense") ?? .expense
+        return CategoryTree.roots(store.categoryTree, kind: kind).map(\.id)
+    }
 
     var body: some View {
         ZStack {
             FinanceBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Organiza tus gastos, ingresos y movimientos")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.textSecondary)
+                    HStack {
+                        Text("Organiza tus gastos, ingresos y movimientos")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
+                            withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
+                        }
+                    }
                     ForEach(CategoryKind.allCases) { kind in
                         section(kind)
                     }
@@ -127,8 +142,17 @@ struct CategoriesView: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        Button { editing = item.category } label: { row(item) }
-                            .buttonStyle(.plain)
+                        HStack(spacing: 4) {
+                            Button { editing = item.category } label: { row(item) }
+                                .buttonStyle(.plain)
+                                .disabled(reordering)
+                            if reordering {
+                                let ids = siblingIds(item.category)
+                                let position = ids.firstIndex(of: item.category.id) ?? 0
+                                moveButton("chevron.up", enabled: position > 0) { move(item.category, ids, -1) }
+                                moveButton("chevron.down", enabled: position < ids.count - 1) { move(item.category, ids, 1) }
+                            }
+                        }
                         if index < items.count - 1 { Hairline().padding(.leading, 52 + CGFloat(item.depth) * 18) }
                     }
                 }
@@ -136,6 +160,22 @@ struct CategoriesView: View {
                 .glassCard(radius: 22)
             }
         }
+    }
+
+    private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .light))
+                .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+
+    private func move(_ category: FinanceCategory, _ ids: [String], _ delta: Int) {
+        Task { await store.moveCategory(category.id, among: ids, by: delta) }
     }
 
     private func row(_ item: CategoryRowItem) -> some View {

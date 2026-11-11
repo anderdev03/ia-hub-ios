@@ -77,11 +77,7 @@ struct SettingsView: View {
         .presentationDragIndicator(.visible)
         .sheetSurface()
         .sheet(isPresented: $showCategories) { CategoriesView(store: store) }
-        .fullScreenCover(isPresented: $showBanks) {
-            WebScreen(title: "Bancos conectados", url: webURL.appendingPathComponent("bank-connections")) {
-                showBanks = false
-            }
-        }
+        .sheet(isPresented: $showBanks) { BankConnectionsView(store: store, webURL: webURL) }
     }
 
     private func row(

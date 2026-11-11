@@ -35,6 +35,7 @@ struct AccountsView: View {
     @State private var showNew = false
     @State private var detail: Account?
     @State private var showArchived = false
+    @State private var reordering = false
 
     private var active: [Account] { store.accounts.filter { !$0.isArchived } }
     private var archived: [Account] { store.accounts.filter(\.isArchived) }
@@ -57,7 +58,15 @@ struct AccountsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     FinanceHeader(title: "Cuentas", onClose: onClose, onAdd: { showNew = true })
-                    Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(Palette.textSecondary)
+                    HStack {
+                        Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        if !active.isEmpty {
+                            SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
+                                withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
+                            }
+                        }
+                    }
                     if !store.referenceLoaded {
                         SkeletonCard(height: 190)
                         SkeletonCard(height: 120)
@@ -97,6 +106,7 @@ struct AccountsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
+                .animation(.easeInOut(duration: 0.25), value: store.accounts.map(\.id))
                 .pageColumn(web: FinanceLayout.webColumn)
             }
             .refreshable { await store.loadReference() }
@@ -133,8 +143,15 @@ struct AccountsView: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
-                        Button { detail = account } label: { row(account) }
-                            .buttonStyle(.plain)
+                        HStack(spacing: 4) {
+                            Button { detail = account } label: { row(account) }
+                                .buttonStyle(.plain)
+                                .disabled(reordering)
+                            if reordering {
+                                moveButton("chevron.up", enabled: index > 0) { move(account, in: accounts, by: -1) }
+                                moveButton("chevron.down", enabled: index < accounts.count - 1) { move(account, in: accounts, by: 1) }
+                            }
+                        }
                         if index < accounts.count - 1 { Hairline().padding(.leading, 56) }
                     }
                 }
@@ -144,8 +161,25 @@ struct AccountsView: View {
         }
     }
 
+    private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .light))
+                .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+
+    private func move(_ account: Account, in group: [Account], by delta: Int) {
+        let ids = group.map(\.id)
+        Task { await store.moveAccount(account.id, among: ids, by: delta) }
+    }
+
     private func row(_ account: Account) -> some View {
-        let tint = account.isLiquid ? FinanceStyle.liquid : FinanceStyle.investment
+        let tint = AccountTint.color(account)
         let note = accountNote(account)
         let entity = (account.entity ?? "").isEmpty ? "Sin entidad" : (account.entity ?? "")
         return HStack(spacing: 12) {
@@ -239,7 +273,7 @@ struct AccountDetailSheet: View {
     }
 
     private var header: some View {
-        let tint = current.isLiquid ? FinanceStyle.liquid : FinanceStyle.investment
+        let tint = AccountTint.color(current)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: AccountKinds.icon(current.type))
@@ -427,6 +461,8 @@ struct AccountFormView: View {
     @State private var confirmDelete = false
     @State private var negative = false
     @State private var pickingType = false
+    @State private var pickingColor = false
+    @State private var colorHex: String?
     @State private var contentHeight: CGFloat = 520
     @FocusState private var focus: AccountField?
 
@@ -439,6 +475,7 @@ struct AccountFormView: View {
         _type = State(initialValue: editing?.type ?? "bank")
         _entity = State(initialValue: editing?.entity ?? "")
         _archived = State(initialValue: editing?.isArchived ?? false)
+        _colorHex = State(initialValue: editing?.color)
     }
 
     private var balance: Double? {
@@ -493,6 +530,13 @@ struct AccountFormView: View {
                     Hairline()
                     FieldRow(symbol: AccountKinds.icon(type)) {
                         PickerButton(placeholder: "Tipo", value: AccountKinds.label(type)) { pickingType = true }
+                    }
+                    Hairline()
+                    FieldRow(symbol: "paintpalette") {
+                        PickerButton(placeholder: "Color automático", value: colorHex == nil ? nil : "Color") { pickingColor = true }
+                        if let swatch = Color(hexString: colorHex) {
+                            Circle().fill(swatch).frame(width: 16, height: 16)
+                        }
                     }
                     if editing != nil {
                         Hairline()
@@ -559,6 +603,9 @@ struct AccountFormView: View {
                 selected: type
             ) { type = $0 }
         }
+        .sheet(isPresented: $pickingColor) {
+            ColorSheet(selected: colorHex) { colorHex = $0 }
+        }
         .confirmationDialog("¿Archivar esta cuenta?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Archivar", role: .destructive, action: remove)
             Button("Cancelar", role: .cancel) {}
@@ -578,11 +625,17 @@ struct AccountFormView: View {
                 if let editing {
                     try await store.client.updateAccount(
                         id: editing.id,
-                        changes: AccountChanges(name: cleanName, type: type, entity: cleanEntity, isArchived: archived)
+                        changes: AccountChanges(
+                            name: cleanName,
+                            type: type,
+                            entity: cleanEntity,
+                            isArchived: archived,
+                            color: colorHex == editing.color ? nil : (colorHex.map { ColorChange.set($0) } ?? .auto)
+                        )
                     )
                 } else {
                     try await store.client.createAccount(
-                        NewAccount(name: cleanName, type: type, entity: cleanEntity.isEmpty ? nil : cleanEntity, balance: balance ?? 0)
+                        NewAccount(name: cleanName, type: type, entity: cleanEntity.isEmpty ? nil : cleanEntity, color: colorHex, balance: balance ?? 0)
                     )
                 }
                 store.didMutate()
