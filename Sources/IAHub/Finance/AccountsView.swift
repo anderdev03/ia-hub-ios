@@ -265,7 +265,7 @@ struct AccountDetailSheet: View {
                         .foregroundStyle(FinanceStyle.liquid)
                         .interpolationMethod(.monotone)
                 }
-                .chartYAxis(hidden ? Visibility.hidden : Visibility.automatic)
+                .subtleChartGrid(showY: !hidden)
                 .frame(height: 200)
                 HStack {
                     flow("Ingresos", series.reduce(0) { $0 + $1.income }, FinanceStyle.income)

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubCore
 import FinanceKit
 
 struct FinanceRoot: View {
@@ -46,6 +47,9 @@ struct FinanceRoot: View {
 struct FinanceTabs: View {
     @StateObject private var store: FinanceStore
     @State private var selection = 0
+    @State private var visited: Set<Int> = [0]
+    @State private var width: CGFloat = 0
+    @AppStorage("finance.appearance") private var appearance = "dark"
     let webURL: URL
     let onClose: () -> Void
     let onOpenWeb: () -> Void
@@ -65,10 +69,61 @@ struct FinanceTabs: View {
         self.onLogout = onLogout
     }
 
+    private var wide: Bool { width >= FinanceLayout.webBreakpoint }
+
     var body: some View {
-        tabs
-            .tint(Palette.accent)
-            .task { await store.loadReference() }
+        Group {
+            if width == 0 {
+                FinanceBackground()
+            } else if wide {
+                wideLayout
+            } else {
+                tabs
+            }
+        }
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { value in width = value }
+            }
+        )
+        .environment(\.financeWide, wide)
+        .tint(Palette.accent)
+        .task { await store.loadReference() }
+    }
+
+    private var wideLayout: some View {
+        HStack(spacing: 0) {
+            FinanceSidebar(
+                selection: $selection,
+                range: $store.homeRange,
+                dark: appearance != "light",
+                onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
+                onLogout: onLogout
+            )
+            .padding(16)
+            ZStack {
+                page(0) { homePage }
+                page(1) { accountsPage }
+                page(2) { historyPage }
+                page(3) { budgetsPage }
+            }
+            .animation(.easeInOut(duration: 0.18), value: selection)
+        }
+        .background(FinanceBackground())
+        .onChange(of: selection) { value in visited.insert(value) }
+    }
+
+    @ViewBuilder
+    private func page<Content: View>(_ index: Int, @ViewBuilder content: () -> Content) -> some View {
+        if visited.contains(index) {
+            content()
+                .opacity(selection == index ? 1 : 0)
+                .allowsHitTesting(selection == index)
+                .accessibilityHidden(selection != index)
+                .zIndex(selection == index ? 1 : 0)
+        }
     }
 
     @ViewBuilder
@@ -109,22 +164,139 @@ struct FinanceTabs: View {
             onOpenBudgets: { selection = 3 },
             onLogout: onLogout
         )
-        .adaptiveWidth()
     }
 
     private var accountsPage: some View {
         AccountsView(store: store, onClose: onClose)
-            .adaptiveWidth()
     }
 
     private var historyPage: some View {
         TransactionsView(store: store, onClose: onClose)
-            .adaptiveWidth()
     }
 
     private var budgetsPage: some View {
         BudgetsView(store: store, onClose: onClose)
-            .adaptiveWidth()
+    }
+}
+
+private struct FinanceSidebar: View {
+    @Binding var selection: Int
+    @Binding var range: HomeRange
+    let dark: Bool
+    let onToggleTheme: () -> Void
+    let onLogout: () -> Void
+
+    private let items: [(id: Int, title: String, symbol: String)] = [
+        (0, "Home", "house"),
+        (1, "Cuentas", "creditcard"),
+        (2, "Histórico", "clock"),
+        (3, "Presupuestos", "target"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BrandMark(size: 17, app: "")
+                .padding(.horizontal, 14)
+                .frame(height: 50, alignment: .leading)
+            Hairline()
+            VStack(spacing: 2) {
+                ForEach(items.indices, id: \.self) { index in row(items[index]) }
+            }
+            .padding(8)
+            if selection == 0 {
+                rangeTimeline
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            }
+            Spacer(minLength: 0)
+            Hairline()
+            HStack(spacing: 4) {
+                Text("v" + HubCatalog.financeVersion)
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.textTertiary)
+                    .padding(.leading, 6)
+                Spacer(minLength: 0)
+                footerButton(dark ? "moon" : "sun.max", label: "Cambiar tema", action: onToggleTheme)
+                footerButton("rectangle.portrait.and.arrow.right", label: "Cerrar sesión", action: onLogout)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+        }
+        .frame(width: 208)
+        .frame(maxHeight: .infinity)
+        .glassCard(radius: 22)
+        .animation(.easeInOut(duration: 0.18), value: selection)
+    }
+
+    private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.textTertiary)
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func row(_ item: (id: Int, title: String, symbol: String)) -> some View {
+        let active = selection == item.id
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) { selection = item.id }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 14))
+                    .frame(width: 18)
+                Text(item.title)
+                    .font(.system(size: 13, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(active ? Palette.liquid : Palette.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background(shape.fill(active ? Palette.liquid.opacity(0.14) : Color.clear))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var rangeTimeline: some View {
+        ZStack(alignment: .trailing) {
+            Rectangle()
+                .fill(Palette.textTertiary.opacity(0.12))
+                .frame(width: 1)
+                .padding(.trailing, 5.5)
+                .padding(.vertical, 6)
+            VStack(spacing: 2) {
+                ForEach(HomeRange.allCases) { item in
+                    let active = item == range
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { range = item }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(item.label)
+                                .font(.system(size: 12))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                            ZStack {
+                                Circle()
+                                    .fill(active ? Palette.liquid : Palette.textTertiary.opacity(0.25))
+                                    .frame(width: 5, height: 5)
+                            }
+                            .frame(width: 12, height: 12)
+                        }
+                        .foregroundStyle(active ? Palette.liquid : Palette.textSecondary.opacity(0.75))
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
     }
 }
 #endif

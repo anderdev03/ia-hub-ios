@@ -21,39 +21,11 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func adaptiveWidth() -> some View {
-        modifier(AdaptiveWidth())
-    }
-
     func pageColumn(
         mobile: CGFloat = FinanceLayout.mobileColumn,
         web: CGFloat = FinanceLayout.listColumn
     ) -> some View {
         modifier(PageColumn(mobile: mobile, web: web))
-    }
-}
-
-private struct AdaptiveWidth: ViewModifier {
-    @State private var width: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        let wide = width >= FinanceLayout.webBreakpoint
-        return content
-            .background(
-                GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { width = proxy.size.width }
-                        .onChange(of: proxy.size.width) { value in width = value }
-                }
-            )
-            .environment(\.financeWide, wide)
-            .overlay(alignment: .bottomTrailing) {
-                Text("\(Int(width)) pt · \(wide ? "web" : "móvil")")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(Palette.textTertiary)
-                    .padding(8)
-                    .allowsHitTesting(false)
-            }
     }
 }
 

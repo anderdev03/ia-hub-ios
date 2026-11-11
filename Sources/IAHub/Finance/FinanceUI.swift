@@ -2,6 +2,16 @@
 import SwiftUI
 import FinanceKit
 
+struct SheetBackdrop: View {
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Color.clear
+        } else {
+            FinanceBackground()
+        }
+    }
+}
+
 struct SheetContainer<Content: View>: View {
     let title: String
     let content: Content
@@ -15,7 +25,7 @@ struct SheetContainer<Content: View>: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                FinanceBackground()
+                SheetBackdrop()
                 ScrollView {
                     content
                         .padding(.horizontal, 16)

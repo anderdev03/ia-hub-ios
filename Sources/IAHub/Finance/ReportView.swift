@@ -134,7 +134,7 @@ struct ReportView: View {
                     }
                 }
             }
-            .chartYAxis(axis)
+            .subtleChartGrid(showY: axis != Visibility.hidden)
             .frame(height: 170)
         }
         .padding(18)

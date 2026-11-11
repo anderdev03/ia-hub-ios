@@ -35,6 +35,7 @@ struct HomeView: View {
     @State private var payingId: String?
     @State private var actionError: String?
     @Environment(\.financeWide) private var wide
+    @AppStorage("finance.dashboard") private var showDashboard = false
 
     let webURL: URL
     let onClose: () -> Void
@@ -65,6 +66,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                        .overlay(alignment: .bottom) { loadingBar }
                     if let snapshot = model.snapshot {
                         content(snapshot)
                     } else if let message = model.errorMessage {
@@ -83,9 +85,11 @@ struct HomeView: View {
                 .padding(.bottom, 40)
                 .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
             }
-            .refreshable { await model.load() }
+            .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
         }
-        .task(id: HomeLoadKey(range: model.range, revision: store.revision)) { await model.load() }
+        .task(id: HomeLoadKey(range: store.homeRange, revision: store.revision)) {
+            await model.load(range: store.homeRange, revision: store.revision)
+        }
         .sheet(item: $sheet) { item in
             switch item {
             case .newTransaction:
@@ -108,7 +112,6 @@ struct HomeView: View {
     @ViewBuilder
     private func content(_ snapshot: HomeSnapshot) -> some View {
         if wide {
-            rangePicker
             HStack(alignment: .top, spacing: 16) {
                 patrimonyCard(snapshot, stretch: true)
                 ActivityCard(data: snapshot.activity, stretch: true)
@@ -117,7 +120,7 @@ struct HomeView: View {
             alertsCard(snapshot)
             recurringCard(snapshot)
             SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
-            RecentCard(snapshot: snapshot, hidden: hidden)
+            dashboardBlock(snapshot)
         } else {
             patrimonyCard(snapshot, stretch: false)
             alertsCard(snapshot)
@@ -125,7 +128,29 @@ struct HomeView: View {
             rangePicker
             ActivityCard(data: snapshot.activity)
             SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
-            RecentCard(snapshot: snapshot, hidden: hidden)
+            dashboardBlock(snapshot)
+        }
+    }
+
+    @ViewBuilder
+    private func dashboardBlock(_ snapshot: HomeSnapshot) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { showDashboard.toggle() }
+        } label: {
+            HStack {
+                CaptionLabel(text: "Dashboard")
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.textTertiary)
+                    .rotationEffect(.degrees(showDashboard ? 180 : 0))
+            }
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        if showDashboard {
+            DashboardSection(snapshot: snapshot, hidden: hidden)
         }
     }
 
@@ -211,9 +236,9 @@ struct HomeView: View {
         HStack(spacing: 0) {
             ForEach(HomeRange.allCases) { item in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) { model.range = item }
+                    withAnimation(.easeInOut(duration: 0.15)) { store.homeRange = item }
                 } label: {
-                    DotTab(title: item.label, selected: item == model.range)
+                    DotTab(title: item.label, selected: item == store.homeRange)
                 }
                 .buttonStyle(.plain)
             }
@@ -221,10 +246,22 @@ struct HomeView: View {
         .padding(.horizontal, 4)
     }
 
+    @ViewBuilder
+    private var loadingBar: some View {
+        if model.isLoading && model.snapshot != nil {
+            ProgressView()
+                .progressViewStyle(.linear)
+                .tint(Palette.accent)
+                .offset(y: 6)
+        }
+    }
+
     private func errorCard(_ message: String) -> some View {
         VStack(spacing: 10) {
             Text(message).font(.subheadline).multilineTextAlignment(.center)
-            Button("Reintentar") { Task { await model.load() } }
+            Button("Reintentar") {
+                Task { await model.load(range: store.homeRange, revision: store.revision, force: true) }
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(20)

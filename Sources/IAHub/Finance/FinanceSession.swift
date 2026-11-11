@@ -22,15 +22,26 @@ final class FinanceSession: ObservableObject {
     func restore() async {
         guard !restored else { return }
         restored = true
+        await client.setAuthObserver { auth in
+            SessionStore.save(SavedSession(accessToken: auth.accessToken, user: auth.user))
+        }
         guard let saved = CredentialStore.load() else {
             state = .loggedOut
+            return
+        }
+        if let session = SessionStore.load() {
+            await client.restore(accessToken: session.accessToken, credentials: saved)
+            state = .loggedIn(session.user)
             return
         }
         do {
             let auth = try await client.login(saved)
             state = .loggedIn(auth.user)
         } catch let error as FinanceError {
-            if case .unauthorized = error { CredentialStore.clear() }
+            if case .unauthorized = error {
+                CredentialStore.clear()
+                SessionStore.clear()
+            }
             loginError = error.errorDescription
             state = .loggedOut
         } catch {
@@ -60,6 +71,7 @@ final class FinanceSession: ObservableObject {
 
     func logout() async {
         CredentialStore.clear()
+        SessionStore.clear()
         await client.logout()
         loginError = nil
         state = .loggedOut

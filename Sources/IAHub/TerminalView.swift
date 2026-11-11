@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import HubCore
+import FinanceKit
 
 private struct PresentedApp: Identifiable {
     let id = UUID()
@@ -24,6 +25,7 @@ struct TerminalView: View {
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .task { await FinanceClient.warmUp() }
         .overlay(alignment: .bottomLeading) {
             Text(buildStamp)
                 .font(Theme.monoSmall)

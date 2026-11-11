@@ -9,6 +9,7 @@ final class FinanceStore: ObservableObject {
     @Published private(set) var categories: [FinanceCategory] = []
     @Published private(set) var categoryTree: [FinanceCategory] = []
     @Published private(set) var revision = 0
+    @Published var homeRange: HomeRange = .month
 
     init(client: FinanceClient) {
         self.client = client
