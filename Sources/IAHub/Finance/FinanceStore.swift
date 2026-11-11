@@ -11,6 +11,7 @@ final class FinanceStore: ObservableObject {
     @Published private(set) var revision = 0
     @Published var homeRange: HomeRange = .month
     @Published var homeLoading = false
+    @Published private(set) var referenceLoaded = false
 
     init(client: FinanceClient) {
         self.client = client
@@ -21,7 +22,10 @@ final class FinanceStore: ObservableObject {
     func loadReference() async {
         async let a = try? client.accounts()
         async let t = try? client.categoryTree()
-        if let accounts = await a { self.accounts = accounts.sorted { $0.order < $1.order } }
+        if let accounts = await a {
+            self.accounts = accounts.sorted { $0.order < $1.order }
+            referenceLoaded = true
+        }
         if let tree = await t {
             categoryTree = tree
             categories = FinanceCategory.flatten(tree)

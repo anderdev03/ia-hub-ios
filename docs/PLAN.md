@@ -127,3 +127,6 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 
 - [x] Recurrentes: calendario mensual (con detalle del día) y lista, con el interruptor de la web; widget y lista agrupados en dos niveles con el botón Cadencia/Categoría.
 - [x] Dashboard: donut de gasto por categoría como el de la web y tarjeta Ingresos vs Gastos mensual.
+
+- [x] Fiabilidad de red: reintento de GET ante 5xx y fallos de red (3 intentos con espera creciente) y máximo 4 peticiones simultáneas; Cuentas con esqueleto y reintento propio.
+- [x] Cuentas: detalle y alta/edición con la norma (sin cabecera, selector de la web, importe grande, tipo en cuadrícula). Histórico: buscador que se expande, botón de filtros con insignia, filtros activos como etiquetas y hoja de filtros como la web. Gráficos: animación de dibujado al aparecer.

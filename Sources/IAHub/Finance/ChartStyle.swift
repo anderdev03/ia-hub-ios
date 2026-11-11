@@ -4,15 +4,17 @@ import Charts
 
 extension View {
     @ViewBuilder
-    func subtleChartGrid(showY: Bool = true) -> some View {
+    func subtleChartGrid(showY: Bool = true, reveal: RevealOnAppear.Axis = .horizontal) -> some View {
         if showY {
             self
                 .chartXAxis { subtleMarks }
                 .chartYAxis { subtleMarks }
+                .revealOnAppear(reveal)
         } else {
             self
                 .chartXAxis { subtleMarks }
                 .chartYAxis(.hidden)
+                .revealOnAppear(reveal)
         }
     }
 

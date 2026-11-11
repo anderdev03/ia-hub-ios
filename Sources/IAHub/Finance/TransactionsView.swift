@@ -63,8 +63,8 @@ struct TransactionsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     FinanceHeader(title: "Histórico", onClose: onClose, onAdd: { showNew = true })
-                    searchBar
-                    rangeBar
+                    controls
+                    activeChips
                     summary
                     ErrorLine(message: model.errorMessage)
                     if model.sections.isEmpty && !model.isLoading {
@@ -89,53 +89,103 @@ struct TransactionsView: View {
         }
         .sheet(isPresented: $showNew) { TransactionFormView(store: store) }
         .sheet(item: $editing) { tx in TransactionFormView(store: store, editing: tx) }
-        .sheet(isPresented: $showFilters) { HistoryFiltersSheet(store: store, filters: $model.filters, today: model.today) }
+        .sheet(isPresented: $showFilters) {
+            HistoryFiltersSheet(
+                store: store,
+                filters: $model.filters,
+                today: model.today,
+                count: model.sections.reduce(0) { $0 + $1.items.count }
+            )
+        }
     }
 
-    private var searchBar: some View {
+    private var controls: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Palette.textSecondary)
-            TextField("Buscar", text: $model.filters.search)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            if !model.filters.search.isEmpty {
-                Button { model.filters.search = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.textSecondary)
-                }
-                .buttonStyle(.plain)
-            }
+            ExpandableSearch(text: $model.filters.search)
             Button { showFilters = true } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                    if model.filters.activeFilterCount > 0 {
-                        Text("\(model.filters.activeFilterCount)").font(.caption.weight(.bold))
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 15, weight: .light))
+                    .foregroundStyle(Palette.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Palette.soft))
+                    .overlay(alignment: .topTrailing) {
+                        if filterCount > 0 {
+                            Text("\(filterCount)")
+                                .font(.system(size: 10, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.onAccentFill)
+                                .frame(minWidth: 18, minHeight: 18)
+                                .background(Capsule().fill(Palette.accentFill))
+                                .offset(x: 4, y: -4)
+                        }
                     }
-                }
-                .foregroundStyle(model.filters.activeFilterCount > 0 ? FinanceStyle.liquid : Palette.textSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Filtros")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassCapsule()
     }
 
-    private var rangeBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(HistoryRange.presets) { range in
-                    SoftChip(title: range.label, selected: model.filters.range == range) {
-                        model.filters.range = range
+    private struct ActiveChip: Identifiable {
+        let id: String
+        let label: String
+        let clear: () -> Void
+    }
+
+    private var chips: [ActiveChip] {
+        let f = model.filters
+        var result: [ActiveChip] = []
+        if f.range != .month {
+            result.append(ActiveChip(id: "range", label: f.range == .custom ? customLabel : f.range.label) { model.filters.range = .month })
+        }
+        if !f.type.isEmpty {
+            result.append(ActiveChip(id: "type", label: HistoryFilters.typeOptions.first { $0.id == f.type }?.label ?? f.type) { model.filters.type = ""; model.filters.categoryId = "" })
+        }
+        if !f.accountId.isEmpty {
+            result.append(ActiveChip(id: "account", label: store.accountName(f.accountId)) { model.filters.accountId = "" })
+        }
+        if !f.categoryId.isEmpty {
+            result.append(ActiveChip(id: "category", label: store.categoryName(f.categoryId) ?? "Categoría") { model.filters.categoryId = "" })
+        }
+        if !f.amountMin.isEmpty || !f.amountMax.isEmpty {
+            let label = !f.amountMin.isEmpty && !f.amountMax.isEmpty
+                ? "\(f.amountMin) – \(f.amountMax) €"
+                : (!f.amountMin.isEmpty ? "Desde \(f.amountMin) €" : "Hasta \(f.amountMax) €")
+            result.append(ActiveChip(id: "amount", label: label) { model.filters.amountMin = ""; model.filters.amountMax = "" })
+        }
+        if f.sort != .newest {
+            result.append(ActiveChip(id: "sort", label: f.sort.label) { model.filters.sort = .newest })
+        }
+        if !f.search.isEmpty {
+            result.append(ActiveChip(id: "search", label: "“\(f.search)”") { model.filters.search = "" })
+        }
+        return result
+    }
+
+    private var filterCount: Int { chips.filter { $0.id != "search" }.count }
+
+    @ViewBuilder
+    private var activeChips: some View {
+        let list = chips
+        if !list.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(list) { chip in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) { chip.clear() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(chip.label).font(.system(size: 12, weight: .semibold))
+                                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
+                            }
+                            .foregroundStyle(Palette.accent)
+                            .padding(.leading, 12)
+                            .padding(.trailing, 9)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Palette.accent.opacity(0.14)))
+                        }
+                        .buttonStyle(.plain)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
-                }
-                SoftChip(title: customLabel, systemImage: "calendar", selected: model.filters.range == .custom) {
-                    if model.filters.range != .custom {
-                        model.filters.customFrom = model.today.firstOfMonth()
-                        model.filters.customTo = model.today
-                        model.filters.range = .custom
-                    }
-                    showFilters = true
                 }
             }
         }
@@ -263,85 +313,275 @@ struct TransactionsView: View {
     }
 }
 
+struct ExpandableSearch: View {
+    @Binding var text: String
+
+    @State private var open = false
+    @FocusState private var focused: Bool
+
+    private var expanded: Bool { open || !text.isEmpty }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if expanded {
+                TextField(
+                    "Buscar",
+                    text: $text,
+                    prompt: Text("Buscar").foregroundColor(Palette.textTertiary.opacity(0.7))
+                )
+                .font(.system(size: 16))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+                .underlined(active: focused)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                        focused = true
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.textTertiary)
+                            .frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Borrar búsqueda")
+                }
+            }
+            Button {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = true }
+                focused = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 15, weight: .light))
+                    .foregroundStyle(Palette.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Palette.soft))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Buscar")
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .onChange(of: focused) { isFocused in
+            if !isFocused && text.isEmpty {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = false }
+            }
+        }
+    }
+}
+
+private enum FilterPicker: Int, Identifiable {
+    case account
+    case category
+    case sort
+    case from
+    case to
+
+    var id: Int { rawValue }
+}
+
 struct HistoryFiltersSheet: View {
     @ObservedObject var store: FinanceStore
     @Binding var filters: HistoryFilters
     let today: Day
+    let count: Int
 
-    @Environment(\.dismiss) private var dismiss
+    @State private var picker: FilterPicker?
+    @State private var contentHeight: CGFloat = 560
 
-    private var categoryChoices: [FinanceCategory] {
-        if filters.type == "adjustment" { return [] }
-        return store.categories.filter {
-            $0.children.isEmpty && (filters.type.isEmpty || ($0.type ?? "expense") == filters.type)
-        }
+    private var fromBinding: Binding<Day> {
+        Binding(get: { filters.customFrom ?? today.firstOfMonth() }, set: { filters.customFrom = $0 })
     }
 
-    private var fromBinding: Binding<Date> {
-        Binding<Date>(
-            get: { (filters.customFrom ?? today.firstOfMonth()).date() },
-            set: { filters.customFrom = Day(date: $0) }
-        )
+    private var toBinding: Binding<Day> {
+        Binding(get: { filters.customTo ?? today }, set: { filters.customTo = $0 })
     }
 
-    private var toBinding: Binding<Date> {
-        Binding<Date>(
-            get: { (filters.customTo ?? today).date() },
-            set: { filters.customTo = Day(date: $0) }
-        )
+    private var accountLabel: String? {
+        filters.accountId.isEmpty ? nil : store.accountName(filters.accountId)
+    }
+
+    private var categoryLabel: String? {
+        filters.categoryId.isEmpty ? nil : store.categoryName(filters.categoryId)
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Tipo") {
-                    Picker("Tipo", selection: $filters.type) {
-                        ForEach(HistoryFilters.typeOptions) { Text($0.label).tag($0.id) }
-                    }
-                    .pickerStyle(.menu)
-                    .onChange(of: filters.type) { _ in filters.categoryId = "" }
-                }
-                Section("Fechas") {
-                    Picker("Rango", selection: $filters.range) {
-                        ForEach(HistoryRange.allCases) { Text($0.label).tag($0) }
-                    }
-                    if filters.range == .custom {
-                        DatePicker("Desde", selection: fromBinding, displayedComponents: .date)
-                        DatePicker("Hasta", selection: toBinding, displayedComponents: .date)
-                    }
-                }
-                Section("Cuenta y categoría") {
-                    Picker("Cuenta", selection: $filters.accountId) {
-                        Text("Todas las cuentas").tag("")
-                        ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-                    }
-                    Picker("Categoría", selection: $filters.categoryId) {
-                        Text("Todas las categorías").tag("")
-                        ForEach(categoryChoices) { Text(store.categoryLabel($0)).tag($0.id) }
+        ScrollView {
+            VStack(spacing: 18) {
+                HStack(spacing: 0) {
+                    ForEach(HistoryRange.allCases) { range in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                if range == .custom, filters.range != .custom {
+                                    filters.customFrom = today.firstOfMonth()
+                                    filters.customTo = today
+                                }
+                                filters.range = range
+                            }
+                        } label: {
+                            DotTab(title: range.label, selected: filters.range == range)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                Section("Importe") {
-                    TextField("Mínimo", text: $filters.amountMin).keyboardType(.decimalPad)
-                    TextField("Máximo", text: $filters.amountMax).keyboardType(.decimalPad)
+
+                if filters.range == .custom {
+                    HStack(spacing: 0) {
+                        FieldRow(symbol: "calendar") {
+                            PickerButton(placeholder: "Desde", value: DayLabel.text(fromBinding.wrappedValue)) { picker = .from }
+                        }
+                        .frame(maxWidth: .infinity)
+                        FieldRow(symbol: "calendar") {
+                            PickerButton(placeholder: "Hasta", value: DayLabel.text(toBinding.wrappedValue)) { picker = .to }
+                        }
+                        .padding(.leading, 12)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, 12)
+                    .transition(.opacity)
                 }
-                Section("Orden") {
-                    Picker("Orden", selection: $filters.sort) {
-                        ForEach(HistorySort.allCases) { Text($0.label).tag($0) }
+
+                HStack(spacing: 0) {
+                    ForEach(HistoryFilters.typeOptions) { option in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                filters.type = option.id
+                                filters.categoryId = ""
+                            }
+                        } label: {
+                            DotTab(title: option.label, selected: filters.type == option.id)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                if filters.activeFilterCount > 0 {
-                    Section {
-                        Button("Limpiar filtros", role: .destructive) { filters.clearFilters() }
-                    }
+
+                VStack(spacing: 0) {
+                    Hairline()
+                    twoColumns(
+                        left: FieldRow(symbol: "wallet.pass") {
+                            PickerButton(placeholder: "Cuenta", value: accountLabel) { picker = .account }
+                        },
+                        right: FieldRow(symbol: "tag") {
+                            PickerButton(placeholder: "Categoría", value: categoryLabel) { picker = .category }
+                        }
+                    )
+                    Hairline()
+                    twoColumns(
+                        left: FieldRow(symbol: "eurosign") {
+                            TextField("Mín", text: $filters.amountMin, prompt: Text("Mín").foregroundColor(Palette.textTertiary.opacity(0.7)))
+                                .keyboardType(.decimalPad)
+                                .font(.system(size: 14))
+                                .padding(.vertical, 13)
+                            Text("–").foregroundStyle(Palette.textTertiary)
+                            TextField("Máx", text: $filters.amountMax, prompt: Text("Máx").foregroundColor(Palette.textTertiary.opacity(0.7)))
+                                .keyboardType(.decimalPad)
+                                .font(.system(size: 14))
+                                .padding(.vertical, 13)
+                        },
+                        right: FieldRow(symbol: "arrow.up.arrow.down") {
+                            PickerButton(placeholder: "Orden", value: filters.sort.label) { picker = .sort }
+                        }
+                    )
                 }
+                .padding(.horizontal, 12)
+
+                HStack(spacing: 14) {
+                    RoundButton(symbol: "eraser", label: "Limpiar filtros", danger: true, disabled: filters.activeFilterCount == 0 && filters.range == .month) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            filters.clearFilters()
+                            filters.range = .month
+                        }
+                    }
+                    Text("\(count) movimiento\(count == 1 ? "" : "s")")
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.textTertiary)
+                }
+                .padding(.top, 4)
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle("Filtros")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() }.fontWeight(.semibold) }
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 14)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { value in contentHeight = value }
+                }
+            )
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.height(contentHeight + 8)])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+        .sheet(item: $picker) { item in pickerSheet(item) }
+    }
+
+    private func twoColumns<L: View, R: View>(left: L, right: R) -> some View {
+        HStack(spacing: 0) {
+            left.frame(maxWidth: .infinity)
+            Rectangle().fill(Palette.glassBorder).frame(width: 1)
+            right.padding(.leading, 12).frame(maxWidth: .infinity)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func withAll(_ sections: [GridPickerSection], label: String) -> [GridPickerSection] {
+        [GridPickerSection(id: "__all", title: nil, items: [GridPickerItem(id: "", label: label, icon: .symbol("nosign"))])] + sections
+    }
+
+    private var categorySections: [GridPickerSection] {
+        let kinds: [TransactionKind] = filters.type.isEmpty
+            ? [.expense, .income, .transfer]
+            : (TransactionKind(rawValue: filters.type).map { $0 == .adjustment ? [] : [$0] } ?? [])
+        var result: [GridPickerSection] = []
+        for kind in kinds {
+            for section in PickerSections.categories(store.categoryTree, kind: kind, required: true) {
+                result.append(GridPickerSection(id: kind.rawValue + "|" + section.id, title: section.title, items: section.items))
             }
+        }
+        return withAll(result, label: "Todas las categorías")
+    }
+
+    @ViewBuilder
+    private func pickerSheet(_ item: FilterPicker) -> some View {
+        switch item {
+        case .account:
+            GridPickerSheet(
+                sections: withAll(PickerSections.accounts(store.activeAccounts), label: "Todas las cuentas"),
+                selected: filters.accountId
+            ) { filters.accountId = $0 }
+        case .category:
+            GridPickerSheet(sections: categorySections, selected: filters.categoryId, compact: true) { filters.categoryId = $0 }
+        case .sort:
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "sort",
+                        title: nil,
+                        items: HistorySort.allCases.map { GridPickerItem(id: $0.rawValue, label: $0.label, icon: .symbol(sortSymbol($0))) }
+                    ),
+                ],
+                selected: filters.sort.rawValue
+            ) { filters.sort = HistorySort(rawValue: $0) ?? .newest }
+        case .from:
+            DateSheet(day: fromBinding)
+        case .to:
+            DateSheet(day: toBinding)
+        }
+    }
+
+    private func sortSymbol(_ sort: HistorySort) -> String {
+        switch sort {
+        case .newest: return "clock"
+        case .oldest: return "clock.arrow.circlepath"
+        case .highest: return "arrow.up.right"
+        case .lowest: return "arrow.down.right"
         }
     }
 }

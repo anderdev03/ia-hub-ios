@@ -166,13 +166,78 @@ final class RetryTests: XCTestCase {
     }
 
     func testReadGivesUpAfterSecondFailure() async {
-        let transport = FlakyTransport(failures: 2)
+        let transport = FlakyTransport(failures: 5)
         let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
         do {
             _ = try await client.accounts()
             XCTFail("debía fallar")
         } catch {
-            XCTAssertEqual(transport.calls, 2)
+            XCTAssertEqual(transport.calls, 3)
         }
+    }
+}
+
+final class ServerErrorTransport: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var failures: Int
+    private(set) var calls = 0
+    private var active = 0
+    private(set) var peak = 0
+
+    private let body: String
+
+    init(failures: Int, body: String = "[]") {
+        self.failures = failures
+        self.body = body
+    }
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        let fail: Bool = lock.withLock {
+            calls += 1
+            active += 1
+            peak = max(peak, active)
+            if failures > 0 { failures -= 1; return true }
+            return false
+        }
+        try await Task.sleep(nanoseconds: 20_000_000)
+        lock.withLock { active -= 1 }
+        return fail ? HTTPResponse(status: 500, data: Data()) : HTTPResponse(status: 200, data: Data(body.utf8))
+    }
+}
+
+final class ServerErrorTests: XCTestCase {
+    func testReadRetriesOn500() async throws {
+        let transport = ServerErrorTransport(failures: 2)
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
+        _ = try await client.accounts()
+        XCTAssertEqual(transport.calls, 3)
+    }
+
+    func testPersistent500SurfacesAfterRetries() async {
+        let transport = ServerErrorTransport(failures: 10)
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
+        do {
+            _ = try await client.accounts()
+            XCTFail("debía fallar")
+        } catch let error as FinanceError {
+            XCTAssertEqual(error, .http(500, "Error 500"))
+            XCTAssertEqual(transport.calls, 3)
+        } catch {
+            XCTFail("error inesperado")
+        }
+    }
+
+    func testConcurrencyIsLimited() async throws {
+        let page = #"{"items":[],"total":0,"totals":{"income":0,"expense":0,"net":0},"page":1,"page_size":200,"total_pages":1}"#
+        let transport = ServerErrorTransport(failures: 0, body: page)
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<12 {
+                group.addTask { _ = try await client.transactions(from: nil, to: nil, page: index + 1) }
+            }
+            try await group.waitForAll()
+        }
+        XCTAssertLessThanOrEqual(transport.peak, 4)
+        XCTAssertEqual(transport.calls, 12)
     }
 }

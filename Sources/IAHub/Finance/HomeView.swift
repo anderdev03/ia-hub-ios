@@ -572,6 +572,7 @@ struct ActivityCard: View {
             }
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
+            .revealOnAppear(.vertical)
             .frame(height: 170)
         }
         .padding(18)

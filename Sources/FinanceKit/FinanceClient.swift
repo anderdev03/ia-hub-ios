@@ -10,6 +10,9 @@ public actor FinanceClient {
     private var authObserver: (@Sendable (AuthResponse) -> Void)?
     private var inflight: [String: Task<HTTPResponse, Error>] = [:]
     private var relogin: Task<AuthResponse, Error>?
+    private let maxConcurrent = 4
+    private var running = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
 
     public init(baseURL: URL = FinanceClient.production, transport: HTTPTransport = URLSessionTransport()) {
         self.baseURL = baseURL
@@ -172,12 +175,41 @@ public actor FinanceClient {
     }
 
     private func performRetryingReads(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
-        do {
-            return try await perform(method, path, query: query, body: body)
-        } catch let error as FinanceError {
-            guard method == "GET", case .network = error else { throw error }
-            try await Task.sleep(nanoseconds: 400_000_000)
-            return try await perform(method, path, query: query, body: body)
+        guard method == "GET" else { return try await perform(method, path, query: query, body: body) }
+        var delay: UInt64 = 450_000_000
+        var attempt = 0
+        while true {
+            do {
+                let response = try await perform(method, path, query: query, body: body)
+                if response.status >= 500, attempt < 2 {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: delay)
+                    delay *= 2
+                    continue
+                }
+                return response
+            } catch let error as FinanceError {
+                guard case .network = error, attempt < 2 else { throw error }
+                attempt += 1
+                try await Task.sleep(nanoseconds: delay)
+                delay *= 2
+            }
+        }
+    }
+
+    private func acquire() async {
+        if running < maxConcurrent {
+            running += 1
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            running -= 1
+        } else {
+            waiters.removeFirst().resume()
         }
     }
 
@@ -193,6 +225,8 @@ public actor FinanceClient {
     }
 
     private func perform(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
+        await acquire()
+        defer { release() }
         var headers = ["Accept": "application/json"]
         if body != nil { headers["Content-Type"] = "application/json" }
         if let token { headers["Authorization"] = "Bearer \(token)" }

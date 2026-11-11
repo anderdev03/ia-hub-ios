@@ -321,7 +321,7 @@ struct DashboardContent: View {
                             .position(by: .value("Tipo", "Gastos"))
                     }
                 }
-                .subtleChartGrid(showY: !hidden)
+                .subtleChartGrid(showY: !hidden, reveal: .vertical)
                 .frame(height: 220)
             }
         }
@@ -362,6 +362,7 @@ struct DashboardContent: View {
                 .chartYScale(domain: (low - pad)...(high + pad))
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
+                .revealOnAppear()
                 .frame(height: 64)
             }
         }

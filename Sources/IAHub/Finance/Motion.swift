@@ -57,4 +57,31 @@ extension View {
         modifier(StaggerIn(index: index))
     }
 }
+struct RevealOnAppear: ViewModifier {
+    enum Axis { case horizontal, vertical }
+
+    let axis: Axis
+    @State private var progress: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .mask(
+                Rectangle()
+                    .scaleEffect(
+                        x: axis == .horizontal ? progress : 1,
+                        y: axis == .vertical ? progress : 1,
+                        anchor: axis == .horizontal ? .leading : .bottom
+                    )
+            )
+            .onAppear {
+                withAnimation(.easeOut(duration: 1.0).delay(0.1)) { progress = 1 }
+            }
+    }
+}
+
+extension View {
+    func revealOnAppear(_ axis: RevealOnAppear.Axis = .horizontal) -> some View {
+        modifier(RevealOnAppear(axis: axis))
+    }
+}
 #endif
