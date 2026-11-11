@@ -134,7 +134,7 @@ struct DisclosureRow: View {
             HStack {
                 Text(title).font(.caption.weight(.medium))
                 Spacer()
-                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption.weight(.light))
             }
             .foregroundStyle(Palette.textSecondary)
             .padding(.vertical, 10)

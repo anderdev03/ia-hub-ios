@@ -87,14 +87,14 @@ struct MonthBar: View {
     var body: some View {
         HStack {
             Button(action: onBack) {
-                Image(systemName: "chevron.left").foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .light)).foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
             Spacer()
             Text(title).font(.subheadline.weight(.semibold))
             Spacer()
             Button(action: onForward) {
-                Image(systemName: "chevron.right").foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .light)).foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
             .disabled(!canGoForward)
@@ -114,7 +114,7 @@ struct SoftChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let systemImage { Image(systemName: systemImage) }
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 11, weight: .light)) }
                 Text(title)
             }
             .font(.caption.weight(selected ? .semibold : .regular))

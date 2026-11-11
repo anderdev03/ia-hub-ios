@@ -31,6 +31,7 @@ struct AccountsView: View {
     @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
+    @Environment(\.financeWide) private var wide
     @State private var showNew = false
     @State private var detail: Account?
     @State private var showArchived = false
@@ -66,15 +67,27 @@ struct AccountsView: View {
                             .foregroundStyle(Palette.textSecondary)
                             .padding(.top, 20)
                     }
-                    ForEach(groups) { group in
-                        groupView(title: group.title, accounts: group.accounts)
+                    if wide {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)],
+                            alignment: .leading,
+                            spacing: 18
+                        ) {
+                            ForEach(groups) { group in
+                                groupView(title: group.title, accounts: group.accounts)
+                            }
+                        }
+                    } else {
+                        ForEach(groups) { group in
+                            groupView(title: group.title, accounts: group.accounts)
+                        }
                     }
                     if !archived.isEmpty {
                         Button { withAnimation(.easeInOut(duration: 0.2)) { showArchived.toggle() } } label: {
                             HStack {
                                 Text("Archivadas (\(archived.count))").font(.footnote.weight(.semibold))
                                 Spacer()
-                                Image(systemName: showArchived ? "chevron.up" : "chevron.down").font(.footnote)
+                                Image(systemName: showArchived ? "chevron.up" : "chevron.down").font(.footnote.weight(.light))
                             }
                             .foregroundStyle(Palette.textSecondary)
                         }
@@ -84,7 +97,7 @@ struct AccountsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .pageColumn()
+                .pageColumn(web: FinanceLayout.webColumn)
             }
             .refreshable { await store.loadReference() }
         }

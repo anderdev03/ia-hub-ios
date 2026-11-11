@@ -160,7 +160,7 @@ struct RoutineDetailView: View {
 
                     Button { showStart = true } label: {
                         HStack {
-                            Image(systemName: "play.fill")
+                            Image(systemName: "play")
                             Text("Iniciar entrenamiento").fontWeight(.semibold)
                         }
                         .frame(maxWidth: .infinity)

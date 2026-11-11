@@ -51,6 +51,7 @@ struct SoftSegmented<Value: Hashable>: View {
                 let option = options[index]
                 let active = option.key == selection
                 Button {
+                    Haptics.selection()
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { selection = option.key }
                 } label: {
                     Text(option.label)
@@ -206,13 +207,16 @@ struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             ZStack {
                 if saving {
                     ProgressView().tint(danger ? Palette.textPrimary : Palette.onAccentFill)
                 } else {
                     Image(systemName: symbol)
-                        .font(.system(size: 20, weight: danger ? .regular : .bold))
+                        .font(.system(size: 20, weight: danger ? .light : .regular))
                 }
             }
             .foregroundStyle(danger ? Palette.textPrimary : Palette.onAccentFill)
@@ -230,7 +234,10 @@ struct SquareCheck: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Button { isOn.toggle() } label: {
+        Button {
+            Haptics.selection()
+            isOn.toggle()
+        } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(isOn ? Palette.accentFill : Color.clear)
@@ -267,6 +274,84 @@ struct ChipChoice: View {
                 .background(Capsule().fill(active ? Palette.accentFill : Palette.soft))
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct FormSheet<Content: View>: View {
+    let content: Content
+
+    @State private var contentHeight: CGFloat = 520
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) { content }
+                .padding(.horizontal, 24)
+                .padding(.top, 28)
+                .padding(.bottom, 14)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { contentHeight = proxy.size.height }
+                            .onChange(of: proxy.size.height) { value in contentHeight = value }
+                    }
+                )
+                .frame(maxWidth: 460)
+                .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.height(contentHeight + 8)])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+    }
+}
+
+struct UnderlineField: View {
+    let placeholder: String
+    @Binding var text: String
+    var keyboard: UIKeyboardType = .default
+
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(
+            placeholder,
+            text: $text,
+            prompt: Text(placeholder).foregroundColor(Palette.textTertiary.opacity(0.7))
+        )
+        .font(.system(size: 16))
+        .keyboardType(keyboard)
+        .multilineTextAlignment(.center)
+        .focused($focused)
+        .underlined(active: focused)
+    }
+}
+
+struct FormCaption: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(Palette.textTertiary)
+            .multilineTextAlignment(.center)
+    }
+}
+
+struct FormError: View {
+    let message: String?
+
+    var body: some View {
+        if let message {
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundStyle(FinanceStyle.expense)
+                .multilineTextAlignment(.center)
+        }
     }
 }
 
@@ -349,7 +434,7 @@ struct GridPickerSheet: View {
                 ZStack {
                     Circle().fill(Palette.glassFill)
                     glyph(item.icon)
-                        .font(.system(size: compact ? 14 : 17))
+                        .font(.system(size: compact ? 14 : 17, weight: .light))
                         .foregroundStyle(active ? Palette.accent : Palette.textSecondary)
                 }
                 .frame(width: size, height: size)
@@ -383,7 +468,7 @@ struct GridPickerSheet: View {
         case .none:
             EmptyView()
         case .symbol(let name):
-            Image(systemName: name)
+            Image(systemName: name).font(.system(size: compact ? 14 : 17, weight: .light))
         case .category(let name):
             CategoryGlyph(name: name)
         }

@@ -169,7 +169,7 @@ struct BudgetsView: View {
                 .buttonStyle(.plain)
                 if !budget.inherited {
                     Button { pendingDelete = budget } label: {
-                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.textSecondary)
+                        Image(systemName: "xmark").font(.caption.weight(.light)).foregroundStyle(Palette.textSecondary)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
@@ -276,6 +276,7 @@ struct BudgetFormSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var confirmDelete = false
+    @State private var pickingCategory = false
 
     init(store: FinanceStore, periodKey: String, periodLabel: String, editing: Budget?, available: [FinanceCategory]) {
         self.store = store
@@ -296,59 +297,59 @@ struct BudgetFormSheet: View {
     private var amountValid: Bool { Money.parse(amountText) != nil }
     private var canSave: Bool { amountValid && (editing != nil || !categoryId.isEmpty) && !isSaving }
 
+    private var categoryLabel: String? {
+        categoryId.isEmpty ? nil : available.first { $0.id == categoryId }.map { store.categoryLabel($0) }
+    }
+
+    private var note: String? {
+        if editing == nil && available.isEmpty { return "Todas las categorías ya tienen presupuesto para este mes." }
+        if editing?.inherited == true { return "Al guardar crearás un límite propio para \(periodLabel), sin afectar a los meses anteriores." }
+        if editing == nil { return "Se aplicará a \(periodLabel). Los meses posteriores heredarán este límite hasta que lo cambies." }
+        return nil
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("0,00", text: $amountText)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 28, weight: .bold))
-                } header: {
-                    Text(amountHeader)
-                }
-                Section {
-                    TextField("Alias (opcional)", text: $alias)
-                    if editing == nil {
-                        Picker("Categoría", selection: $categoryId) {
-                            if categoryId.isEmpty { Text("Elegir").tag("") }
-                            ForEach(available) { Text(store.categoryLabel($0)).tag($0.id) }
-                        }
-                    }
-                } footer: {
-                    if editing == nil && available.isEmpty {
-                        Text("Todas las categorías ya tienen presupuesto para este mes.")
-                    } else if editing?.inherited == true {
-                        Text("Al guardar crearás un límite propio para \(periodLabel), sin afectar a los meses anteriores.")
-                    } else if editing == nil {
-                        Text("Se aplicará a \(periodLabel). Los meses posteriores heredarán este límite hasta que lo cambies.")
+        FormSheet {
+            VStack(spacing: 2) {
+                AmountField(text: $amountText, tint: Palette.textPrimary)
+                FormCaption(text: amountHeader)
+            }
+            UnderlineField(placeholder: "Alias (opcional)", text: $alias)
+            if editing == nil {
+                VStack(spacing: 0) {
+                    Hairline()
+                    FieldRow(symbol: "tag") {
+                        PickerButton(placeholder: "Categoría", value: categoryLabel) { pickingCategory = true }
                     }
                 }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
-                }
+                .padding(.horizontal, 12)
+            }
+            if let note { FormCaption(text: note) }
+            FormError(message: errorMessage)
+            HStack(spacing: 16) {
                 if let editing, !editing.inherited {
-                    Section {
-                        Button("Eliminar presupuesto", role: .destructive) { confirmDelete = true }
-                    }
+                    RoundButton(symbol: "trash", label: "Eliminar presupuesto", danger: true) { confirmDelete = true }
                 }
+                RoundButton(symbol: "checkmark", label: "Guardar", disabled: !canSave, saving: isSaving, action: save)
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle(editing == nil ? "Nuevo presupuesto" : "Editar presupuesto")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
-                    }
-                    .disabled(!canSave)
-                }
-            }
-            .confirmationDialog("¿Eliminar este presupuesto?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Eliminar", role: .destructive, action: remove)
-                Button("Cancelar", role: .cancel) {}
-            }
+            .padding(.top, 4)
+        }
+        .sheet(isPresented: $pickingCategory) {
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "available",
+                        title: nil,
+                        items: available.map { GridPickerItem(id: $0.id, label: store.categoryLabel($0), icon: .category($0.icon)) }
+                    ),
+                ],
+                selected: categoryId,
+                compact: true
+            ) { categoryId = $0 }
+        }
+        .confirmationDialog("¿Eliminar este presupuesto?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Eliminar", role: .destructive, action: remove)
+            Button("Cancelar", role: .cancel) {}
         }
     }
 

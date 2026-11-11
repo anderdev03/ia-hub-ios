@@ -8,8 +8,15 @@ struct FinanceRoot: View {
     let onClose: () -> Void
 
     @StateObject private var session = FinanceSession()
+    @StateObject private var lock = AppLock()
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("finance.appearance") private var appearance = "dark"
     @State private var showWeb = false
+
+    private var isLoggedIn: Bool {
+        if case .loggedIn = session.state { return true }
+        return false
+    }
 
     var body: some View {
         Group {
@@ -35,6 +42,15 @@ struct FinanceRoot: View {
         .foregroundStyle(Palette.textPrimary)
         .tint(Palette.accent)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
+        .overlay {
+            if isLoggedIn && (lock.locked || lock.shielded) {
+                LockScreen(locked: lock.locked) { Task { await lock.authenticate() } }
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: lock.shielded)
+        .onChange(of: scenePhase) { phase in lock.handle(phase) }
+        .task(id: isLoggedIn) { if isLoggedIn { await lock.authenticate() } }
+        .onDisappear { AppLock.touch() }
         .task { await session.restore() }
         .fullScreenCover(isPresented: $showWeb) {
             WebScreen(title: "Finance", url: webURL) { showWeb = false }
@@ -92,7 +108,10 @@ struct FinanceTabs: View {
         .environment(\.financeWide, wide)
         .tint(Palette.accent)
         .onChange(of: selection) { value in visited.insert(value) }
-        .task { await store.loadReference() }
+        .task {
+            await store.primeFromCache()
+            await store.loadReference()
+        }
     }
 
     private var wideLayout: some View {
@@ -137,10 +156,10 @@ struct FinanceTabs: View {
     private var tabs: some View {
         if #available(iOS 18.0, *) {
             TabView(selection: $selection) {
-                Tab("Home", systemImage: "house", value: 0) { homePage }
-                Tab("Cuentas", systemImage: "creditcard", value: 1) { accountsPage }
-                Tab("Histórico", systemImage: "clock", value: 2) { historyPage }
-                Tab("Presupuestos", systemImage: "target", value: 3) { budgetsPage }
+                Tab(value: 0) { homePage } label: { Label(thin: "Home", symbol: "house") }
+                Tab(value: 1) { accountsPage } label: { Label(thin: "Cuentas", symbol: "creditcard") }
+                Tab(value: 2) { historyPage } label: { Label(thin: "Histórico", symbol: "clock") }
+                Tab(value: 3) { budgetsPage } label: { Label(thin: "Presupuestos", symbol: "target") }
             }
             .tabViewStyle(.sidebarAdaptable)
             .nativeTabBar()
@@ -148,16 +167,16 @@ struct FinanceTabs: View {
         } else {
             TabView(selection: $selection) {
                 homePage
-                    .tabItem { Label("Home", systemImage: "house") }
+                    .tabItem { Label(thin: "Home", symbol: "house") }
                     .tag(0)
                 accountsPage
-                    .tabItem { Label("Cuentas", systemImage: "creditcard") }
+                    .tabItem { Label(thin: "Cuentas", symbol: "creditcard") }
                     .tag(1)
                 historyPage
-                    .tabItem { Label("Histórico", systemImage: "clock") }
+                    .tabItem { Label(thin: "Histórico", symbol: "clock") }
                     .tag(2)
                 budgetsPage
-                    .tabItem { Label("Presupuestos", systemImage: "target") }
+                    .tabItem { Label(thin: "Presupuestos", symbol: "target") }
                     .tag(3)
             }
             .environment(\.symbolVariants, .none)
@@ -289,6 +308,7 @@ private struct FinanceSidebar: View {
                 ForEach(HomeRange.allCases) { item in
                     let active = item == range
                     Button {
+                        Haptics.selection()
                         withAnimation(.easeInOut(duration: 0.15)) { range = item }
                     } label: {
                         HStack(spacing: 8) {

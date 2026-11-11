@@ -19,6 +19,20 @@ final class FinanceStore: ObservableObject {
 
     var activeAccounts: [Account] { accounts.filter { !$0.isArchived } }
 
+    func primeFromCache() async {
+        guard !referenceLoaded else { return }
+        let replay = FinanceClient(transport: ReplayTransport(store: DiskResponseStore.shared))
+        async let cachedAccounts = try? replay.accounts()
+        async let cachedTree = try? replay.categoryTree()
+        guard let cached = await cachedAccounts, !referenceLoaded else { return }
+        accounts = cached.sorted { $0.order < $1.order }
+        referenceLoaded = true
+        if let tree = await cachedTree, categoryTree.isEmpty {
+            categoryTree = tree
+            categories = FinanceCategory.flatten(tree)
+        }
+    }
+
     func loadReference() async {
         async let a = try? client.accounts()
         async let t = try? client.categoryTree()
@@ -33,6 +47,7 @@ final class FinanceStore: ObservableObject {
     }
 
     func didMutate() {
+        Haptics.success()
         revision += 1
         Task { await loadReference() }
     }

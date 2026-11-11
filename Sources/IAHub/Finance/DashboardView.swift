@@ -300,6 +300,7 @@ struct DashboardContent: View {
             next.insert(name)
             if all.allSatisfy({ next.contains($0) }) { return }
         }
+        Haptics.tap()
         withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) { hiddenCategories = next }
     }
 

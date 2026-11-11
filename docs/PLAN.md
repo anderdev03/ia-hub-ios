@@ -130,3 +130,9 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 
 - [x] Fiabilidad de red: reintento de GET ante 5xx y fallos de red (3 intentos con espera creciente) y máximo 4 peticiones simultáneas; Cuentas con esqueleto y reintento propio.
 - [x] Cuentas: detalle y alta/edición con la norma (sin cabecera, selector de la web, importe grande, tipo en cuadrícula). Histórico: buscador que se expande, botón de filtros con insignia, filtros activos como etiquetas y hoja de filtros como la web. Gráficos: animación de dibujado al aparecer.
+
+- [x] Formularios de Presupuesto, Categoría, Editar piso y Pago del piso con la norma (FormSheet, UnderlineField, cuadrículas). Ajustes con la norma y Face ID (`AppLock`: bloqueo al entrar y tras 20 s fuera, escudo de privacidad en el selector de apps, interruptor en Ajustes). Háptica en guardado, selección, filtros y donut. Iconos de trazo fino en toda la app, incluida la barra de pestañas (`ThinSymbol`). Cuentas e Histórico pintan al instante desde caché y van a dos columnas en vista web.
+- [ ] Pendiente: caché instantánea de Presupuestos; vista web multicolumna de Presupuestos.
+- [ ] Pendiente (paridad con la web): reordenar cuentas y categorías arrastrando, color de cuenta, dividir un movimiento (split), movimiento ligado al piso al editar, bancos conectados nativo.
+- [ ] Atajo de añadir movimiento **sin abrir la app**: iOS no permite un formulario propio en widgets ni en la isla dinámica (solo botones). Alternativa viable: App Intent "Añadir gasto" para botón de Acción, Spotlight y Atajos, que pide importe, categoría y cuenta con el diálogo del sistema y lo crea con la sesión guardada. Pendiente de decidir cuenta y categoría por defecto.
+- [ ] Notificaciones locales de recurrentes que vencen (más adelante, a petición del usuario). Atajos de teclado en iPad (aplazados).

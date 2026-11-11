@@ -10,6 +10,7 @@ struct SettingsView: View {
     let onLogout: () -> Void
 
     @AppStorage("finance.appearance") private var appearance = "dark"
+    @AppStorage("finance.faceid") private var faceID = true
     @Environment(\.dismiss) private var dismiss
     @State private var showBanks = false
     @State private var showCategories = false
@@ -35,6 +36,18 @@ struct SettingsView: View {
                         dismiss()
                         onOpenWeb()
                     }
+                    Hairline()
+                    HStack(spacing: 14) {
+                        Image(systemName: "faceid")
+                            .font(.system(size: 15, weight: .light))
+                            .foregroundStyle(Palette.textTertiary)
+                            .frame(width: 20)
+                        Text("Bloqueo con Face ID")
+                            .font(.system(size: 14))
+                        Spacer(minLength: 0)
+                        SquareCheck(isOn: $faceID)
+                    }
+                    .padding(.vertical, 15)
                 }
                 .padding(.horizontal, 18)
                 .glassCard(radius: 22)

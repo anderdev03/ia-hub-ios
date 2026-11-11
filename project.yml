@@ -34,6 +34,7 @@ targets:
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
         IAHubCommit: "$(GIT_SHA)"
+        NSFaceIDUsageDescription: "Protege tus datos financieros al abrir Finance."
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
     settings:

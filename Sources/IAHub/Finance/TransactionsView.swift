@@ -20,6 +20,13 @@ final class TransactionsModel: ObservableObject {
         isLoading = true
         defer { isLoading = false }
         let filter = filters.apiFilter(today: today)
+        if sections.isEmpty {
+            let replay = FinanceClient(transport: ReplayTransport(store: DiskResponseStore.shared))
+            if let cached = try? await replay.transactionPage(filter: filter, page: 1), sections.isEmpty {
+                sections = TransactionList.sections(cached.items)
+                totals = cached.totals
+            }
+        }
         do {
             let first = try await client.transactionPage(filter: filter, page: 1)
             var items = first.items
@@ -53,6 +60,7 @@ struct TransactionsView: View {
     @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
+    @Environment(\.financeWide) private var wide
     @State private var showNew = false
     @State private var showFilters = false
     @State private var editing: FinanceTransaction?
@@ -74,13 +82,25 @@ struct TransactionsView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 30)
                     }
-                    ForEach(model.sections) { section in
-                        daySection(section)
+                    if wide {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)],
+                            alignment: .leading,
+                            spacing: 18
+                        ) {
+                            ForEach(model.sections) { section in
+                                daySection(section)
+                            }
+                        }
+                    } else {
+                        ForEach(model.sections) { section in
+                            daySection(section)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .pageColumn()
+                .pageColumn(web: FinanceLayout.webColumn)
             }
             .refreshable { await model.load(client: store.client) }
         }
@@ -176,7 +196,7 @@ struct TransactionsView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(chip.label).font(.system(size: 12, weight: .semibold))
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
+                                Image(systemName: "xmark").font(.system(size: 9, weight: .light))
                             }
                             .foregroundStyle(Palette.accent)
                             .padding(.leading, 12)
@@ -343,7 +363,7 @@ struct ExpandableSearch: View {
                         focused = true
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 11, weight: .light))
                             .foregroundStyle(Palette.textTertiary)
                             .frame(width: 26, height: 26)
                     }

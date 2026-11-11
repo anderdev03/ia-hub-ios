@@ -82,9 +82,9 @@ struct CalendarCard: View {
             HStack {
                 Text(MonthGrid.title(for: month)).font(.subheadline.weight(.semibold))
                 Spacer()
-                Button { offset -= 1 } label: { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
+                Button { offset -= 1 } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .light)).frame(width: 32, height: 32) }
                     .buttonStyle(.plain)
-                Button { offset += 1 } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
+                Button { offset += 1 } label: { Image(systemName: "chevron.right").font(.system(size: 14, weight: .light)).frame(width: 32, height: 32) }
                     .buttonStyle(.plain)
             }
             HStack(spacing: 0) {
@@ -214,7 +214,7 @@ struct HighlightsCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "flame.fill").foregroundStyle(GymStyle.accent)
-                Text("Racha").font(.subheadline.weight(.semibold))
+                Text("Racha").font(.subheadline.weight(.light))
                 Spacer()
                 Text(streak == 1 ? "1 semana" : "\(streak) semanas")
                     .font(.subheadline.weight(.semibold))

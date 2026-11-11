@@ -318,37 +318,16 @@ struct PropertyEditSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Objetivo total", text: $targetText)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 28, weight: .bold))
-                } header: {
-                    Text("Objetivo total · compra, mejoras y mobiliario")
-                }
-                Section {
-                    TextField("Nombre (Piso)", text: $name)
-                } footer: {
-                    Text("Los pagos históricos no se descuentan de tus cuentas.")
-                }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
-                }
+        FormSheet {
+            VStack(spacing: 2) {
+                AmountField(text: $targetText, tint: Palette.textPrimary)
+                FormCaption(text: "Objetivo total · compra, mejoras y mobiliario")
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle("Configurar piso")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
-                    }
-                    .disabled(isSaving)
-                }
-            }
+            UnderlineField(placeholder: "Nombre (Piso)", text: $name)
+            FormCaption(text: "Los pagos históricos no se descuentan de tus cuentas.")
+            FormError(message: errorMessage)
+            RoundButton(symbol: "checkmark", label: "Guardar", saving: isSaving, action: save)
+                .padding(.top, 4)
         }
     }
 
@@ -376,6 +355,15 @@ struct PropertyEditSheet: View {
     }
 }
 
+private enum PaymentPicker: Int, Identifiable {
+    case phase
+    case account
+    case category
+    case date
+
+    var id: Int { rawValue }
+}
+
 struct PropertyPaymentSheet: View {
     @ObservedObject var store: FinanceStore
     let propertyId: String
@@ -390,53 +378,77 @@ struct PropertyPaymentSheet: View {
     @State private var day = Day.today()
     @State private var isSaving = false
     @State private var errorMessage: String?
+    @State private var picker: PaymentPicker?
 
     private var canSave: Bool {
         Money.parse(amountText) != nil && !accountId.isEmpty && !categoryId.isEmpty && !propertyId.isEmpty && !isSaving
     }
 
+    private var accountLabel: String? {
+        accountId.isEmpty ? nil : store.accounts.first { $0.id == accountId }?.name
+    }
+
+    private var categoryLabel: String? {
+        categoryId.isEmpty ? nil : store.categoryName(categoryId)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("0,00", text: $amountText)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 28, weight: .bold))
-                } header: {
-                    Text("Pago del piso · resta de la cuenta y suma al piso")
+        FormSheet {
+            VStack(spacing: 2) {
+                AmountField(text: $amountText, tint: FinanceStyle.expense)
+                FormCaption(text: "Pago del piso · resta de la cuenta y suma al piso")
+            }
+            UnderlineField(placeholder: "Concepto (Pago del piso)", text: $note)
+            VStack(spacing: 0) {
+                Hairline()
+                FieldRow(symbol: "house") {
+                    PickerButton(placeholder: "Fase", value: PropertyPhases.label(phase)) { picker = .phase }
                 }
-                Section {
-                    TextField("Concepto (Pago del piso)", text: $note)
-                    Picker("Fase", selection: $phase) {
-                        ForEach(PropertyPhases.all) { Text($0.label).tag($0.id) }
-                    }
-                    Picker("Cuenta", selection: $accountId) {
-                        if accountId.isEmpty { Text("Elegir").tag("") }
-                        ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-                    }
-                    Picker("Categoría", selection: $categoryId) {
-                        if categoryId.isEmpty { Text("Elegir").tag("") }
-                        ForEach(store.categoryOptions(for: .expense)) { Text(store.categoryLabel($0)).tag($0.id) }
-                    }
-                    DatePicker("Fecha", selection: $day.asDate, displayedComponents: .date)
+                Hairline()
+                FieldRow(symbol: "wallet.pass") {
+                    PickerButton(placeholder: "Cuenta", value: accountLabel) { picker = .account }
                 }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
+                Hairline()
+                FieldRow(symbol: "tag") {
+                    PickerButton(placeholder: "Categoría", value: categoryLabel) { picker = .category }
+                }
+                Hairline()
+                FieldRow(symbol: "calendar") {
+                    PickerButton(placeholder: "Fecha", value: DayLabel.text(day)) { picker = .date }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle("Añadir pago del piso")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Añadir").fontWeight(.semibold) }
-                    }
-                    .disabled(!canSave)
-                }
-            }
+            .padding(.horizontal, 12)
+            FormError(message: errorMessage)
+            RoundButton(symbol: "checkmark", label: "Añadir pago", disabled: !canSave, saving: isSaving, action: save)
+                .padding(.top, 4)
+        }
+        .sheet(item: $picker) { item in pickerSheet(item) }
+    }
+
+    @ViewBuilder
+    private func pickerSheet(_ item: PaymentPicker) -> some View {
+        switch item {
+        case .phase:
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "phases",
+                        title: nil,
+                        items: PropertyPhases.all.map { GridPickerItem(id: $0.id, label: $0.label, icon: .symbol("house")) }
+                    ),
+                ],
+                selected: phase
+            ) { phase = $0 }
+        case .account:
+            GridPickerSheet(sections: PickerSections.accounts(store.activeAccounts), selected: accountId) { accountId = $0 }
+        case .category:
+            GridPickerSheet(
+                sections: PickerSections.categories(store.categoryTree, kind: .expense, required: true),
+                selected: categoryId,
+                compact: true
+            ) { categoryId = $0 }
+        case .date:
+            DateSheet(day: $day)
         }
     }
 

@@ -292,6 +292,7 @@ struct HomeView: View {
         HStack(spacing: 20) {
             ForEach(HomeRange.mobileCases) { item in
                 Button {
+                    Haptics.selection()
                     withAnimation(.easeInOut(duration: 0.15)) { store.homeRange = item }
                 } label: {
                     DotTab(title: item.label, selected: item == store.homeRange, loading: model.isLoading, flexible: false)
@@ -457,7 +458,7 @@ struct BudgetAlertsCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.caption)
+                        .font(.caption.weight(.light))
                         .foregroundStyle(BudgetStyle.color(worst))
                     CaptionLabel(text: "Presupuestos · \(alerts.count) en alerta")
                 }

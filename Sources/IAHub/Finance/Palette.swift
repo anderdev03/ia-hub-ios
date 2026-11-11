@@ -80,6 +80,23 @@ extension Palette {
     }
 }
 
+enum ThinSymbol {
+    static func image(_ name: String) -> UIImage {
+        let config = UIImage.SymbolConfiguration(weight: .thin)
+        return (UIImage(systemName: name, withConfiguration: config) ?? UIImage()).withRenderingMode(.alwaysTemplate)
+    }
+}
+
+extension Label where Title == Text, Icon == Image {
+    init(thin title: String, symbol: String) {
+        self.init {
+            Text(title)
+        } icon: {
+            Image(uiImage: ThinSymbol.image(symbol))
+        }
+    }
+}
+
 enum Typeface {
     static func serif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .serif)
