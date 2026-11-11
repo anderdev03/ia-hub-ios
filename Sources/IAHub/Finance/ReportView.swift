@@ -39,7 +39,7 @@ struct ReportView: View {
     @AppStorage("finance.hidden") private var hidden = false
 
     var body: some View {
-        SheetContainer(title: "Reporte mensual") {
+        SheetContainer(title: "Reporte mensual", headless: true) {
             VStack(alignment: .leading, spacing: 18) {
                 MonthBar(
                     title: MonthKey.label(model.monthKey),

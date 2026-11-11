@@ -14,15 +14,37 @@ struct SheetBackdrop: View {
 
 struct SheetContainer<Content: View>: View {
     let title: String
+    let headless: Bool
     let content: Content
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, headless: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.headless = headless
         self.content = content()
     }
 
     var body: some View {
+        if headless {
+            ZStack {
+                SheetBackdrop()
+                ScrollView {
+                    content
+                        .padding(.horizontal, 16)
+                        .padding(.top, 30)
+                        .padding(.bottom, 30)
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .foregroundStyle(Palette.textPrimary)
+            .presentationDragIndicator(.visible)
+        } else {
+            titled
+        }
+    }
+
+    private var titled: some View {
         NavigationStack {
             ZStack {
                 SheetBackdrop()

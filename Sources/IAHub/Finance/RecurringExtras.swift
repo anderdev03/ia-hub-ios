@@ -10,24 +10,60 @@ struct RecurringGroupedList: View {
     let onOpen: (RecurringItem) -> Void
     let onPay: (RecurringItem) -> Void
 
+    @Environment(\.financeWide) private var wide
+
+    private var groups: [RecurringOuterGroup] { RecurringGrouping.twoLevel(items, mode: mode) }
+
+    private func spans(_ group: RecurringOuterGroup) -> Bool {
+        groups.count == 1 || (mode == .cadence && group.id == "monthly" && group.groups.count > 1)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(RecurringGrouping.twoLevel(items, mode: mode)) { outer in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(outer.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Palette.textSecondary)
-                    ForEach(outer.groups) { inner in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(inner.title)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Palette.textTertiary)
-                                .padding(.top, 4)
-                            RecurringRowList(items: inner.items, today: today, payingId: payingId, onOpen: onOpen, onPay: onPay)
+        if wide {
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(groups.filter(spans)) { group in
+                    VStack(alignment: .leading, spacing: 4) {
+                        header(group.title)
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                            ForEach(group.groups) { inner in innerView(inner) }
                         }
                     }
                 }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                    ForEach(groups.filter { !spans($0) }) { group in outerView(group) }
+                }
             }
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(groups) { group in outerView(group) }
+            }
+        }
+    }
+
+    private var columns: [GridItem] {
+        [GridItem(.flexible(), spacing: 28, alignment: .top), GridItem(.flexible(), spacing: 28, alignment: .top)]
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Palette.textSecondary)
+    }
+
+    private func outerView(_ group: RecurringOuterGroup) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            header(group.title)
+            ForEach(group.groups) { inner in innerView(inner) }
+        }
+    }
+
+    private func innerView(_ inner: RecurringSubgroup) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(inner.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.textTertiary)
+                .padding(.top, 4)
+            RecurringRowList(items: inner.items, today: today, payingId: payingId, onOpen: onOpen, onPay: onPay)
         }
     }
 }

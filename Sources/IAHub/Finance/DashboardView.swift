@@ -215,8 +215,8 @@ struct DashboardSection: View {
                 emptyText
             } else {
                 let visible = rows.indices.filter { !hiddenCategories.contains(rows[$0].name) }
-                RingChart(slices: visible.map {
-                    (id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
+                CategoryDonut(slices: visible.map {
+                    DonutSlice(id: rows[$0].name, value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count])
                 })
                 .frame(width: 240, height: 240)
                 .frame(maxWidth: .infinity)
@@ -390,8 +390,36 @@ struct DashboardSection: View {
     }
 }
 
+struct DonutSlice: Identifiable {
+    let id: String
+    let value: Double
+    let color: Color
+}
+
+struct CategoryDonut: View {
+    let slices: [DonutSlice]
+
+    private var signature: String {
+        slices.map { "\($0.id):\($0.value)" }.joined(separator: "|")
+    }
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Chart(slices) { slice in
+                SectorMark(angle: .value("Importe", slice.value), innerRadius: .ratio(0.62), angularInset: 1.5)
+                    .cornerRadius(9)
+                    .foregroundStyle(slice.color)
+            }
+            .chartLegend(.hidden)
+            .animation(.spring(response: 0.55, dampingFraction: 0.8), value: signature)
+        } else {
+            RingChart(slices: slices)
+        }
+    }
+}
+
 struct RingChart: View {
-    let slices: [(id: String, value: Double, color: Color)]
+    let slices: [DonutSlice]
     var lineWidth: CGFloat = 38
     var diameter: CGFloat = 240
 

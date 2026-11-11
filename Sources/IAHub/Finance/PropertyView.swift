@@ -65,7 +65,7 @@ struct PropertyView: View {
     private func money(_ value: Double) -> String { Money.format(value, hidden: hidden) }
 
     var body: some View {
-        SheetContainer(title: "Patrimonio") {
+        SheetContainer(title: "Patrimonio", headless: true) {
             VStack(alignment: .leading, spacing: 18) {
                 ErrorLine(message: model.errorMessage)
                 if let overview = model.overview {
