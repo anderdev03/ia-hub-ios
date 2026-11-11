@@ -66,7 +66,6 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                        .overlay(alignment: .bottom) { loadingBar }
                     if let snapshot = model.snapshot {
                         content(snapshot)
                     } else if let message = model.errorMessage {
@@ -87,6 +86,7 @@ struct HomeView: View {
             }
             .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
         }
+        .onChange(of: model.isLoading) { value in store.homeLoading = value }
         .task(id: HomeLoadKey(range: store.homeRange, revision: store.revision)) {
             await model.load(range: store.homeRange, revision: store.revision)
         }
@@ -213,14 +213,34 @@ struct HomeView: View {
         .accessibilityLabel(label)
     }
 
+    private static let longDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_ES")
+        f.dateFormat = "EEEE, d 'de' MMMM 'de' yyyy"
+        return f
+    }()
+
+    static func longDate() -> String {
+        longDateFormatter.string(from: Date())
+    }
+
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
             headerButton("chevron.left", label: "Volver al hub", action: onClose)
             VStack(alignment: .leading, spacing: 2) {
-                BrandMark(size: 16)
-                Text("Hey there, Andia")
-                    .pageTitleStyle(size: 21)
-                    .lineLimit(1)
+                if wide {
+                    Text("Hey there, Andia")
+                        .pageTitleStyle(size: 26)
+                        .lineLimit(1)
+                    Text(HomeView.longDate())
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.textSecondary)
+                } else {
+                    BrandMark(size: 16)
+                    Text("Hey there, Andia")
+                        .pageTitleStyle(size: 21)
+                        .lineLimit(1)
+                }
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
@@ -238,22 +258,12 @@ struct HomeView: View {
                 Button {
                     withAnimation(.easeInOut(duration: 0.15)) { store.homeRange = item }
                 } label: {
-                    DotTab(title: item.label, selected: item == store.homeRange)
+                    DotTab(title: item.label, selected: item == store.homeRange, loading: model.isLoading)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 4)
-    }
-
-    @ViewBuilder
-    private var loadingBar: some View {
-        if model.isLoading && model.snapshot != nil {
-            ProgressView()
-                .progressViewStyle(.linear)
-                .tint(Palette.accent)
-                .offset(y: 6)
-        }
     }
 
     private func errorCard(_ message: String) -> some View {

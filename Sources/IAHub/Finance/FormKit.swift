@@ -2,9 +2,28 @@
 import SwiftUI
 import FinanceKit
 
+struct PulseDot: View {
+    let color: Color
+    let size: CGFloat
+    let loading: Bool
+
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: size, height: size)
+            .opacity(loading && dim ? 0.2 : 1)
+            .animation(loading ? .easeInOut(duration: 0.55).repeatForever(autoreverses: true) : .default, value: dim)
+            .onAppear { dim = loading }
+            .onChange(of: loading) { value in dim = value }
+    }
+}
+
 struct DotTab: View {
     let title: String
     let selected: Bool
+    var loading = false
 
     var body: some View {
         VStack(spacing: 5) {
@@ -13,9 +32,7 @@ struct DotTab: View {
                 .foregroundStyle(selected ? Palette.textPrimary : Palette.textTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-            Circle()
-                .fill(selected ? Palette.accent : Color.clear)
-                .frame(width: 4, height: 4)
+            PulseDot(color: selected ? Palette.accent : Color.clear, size: 4, loading: selected && loading)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -374,12 +391,14 @@ struct GridPickerSheet: View {
 
 struct DateSheet: View {
     @Binding var day: Day
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         DatePicker("", selection: $day.asDate, displayedComponents: .date)
             .datePickerStyle(.graphical)
             .labelsHidden()
             .tint(Palette.accent)
+            .onChange(of: day) { _ in dismiss() }
             .environment(\.locale, Locale(identifier: "es_ES"))
             .padding(.horizontal, 16)
             .padding(.top, 24)

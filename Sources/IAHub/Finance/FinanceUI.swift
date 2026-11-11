@@ -5,7 +5,7 @@ import FinanceKit
 struct SheetBackdrop: View {
     var body: some View {
         if #available(iOS 26.0, *) {
-            Color.clear
+            Palette.bg0.opacity(0.72)
         } else {
             FinanceBackground()
         }

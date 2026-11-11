@@ -33,7 +33,6 @@ struct TransactionFormView: View {
             _draft = State(initialValue: d)
         } else {
             var d = TransactionDraft(day: Day.today())
-            d.accountId = store.activeAccounts.first?.id ?? ""
             d.hasTransferCategories = !store.categoryOptions(for: .transfer).isEmpty
             _draft = State(initialValue: d)
         }

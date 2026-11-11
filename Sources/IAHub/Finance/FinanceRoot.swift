@@ -98,6 +98,7 @@ struct FinanceTabs: View {
             FinanceSidebar(
                 selection: $selection,
                 range: $store.homeRange,
+                loading: store.homeLoading,
                 dark: appearance != "light",
                 onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
                 onLogout: onLogout
@@ -182,6 +183,7 @@ struct FinanceTabs: View {
 private struct FinanceSidebar: View {
     @Binding var selection: Int
     @Binding var range: HomeRange
+    let loading: Bool
     let dark: Bool
     let onToggleTheme: () -> Void
     let onLogout: () -> Void
@@ -195,7 +197,7 @@ private struct FinanceSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BrandMark(size: 17, app: "")
+            BrandMark(size: 16)
                 .padding(.horizontal, 14)
                 .frame(height: 50, alignment: .leading)
             Hairline()
@@ -205,7 +207,7 @@ private struct FinanceSidebar: View {
             .padding(8)
             if selection == 0 {
                 rangeTimeline
-                    .padding(.top, 6)
+                    .padding(.top, 22)
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
@@ -265,13 +267,7 @@ private struct FinanceSidebar: View {
     }
 
     private var rangeTimeline: some View {
-        ZStack(alignment: .trailing) {
-            Rectangle()
-                .fill(Palette.textTertiary.opacity(0.12))
-                .frame(width: 1)
-                .padding(.trailing, 5.5)
-                .padding(.vertical, 6)
-            VStack(spacing: 2) {
+        VStack(spacing: 2) {
                 ForEach(HomeRange.allCases) { item in
                     let active = item == range
                     Button {
@@ -282,9 +278,11 @@ private struct FinanceSidebar: View {
                                 .font(.system(size: 12))
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                             ZStack {
-                                Circle()
-                                    .fill(active ? Palette.liquid : Palette.textTertiary.opacity(0.25))
-                                    .frame(width: 5, height: 5)
+                                PulseDot(
+                                    color: active ? Palette.liquid : Palette.textTertiary.opacity(0.25),
+                                    size: 5,
+                                    loading: active && loading
+                                )
                             }
                             .frame(width: 12, height: 12)
                         }
@@ -294,7 +292,13 @@ private struct FinanceSidebar: View {
                     }
                     .buttonStyle(.plain)
                 }
-            }
+        }
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Palette.textTertiary.opacity(0.12))
+                .frame(width: 1)
+                .padding(.vertical, 6)
+                .padding(.trailing, 5.5)
         }
         .padding(.horizontal, 14)
     }
