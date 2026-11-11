@@ -251,7 +251,7 @@ struct RecurringCard: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .glassCard(radius: 26)
+                .glassCard()
             }
 
             if hiddenPending > 0 {
@@ -318,8 +318,7 @@ struct RecurringView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await model.load(client: store.client) }
         }

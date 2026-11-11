@@ -99,14 +99,13 @@ struct BudgetsView: View {
                             }
                         }
                         .padding(.horizontal, 14)
-                        .glassCard(radius: 24)
+                        .glassCard()
                     }
                     if !model.history.isEmpty { historyCard }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await model.load(client: store.client) }
         }

@@ -80,8 +80,7 @@ struct TransactionsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await model.load(client: store.client) }
         }

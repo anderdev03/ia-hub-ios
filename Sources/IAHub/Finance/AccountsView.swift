@@ -81,8 +81,7 @@ struct AccountsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await store.loadReference() }
         }

@@ -34,6 +34,7 @@ struct HomeView: View {
     @State private var showRecurring = false
     @State private var payingId: String?
     @State private var actionError: String?
+    @Environment(\.financeWide) private var wide
 
     let webURL: URL
     let onClose: () -> Void
@@ -80,8 +81,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
             }
             .refreshable { await model.load() }
         }
@@ -107,6 +107,25 @@ struct HomeView: View {
 
     @ViewBuilder
     private func content(_ snapshot: HomeSnapshot) -> some View {
+        if wide {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(alignment: .leading, spacing: 18) {
+                    activityBlock(snapshot)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 18) {
+                    overviewBlock(snapshot)
+                }
+                .frame(width: FinanceLayout.sideColumn, alignment: .topLeading)
+            }
+        } else {
+            overviewBlock(snapshot)
+            activityBlock(snapshot)
+        }
+    }
+
+    @ViewBuilder
+    private func overviewBlock(_ snapshot: HomeSnapshot) -> some View {
         PatrimonyCard(patrimony: snapshot.patrimony, reserve: snapshot.reserve, hidden: hidden) { sheet = .property }
         if !snapshot.budgetAlerts.isEmpty {
             BudgetAlertsCard(alerts: snapshot.budgetAlerts, onOpen: onOpenBudgets)
@@ -121,6 +140,10 @@ struct HomeView: View {
                 onPay: { pay($0) }
             )
         }
+    }
+
+    @ViewBuilder
+    private func activityBlock(_ snapshot: HomeSnapshot) -> some View {
         rangePicker
         ActivityCard(data: snapshot.activity)
         SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
@@ -361,7 +384,7 @@ struct BudgetAlertsCard: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .glassCard(radius: 26)
+            .glassCard()
         }
         .buttonStyle(.plain)
     }

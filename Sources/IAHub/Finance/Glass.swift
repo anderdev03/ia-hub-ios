@@ -3,11 +3,12 @@ import SwiftUI
 
 extension View {
     @ViewBuilder
-    func glassCard(radius: CGFloat = 26) -> some View {
+    func glassCard(radius: CGFloat = 30) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: shape)
+            self.glassEffect(Glass.regular.tint(Palette.accent.opacity(0.06)), in: shape)
+                .overlay(shape.strokeBorder(Palette.glassBorder, lineWidth: 1))
         } else {
             self.gruvboxSurface(shape)
         }

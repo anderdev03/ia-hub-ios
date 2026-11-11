@@ -99,7 +99,7 @@ Motivo: la UI de Finance se construyó con piezas de sistema (`Form`, `Picker`, 
 
 Hecho (sin compilar en CI todavía; solo análisis sintáctico y tests de la lógica en Linux):
 - [x] `Palette` con los tokens de la web (`globals.css`) en oscuro y claro, dinámicos. `FinanceStyle` apunta a ellos (ingreso sage, gasto rose, líquido beige, inversión, piso tan).
-- [x] Liquid Glass nativo (`glassEffect`) en tarjetas, cápsulas y ✓ redondo en iOS 26 o superior; fallback gruvbox casi opaco con filete por debajo (`gruvboxSurface`). Fondo liso `bg0`, `Hairline` en lugar de `Divider`.
+- [x] Liquid Glass nativo (`glassEffect`) en tarjetas, cápsulas y ✓ redondo en iOS 26 o superior, con tinte cálido muy suave, filete fino y radio 30 como las tarjetas de la web; fallback gruvbox casi opaco con filete por debajo (`gruvboxSurface`). Fondo liso `bg0`, `Hairline` en lugar de `Divider`.
 - [x] Tipografía: marca `I&A Finance App` en serif, títulos de página en serif cursiva sage, sin `.rounded`.
 - [x] Navegación: `TabView` nativo (barra de cristal que se minimiza al desplazar en iOS 26; barra lateral adaptable en iPad con iOS 18 o superior). El botón de nuevo movimiento vuelve al encabezado.
 - [x] `FormKit`: selector de tipo en píldora suave, importe de 56 pt sin caja, campos con solo línea inferior, filas con icono, selector en cuadrícula con hoja inferior, pestañas con punto, ✓ redondo, casilla cuadrada.
@@ -113,7 +113,8 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [ ] `SheetContainer` aún lleva título y "Cerrar": la norma pide arrastrar para cerrar y sin título.
 - [ ] Selector de fecha con calendario propio como la web (hoy hoja con `DatePicker` gráfico).
 - [ ] Recurrentes y Ajustes como destinos propios en la barra lateral del iPad.
-- [ ] **Vista adaptable por ancho (requisito del usuario):** como la web, la app debe pasar de vista móvil a vista web según un umbral de ancho de ventana (hoy iPad siempre se ve como móvil, con el contenido a 640 pt). Debe reaccionar al redimensionar (Split View, Stage Manager) y no solo a la orientación. Ancho = barra lateral y rejilla de varias columnas; estrecho = la vista móvil actual. Conviene hacerlo antes de migrar el resto de pantallas, porque afecta al diseño de todas.
+- [x] **Vista adaptable por ancho, primera versión:** se mide el ancho de la ventana y, a partir de 1000 pt (`FinanceLayout.webBreakpoint`), Home pasa a la vista web: columna principal (rango, actividad, resumen, últimos movimientos) y columna lateral de 380 pt (patrimonio, alertas, recurrentes), con hasta 1180 pt de ancho. Por debajo, la vista móvil de siempre. Reacciona al redimensionar (Split View, Stage Manager) y al girar. Cuentas, Histórico, Presupuestos, Recurrentes y Categorías ensanchan su columna centrada a 820 pt. La navegación la adapta el sistema (`TabView` con `sidebarAdaptable`).
+- [ ] Vista adaptable, pendiente: rejilla de varias columnas en Cuentas, Histórico y Presupuestos, y el Dashboard de la web (gráfico por categoría, barras mensuales y saldo por cuenta), que nunca existió en nativo. El umbral se ajusta tras probarlo en el iPad.
 - [ ] Versión 0.9.0 de Finance: esperar a tener todas las pantallas migradas y la vista adaptable. La versión que muestra el Hub para Finance es la de `package.json` de la web (hoy 0.8.3); subirla implica un release de la web, así que se hace en las dos a la vez, no antes.
 - [ ] Ancho de contenido en iPad: hoy 640 pt centrado; valorar rejilla de dos columnas.
 - [ ] Gym sigue con su acento naranja; alinear cuando se decida.
