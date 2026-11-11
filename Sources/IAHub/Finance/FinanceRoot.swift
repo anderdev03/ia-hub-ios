@@ -81,7 +81,7 @@ struct FinanceTabs: View {
             } else if wide {
                 wideLayout
             } else {
-                tabs
+                compactLayout
             }
         }
         .background(
@@ -93,6 +93,7 @@ struct FinanceTabs: View {
         )
         .environment(\.financeWide, wide)
         .tint(Palette.accent)
+        .onChange(of: selection) { value in visited.insert(value) }
         .task { await store.loadReference() }
     }
 
@@ -118,7 +119,6 @@ struct FinanceTabs: View {
             .animation(.easeInOut(duration: 0.18), value: selection)
         }
         .background(FinanceBackground())
-        .onChange(of: selection) { value in visited.insert(value) }
         .fullScreenCover(isPresented: $showRecurring) {
             RecurringView(store: store) { showRecurring = false }
         }
@@ -138,33 +138,18 @@ struct FinanceTabs: View {
         }
     }
 
-    @ViewBuilder
-    private var tabs: some View {
-        if #available(iOS 18.0, *) {
-            TabView(selection: $selection) {
-                Tab("Home", systemImage: "house", value: 0) { homePage }
-                Tab("Cuentas", systemImage: "creditcard", value: 1) { accountsPage }
-                Tab("Histórico", systemImage: "clock", value: 2) { historyPage }
-                Tab("Presupuestos", systemImage: "target", value: 3) { budgetsPage }
-            }
-            .tabViewStyle(.sidebarAdaptable)
-            .nativeTabBar()
-        } else {
-            TabView(selection: $selection) {
-                homePage
-                    .tabItem { Label("Home", systemImage: "house") }
-                    .tag(0)
-                accountsPage
-                    .tabItem { Label("Cuentas", systemImage: "creditcard") }
-                    .tag(1)
-                historyPage
-                    .tabItem { Label("Histórico", systemImage: "clock") }
-                    .tag(2)
-                budgetsPage
-                    .tabItem { Label("Presupuestos", systemImage: "target") }
-                    .tag(3)
-            }
+    private var compactLayout: some View {
+        ZStack {
+            page(0) { homePage }
+            page(1) { accountsPage }
+            page(2) { historyPage }
+            page(3) { budgetsPage }
         }
+        .animation(.easeInOut(duration: 0.18), value: selection)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            FinanceDock(selection: $selection)
+        }
+        .background(FinanceBackground())
     }
 
     private var homePage: some View {
@@ -188,6 +173,52 @@ struct FinanceTabs: View {
 
     private var budgetsPage: some View {
         BudgetsView(store: store, onClose: onClose)
+    }
+}
+
+private struct FinanceDock: View {
+    @Binding var selection: Int
+    @Namespace private var lens
+
+    private let items: [(id: Int, title: String, symbol: String)] = [
+        (0, "Home", "house"),
+        (1, "Cuentas", "creditcard"),
+        (2, "Histórico", "clock"),
+        (3, "Presupuestos", "target"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                let active = selection == item.id
+                Button {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { selection = item.id }
+                } label: {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 17))
+                        .foregroundStyle(active ? Palette.accent : Palette.textTertiary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background {
+                            if active {
+                                Capsule()
+                                    .fill(Palette.accent.opacity(0.16))
+                                    .matchedGeometryEffect(id: "lens", in: lens)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+            }
+        }
+        .padding(5)
+        .glassCapsule()
+        .frame(maxWidth: 340)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
     }
 }
 

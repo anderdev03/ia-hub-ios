@@ -485,7 +485,7 @@ struct RecurringPaymentSheet: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 28)
-            .padding(.bottom, 28)
+            .padding(.bottom, 14)
             .background(
                 GeometryReader { proxy in
                     Color.clear
@@ -498,7 +498,7 @@ struct RecurringPaymentSheet: View {
         }
         .foregroundStyle(Palette.textPrimary)
         .scrollDismissesKeyboard(.interactively)
-        .presentationDetents([.height(contentHeight + 24)])
+        .presentationDetents([.height(contentHeight + 8)])
         .presentationDragIndicator(.visible)
         .sheetSurface()
         .onChange(of: type) { _ in

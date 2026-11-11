@@ -31,6 +31,7 @@ struct DashboardSection: View {
                         netWorthCard
                         accountsCard
                         cumulativeCard
+                        categoryDonutCard
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 16) {
@@ -44,6 +45,7 @@ struct DashboardSection: View {
                 netWorthCard
                 accountsCard
                 cumulativeCard
+                categoryDonutCard
                 patrimonyCard
                 topMovesCard
                 topCategoriesCard
@@ -84,15 +86,20 @@ struct DashboardSection: View {
         return card("Evolución del patrimonio neto") {
             if series.count > 1 {
                 Chart(series) { point in
-                    AreaMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
-                        .foregroundStyle(FinanceStyle.income.opacity(0.18))
-                        .interpolationMethod(.monotone)
+                    AreaMark(
+                        x: .value("Fecha", point.day.date()),
+                        yStart: .value("Base", low - pad),
+                        yEnd: .value("Patrimonio", point.value)
+                    )
+                    .foregroundStyle(FinanceStyle.income.opacity(0.18))
+                    .interpolationMethod(.monotone)
                     LineMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
                         .foregroundStyle(FinanceStyle.income)
                         .interpolationMethod(.monotone)
                 }
                 .chartYScale(domain: (low - pad)...(high + pad))
                 .subtleChartGrid(showY: !hidden)
+                .transaction { $0.animation = nil }
                 .frame(height: 220)
             } else {
                 emptyText
@@ -194,6 +201,41 @@ struct DashboardSection: View {
         }
     }
 
+    private var categoryDonutCard: some View {
+        let rows = Dashboard.categoryTotals(
+            transactions: snapshot.transactions,
+            name: { snapshot.categoryName(for: $0) },
+            limit: 8
+        )
+        let total = rows.reduce(0) { $0 + $1.amount }
+        return card("Gastos por categoría") {
+            if rows.isEmpty {
+                emptyText
+            } else {
+                HStack(alignment: .center, spacing: 24) {
+                    DonutView(slices: rows.indices.map { (value: rows[$0].amount, color: Palette.chart[$0 % Palette.chart.count]) })
+                        .frame(width: 150, height: 150)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(rows.indices, id: \.self) { index in
+                            HStack(spacing: 8) {
+                                Circle().fill(Palette.chart[index % Palette.chart.count]).frame(width: 8, height: 8)
+                                Text(rows[index].name).font(.subheadline).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(total > 0 ? String(format: "%.0f%%", rows[index].amount / total * 100) : "")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Palette.textTertiary)
+                                Text(Money.format(rows[index].amount, hidden: hidden))
+                                    .font(.subheadline)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Palette.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var patrimonyCard: some View {
         let series = netWorth
         let values = series.map(\.value)
@@ -211,8 +253,12 @@ struct DashboardSection: View {
                 .monospacedDigit()
             if series.count > 1 {
                 Chart(series) { point in
-                    AreaMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
-                        .foregroundStyle(FinanceStyle.income.opacity(0.15))
+                    AreaMark(
+                        x: .value("Fecha", point.day.date()),
+                        yStart: .value("Base", low - pad),
+                        yEnd: .value("Patrimonio", point.value)
+                    )
+                    .foregroundStyle(FinanceStyle.income.opacity(0.15))
                     LineMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
                         .foregroundStyle(FinanceStyle.income)
                 }
