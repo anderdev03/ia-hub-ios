@@ -14,7 +14,7 @@ final class FinanceSession: ObservableObject {
     @Published var loginError: String?
     @Published private(set) var isWorking = false
 
-    let client = FinanceClient()
+    let client = FinanceClient(transport: CachingTransport(store: DiskResponseStore.shared))
     private var restored = false
 
     var savedEmail: String { CredentialStore.load()?.email ?? "" }
@@ -72,6 +72,7 @@ final class FinanceSession: ObservableObject {
     func logout() async {
         CredentialStore.clear()
         SessionStore.clear()
+        DiskResponseStore.shared.clear()
         await client.logout()
         loginError = nil
         state = .loggedOut

@@ -16,9 +16,69 @@ extension Palette {
     ]
 }
 
+struct DashboardData: Sendable {
+    let netWorth: [NetWorthPoint]
+    let accountSeries: [String: [AccountPoint]]
+    let cumulative: [CumulativePoint]
+    let categories: [CategoryTotal]
+    let monthly: [MonthTotal]
+    let topMoves: [FinanceTransaction]
+
+    static func compute(_ snapshot: HomeSnapshot) -> DashboardData {
+        let today = snapshot.today
+        let range = snapshot.range.bounds(today: today)
+        let end = min(range.to ?? today, today)
+        let accounts = snapshot.accounts.filter { !$0.isArchived }
+        let total = accounts.reduce(0) { $0 + $1.balance }
+        return DashboardData(
+            netWorth: Dashboard.netWorth(transactions: snapshot.transactions, total: total, from: range.from, to: end),
+            accountSeries: Dictionary(
+                grouping: Dashboard.accountSeries(transactions: snapshot.transactions, accounts: accounts, from: range.from, to: end),
+                by: \.accountId
+            ),
+            cumulative: Dashboard.cumulative(transactions: snapshot.transactions, from: range.from, to: end),
+            categories: Dashboard.categoryTotals(
+                transactions: snapshot.transactions,
+                name: { snapshot.categoryName(for: $0) },
+                limit: 8
+            ),
+            monthly: Dashboard.monthly(transactions: snapshot.transactions),
+            topMoves: Dashboard.topExpenses(transactions: snapshot.transactions)
+        )
+    }
+}
+
 struct DashboardSection: View {
     let snapshot: HomeSnapshot
     let hidden: Bool
+
+    @State private var data: DashboardData?
+
+    var body: some View {
+        Group {
+            if let data {
+                DashboardContent(snapshot: snapshot, hidden: hidden, data: data)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 16) {
+                    SkeletonCard(height: 260)
+                    SkeletonCard(height: 260)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: data == nil)
+        .task(id: snapshot) {
+            let current = snapshot
+            let computed = await Task.detached(priority: .userInitiated) { DashboardData.compute(current) }.value
+            data = computed
+        }
+    }
+}
+
+struct DashboardContent: View {
+    let snapshot: HomeSnapshot
+    let hidden: Bool
+    let data: DashboardData
 
     @Environment(\.financeWide) private var wide
     @State private var hiddenAccounts: Set<String> = []
@@ -57,18 +117,7 @@ struct DashboardSection: View {
         }
     }
 
-    private var bounds: (from: Day?, to: Day) {
-        let today = snapshot.today
-        let range = snapshot.range.bounds(today: today)
-        return (range.from, min(range.to ?? today, today))
-    }
-
     private var activeAccounts: [Account] { snapshot.accounts.filter { !$0.isArchived } }
-
-    private var netWorth: [NetWorthPoint] {
-        let total = activeAccounts.reduce(0) { $0 + $1.balance }
-        return Dashboard.netWorth(transactions: snapshot.transactions, total: total, from: bounds.from, to: bounds.to)
-    }
 
     private func card<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -81,7 +130,7 @@ struct DashboardSection: View {
     }
 
     private var netWorthCard: some View {
-        let series = netWorth
+        let series = data.netWorth
         let values = series.map(\.value)
         let low = values.min() ?? 0
         let high = values.max() ?? 1
@@ -112,15 +161,7 @@ struct DashboardSection: View {
 
     private var accountsCard: some View {
         let accounts = activeAccounts
-        let grouped = Dictionary(
-            grouping: Dashboard.accountSeries(
-                transactions: snapshot.transactions,
-                accounts: accounts,
-                from: bounds.from,
-                to: bounds.to
-            ),
-            by: \.accountId
-        )
+        let grouped = data.accountSeries
         return card(accounts.count > 1 ? "Saldo por cuenta" : nil) {
             if accounts.count > 1 {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6, alignment: .leading)], spacing: 6) {
@@ -183,7 +224,7 @@ struct DashboardSection: View {
     }
 
     private var cumulativeCard: some View {
-        let series = Dashboard.cumulative(transactions: snapshot.transactions, from: bounds.from, to: bounds.to)
+        let series = data.cumulative
         return card("Gastos e ingresos acumulados") {
             if series.count > 1 {
                 Chart {
@@ -205,11 +246,7 @@ struct DashboardSection: View {
     }
 
     private var categoryDonutCard: some View {
-        let rows = Dashboard.categoryTotals(
-            transactions: snapshot.transactions,
-            name: { snapshot.categoryName(for: $0) },
-            limit: 8
-        )
+        let rows = data.categories
         return card("Gastos por categoría") {
             if rows.isEmpty {
                 emptyText
@@ -267,7 +304,7 @@ struct DashboardSection: View {
     }
 
     private var monthlyCard: some View {
-        let months = Dashboard.monthly(transactions: snapshot.transactions)
+        let months = data.monthly
         return card("Ingresos vs Gastos mensual") {
             if months.isEmpty {
                 emptyText
@@ -297,7 +334,7 @@ struct DashboardSection: View {
     }
 
     private var patrimonyCard: some View {
-        let series = netWorth
+        let series = data.netWorth
         let values = series.map(\.value)
         let low = values.min() ?? 0
         let high = values.max() ?? 1
@@ -331,7 +368,7 @@ struct DashboardSection: View {
     }
 
     private var topMovesCard: some View {
-        let moves = Dashboard.topExpenses(transactions: snapshot.transactions)
+        let moves = data.topMoves
         return card("Top movimientos") {
             if moves.isEmpty { emptyText }
             ForEach(moves) { tx in
@@ -351,11 +388,7 @@ struct DashboardSection: View {
     }
 
     private var topCategoriesCard: some View {
-        let rows = Dashboard.categoryTotals(
-            transactions: snapshot.transactions,
-            name: { snapshot.categoryName(for: $0) },
-            limit: 3
-        )
+        let rows = Array(data.categories.prefix(3))
         let top = rows.first?.amount ?? 0
         return card("Top categorías") {
             if rows.isEmpty { emptyText }

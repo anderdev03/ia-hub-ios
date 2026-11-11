@@ -71,9 +71,7 @@ struct HomeView: View {
                     } else if let message = model.errorMessage {
                         errorCard(message)
                     } else {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 80)
+                        skeleton
                     }
                     if model.snapshot != nil, let message = model.errorMessage {
                         Text(message).font(.footnote).foregroundStyle(FinanceStyle.expense)
@@ -87,8 +85,10 @@ struct HomeView: View {
             }
             .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
         }
+        .overlay(alignment: .bottomTrailing) { timingLabel }
         .onChange(of: model.isLoading) { value in store.homeLoading = value }
         .task(id: HomeLoadKey(range: store.homeRange, revision: store.revision)) {
+            await model.primeFromCache(range: store.homeRange)
             await model.load(range: store.homeRange, revision: store.revision)
         }
         .sheet(item: $sheet) { item in
@@ -114,22 +114,56 @@ struct HomeView: View {
     private func content(_ snapshot: HomeSnapshot) -> some View {
         if wide {
             HStack(alignment: .top, spacing: 16) {
-                patrimonyCard(snapshot, stretch: true)
-                ActivityCard(data: snapshot.activity, stretch: true)
+                patrimonyCard(snapshot, stretch: true).staggerIn(0)
+                ActivityCard(data: snapshot.activity, stretch: true).staggerIn(1)
             }
             .fixedSize(horizontal: false, vertical: true)
             alertsCard(snapshot)
-            recurringCard(snapshot)
-            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
-            dashboardBlock(snapshot)
+            recurringCard(snapshot).staggerIn(2)
+            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel).staggerIn(4)
+            dashboardBlock(snapshot).staggerIn(5)
         } else {
-            patrimonyCard(snapshot, stretch: false)
+            patrimonyCard(snapshot, stretch: false).staggerIn(0)
             alertsCard(snapshot)
-            recurringCard(snapshot)
+            recurringCard(snapshot).staggerIn(2)
             rangePicker
-            ActivityCard(data: snapshot.activity)
-            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel)
-            dashboardBlock(snapshot)
+            ActivityCard(data: snapshot.activity).staggerIn(3)
+            SummaryRow(totals: snapshot.totals, hidden: hidden, rangeLabel: snapshot.range.summaryLabel).staggerIn(4)
+            dashboardBlock(snapshot).staggerIn(5)
+        }
+    }
+
+    @ViewBuilder
+    private var skeleton: some View {
+        if wide {
+            HStack(alignment: .top, spacing: 16) {
+                SkeletonCard(height: 280)
+                SkeletonCard(height: 280)
+            }
+            SkeletonCard(height: 150)
+            SkeletonCard(height: 110)
+        } else {
+            SkeletonCard(height: 270)
+            SkeletonCard(height: 170)
+            SkeletonCard(height: 230)
+            SkeletonCard(height: 110)
+        }
+    }
+
+    @ViewBuilder
+    private var timingLabel: some View {
+        if let millis = model.lastLoadMillis {
+            Text(model.fromCache ? "caché" : "\(millis) ms")
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(Palette.textTertiary)
+                .padding(8)
+                .allowsHitTesting(false)
+        } else if model.fromCache {
+            Text("caché")
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(Palette.textTertiary)
+                .padding(8)
+                .allowsHitTesting(false)
         }
     }
 
