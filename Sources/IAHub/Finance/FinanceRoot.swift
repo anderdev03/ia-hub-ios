@@ -46,7 +46,6 @@ struct FinanceRoot: View {
 struct FinanceTabs: View {
     @StateObject private var store: FinanceStore
     @State private var selection = 0
-    @State private var windowWidth: CGFloat = 0
     let webURL: URL
     let onClose: () -> Void
     let onOpenWeb: () -> Void
@@ -68,8 +67,6 @@ struct FinanceTabs: View {
 
     var body: some View {
         tabs
-            .trackingWidth($windowWidth)
-            .environment(\.financeWide, windowWidth >= FinanceLayout.webBreakpoint)
             .tint(Palette.accent)
             .task { await store.loadReference() }
     }
@@ -112,18 +109,22 @@ struct FinanceTabs: View {
             onOpenBudgets: { selection = 3 },
             onLogout: onLogout
         )
+        .adaptiveWidth()
     }
 
     private var accountsPage: some View {
         AccountsView(store: store, onClose: onClose)
+            .adaptiveWidth()
     }
 
     private var historyPage: some View {
         TransactionsView(store: store, onClose: onClose)
+            .adaptiveWidth()
     }
 
     private var budgetsPage: some View {
         BudgetsView(store: store, onClose: onClose)
+            .adaptiveWidth()
     }
 }
 #endif

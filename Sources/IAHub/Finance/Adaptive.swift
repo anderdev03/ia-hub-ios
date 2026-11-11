@@ -20,25 +20,9 @@ extension EnvironmentValues {
     }
 }
 
-private struct WidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 extension View {
-    func trackingWidth(_ width: Binding<CGFloat>) -> some View {
-        self
-            .background(
-                GeometryReader { proxy in
-                    Color.clear.preference(key: WidthKey.self, value: proxy.size.width)
-                }
-            )
-            .onPreferenceChange(WidthKey.self) { value in
-                if abs(width.wrappedValue - value) > 0.5 { width.wrappedValue = value }
-            }
+    func adaptiveWidth() -> some View {
+        modifier(AdaptiveWidth())
     }
 
     func pageColumn(
@@ -46,6 +30,30 @@ extension View {
         web: CGFloat = FinanceLayout.listColumn
     ) -> some View {
         modifier(PageColumn(mobile: mobile, web: web))
+    }
+}
+
+private struct AdaptiveWidth: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let wide = width >= FinanceLayout.webBreakpoint
+        return content
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { width = proxy.size.width }
+                        .onChange(of: proxy.size.width) { value in width = value }
+                }
+            )
+            .environment(\.financeWide, wide)
+            .overlay(alignment: .bottomTrailing) {
+                Text("\(Int(width)) pt · \(wide ? "web" : "móvil")")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Palette.textTertiary)
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
     }
 }
 
