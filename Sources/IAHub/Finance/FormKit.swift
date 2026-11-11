@@ -24,6 +24,7 @@ struct DotTab: View {
     let title: String
     let selected: Bool
     var loading = false
+    var flexible = true
 
     var body: some View {
         VStack(spacing: 5) {
@@ -34,7 +35,7 @@ struct DotTab: View {
                 .minimumScaleFactor(0.85)
             PulseDot(color: selected ? Palette.accent : Color.clear, size: 4, loading: selected && loading)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: flexible ? CGFloat.infinity : nil)
         .contentShape(Rectangle())
     }
 }

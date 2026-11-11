@@ -55,6 +55,19 @@ enum Palette {
     static let softStrong = Color(light: 0x756A5F, dark: 0xA89984, lightAlpha: 0.20, darkAlpha: 0.20)
 }
 
+extension Palette {
+    static func configureChrome() {
+        let tertiary = UIColor { trait in
+            UIColor(hex: trait.userInterfaceStyle == .light ? 0x756A5F : 0xA89984)
+        }
+        let accent = UIColor { trait in
+            UIColor(hex: trait.userInterfaceStyle == .light ? 0x76674C : 0xCFC3AB)
+        }
+        UITabBar.appearance().unselectedItemTintColor = tertiary
+        UITabBar.appearance().tintColor = accent
+    }
+}
+
 enum Typeface {
     static func serif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .serif)

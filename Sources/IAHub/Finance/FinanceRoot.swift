@@ -62,6 +62,7 @@ struct FinanceTabs: View {
         onOpenWeb: @escaping () -> Void,
         onLogout: @escaping () -> Void
     ) {
+        Palette.configureChrome()
         _store = StateObject(wrappedValue: FinanceStore(client: client))
         self.webURL = webURL
         self.onClose = onClose

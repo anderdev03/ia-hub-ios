@@ -204,10 +204,10 @@ struct HomeView: View {
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14))
+                .font(.system(size: 15, weight: .light))
                 .foregroundStyle(Palette.textSecondary)
-                .frame(width: 36, height: 36)
-                .glassCapsule(interactive: true)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Palette.soft))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -253,17 +253,18 @@ struct HomeView: View {
     }
 
     private var rangePicker: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 20) {
             ForEach(HomeRange.allCases) { item in
                 Button {
                     withAnimation(.easeInOut(duration: 0.15)) { store.homeRange = item }
                 } label: {
-                    DotTab(title: item.label, selected: item == store.homeRange, loading: model.isLoading)
+                    DotTab(title: item.label, selected: item == store.homeRange, loading: model.isLoading, flexible: false)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
     }
 
     private func errorCard(_ message: String) -> some View {
@@ -510,11 +511,13 @@ struct ActivityCard: View {
             }
             Chart {
                 ForEach(data.buckets) { bucket in
-                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.income))
+                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.income), width: .fixed(barWidth))
+                        .cornerRadius(barWidth / 2)
                         .foregroundStyle(FinanceStyle.income)
                         .position(by: .value("Tipo", "Ingresos"))
                         .opacity(opacity(bucket))
-                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.expense))
+                    BarMark(x: .value("Periodo", bucket.key), y: .value("Importe", bucket.expense), width: .fixed(barWidth))
+                        .cornerRadius(barWidth / 2)
                         .foregroundStyle(FinanceStyle.expense)
                         .position(by: .value("Tipo", "Gastos"))
                         .opacity(opacity(bucket))
@@ -539,9 +542,11 @@ struct ActivityCard: View {
     }
 
     private func opacity(_ bucket: ActivityBucket) -> Double {
-        guard let highlight = data.highlightKey else { return 1 }
-        return bucket.key == highlight ? 1 : 0.55
+        guard let highlight = data.highlightKey else { return 0.9 }
+        return bucket.key == highlight ? 0.9 : 0.6
     }
+
+    private var barWidth: CGFloat { data.buckets.count > 12 ? 5 : (data.buckets.count > 7 ? 9 : 14) }
 
     private func legend(_ color: Color, _ title: String) -> some View {
         HStack(spacing: 4) {
