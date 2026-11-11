@@ -7,7 +7,7 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            self.glassEffect(Glass.regular.tint(Palette.accent.opacity(0.06)), in: shape)
+            self.glassEffect(Glass.regular, in: shape)
                 .overlay(shape.strokeBorder(Palette.glassBorder, lineWidth: 1))
         } else {
             self.gruvboxSurface(shape)

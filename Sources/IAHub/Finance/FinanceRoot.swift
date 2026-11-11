@@ -206,12 +206,12 @@ private struct FinanceSidebar: View {
                 ForEach(items.indices, id: \.self) { index in row(items[index]) }
             }
             .padding(8)
+            Spacer(minLength: 0)
             if selection == 0 {
                 rangeTimeline
-                    .padding(.top, 22)
+                    .padding(.bottom, 12)
                     .transition(.opacity)
             }
-            Spacer(minLength: 0)
             Hairline()
             HStack(spacing: 4) {
                 Text("v" + HubCatalog.financeVersion)

@@ -197,18 +197,22 @@ extension FinanceClient {
     }
 
     func categoriesOrEmpty() async -> [FinanceCategory] {
-        (try? await categories()) ?? []
+        if let first = try? await categories() { return first }
+        return (try? await categories()) ?? []
     }
 
     func recurringOrNil() async -> RecurringResponse? {
-        try? await recurring()
+        if let first = try? await recurring() { return first }
+        return try? await recurring()
     }
 
     func currentBudgetsOrEmpty() async -> [Budget] {
-        (try? await currentBudgets()) ?? []
+        if let first = try? await currentBudgets() { return first }
+        return (try? await currentBudgets()) ?? []
     }
 
     func propertyTotalsOrNil() async -> PropertyTotals? {
-        try? await property().totals
+        if let first = try? await property().totals { return first }
+        return try? await property().totals
     }
 }
