@@ -214,4 +214,28 @@ public actor MockGymRepository: GymRepository {
             exercises: exercises
         )
     }
+
+    public func progressDetail(section: ProgressSection, id: String, today: Day) async throws -> ProgressDetail? {
+        guard let row = try await progress().rows(section).first(where: { $0.id == id }) else { return nil }
+        let all = try await sessions(today: today).reversed()
+        let wanted: [GymSession]
+        switch section {
+        case .routines: wanted = all.filter { $0.routineName == row.title }
+        case .muscles, .exercises: wanted = Array(all.suffix(12))
+        }
+        guard !wanted.isEmpty else { return nil }
+        let salt = Double(row.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 7)
+        let points = wanted.enumerated().map { i, session -> ProgressPoint in
+            let value: Double
+            switch section {
+            case .routines: value = session.volume
+            case .muscles: value = 2800 + Double(i) * 160 + (i % 3 == 0 ? -220 : 120)
+            case .exercises: value = 60 + salt + Double(i) * 1.8 + (i % 4 == 0 ? -2.5 : 0)
+            }
+            return ProgressPoint(day: session.day, value: value)
+        }
+        let unit = section == .exercises ? "kg" : "kg de volumen"
+        let metric = section == .exercises ? "Mejor serie" : "Volumen por sesión"
+        return ProgressDetail(title: row.title, subtitle: row.subtitle, unit: unit, metric: metric, points: points)
+    }
 }

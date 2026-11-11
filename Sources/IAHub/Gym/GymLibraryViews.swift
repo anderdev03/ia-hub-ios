@@ -185,6 +185,7 @@ struct GymProgressView: View {
     @ObservedObject var store: GymStore
     let onClose: () -> Void
     @State private var view: ProgressSection = .routines
+    @State private var target: ProgressTarget?
 
     var body: some View {
         GymPage(title: "Progreso", onClose: onClose, refresh: {
@@ -213,7 +214,13 @@ struct GymProgressView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            progressRow(row)
+                            Button {
+                                Haptics.tap()
+                                target = ProgressTarget(section: view, row: row)
+                            } label: {
+                                progressRow(row)
+                            }
+                            .buttonStyle(.plain)
                             if index < rows.count - 1 { Hairline() }
                         }
                     }
@@ -229,6 +236,9 @@ struct GymProgressView: View {
         .task {
             if store.sessions == nil { await store.loadSessions() }
             if store.progress == nil { await store.loadProgress() }
+        }
+        .sheet(item: $target) { item in
+            ProgressDetailSheet(repository: store.repository, target: item, today: store.today)
         }
     }
 
@@ -283,6 +293,7 @@ struct GymProgressView: View {
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 18)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

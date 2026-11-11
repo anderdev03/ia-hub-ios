@@ -198,4 +198,21 @@ final class GymKitTests: XCTestCase {
         XCTAssertEqual(WeekStrip.title(index: 0, today: today), "Esta semana")
         XCTAssertEqual(WeekStrip.title(index: -3, today: today), "19 oct – 25 oct")
     }
+
+    func testProgressDetail() async throws {
+        let repo = MockGymRepository()
+        let today = Day(key: "2026-11-11")!
+        for section in ProgressSection.allCases {
+            let rows = try await repo.progress().rows(section)
+            let detail = try await repo.progressDetail(section: section, id: rows[0].id, today: today)
+            XCTAssertNotNil(detail)
+            XCTAssertFalse(detail!.points.isEmpty)
+            XCTAssertNotNil(detail!.best)
+        }
+        let missing = try await repo.progressDetail(section: .routines, id: "zz", today: today)
+        XCTAssertNil(missing)
+        let flat = ProgressDetail(title: "t", subtitle: "", unit: "kg", metric: "m", points: [ProgressPoint(day: "2026-01-01", value: 100), ProgressPoint(day: "2026-01-08", value: 110)])
+        XCTAssertEqual(flat.changePercent, 10)
+        XCTAssertEqual(flat.trend, .up)
+    }
 }

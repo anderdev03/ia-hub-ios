@@ -189,6 +189,7 @@ public protocol GymRepository: Sendable {
     func sessions(today: Day) async throws -> [GymSession]
     func sessionDetail(id: String, today: Day) async throws -> SessionDetail?
     func progress() async throws -> ProgressData
+    func progressDetail(section: ProgressSection, id: String, today: Day) async throws -> ProgressDetail?
     func catalog() async throws -> [CatalogExercise]
 }
 

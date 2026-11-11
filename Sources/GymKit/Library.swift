@@ -297,3 +297,44 @@ public enum WeekStrip {
         }
     }
 }
+
+public struct ProgressPoint: Identifiable, Equatable, Sendable {
+    public let day: String
+    public let value: Double
+
+    public var id: String { day }
+
+    public init(day: String, value: Double) {
+        self.day = day
+        self.value = value
+    }
+}
+
+public struct ProgressDetail: Equatable, Sendable {
+    public let title: String
+    public let subtitle: String
+    public let unit: String
+    public let metric: String
+    public let points: [ProgressPoint]
+
+    public init(title: String, subtitle: String, unit: String, metric: String, points: [ProgressPoint]) {
+        self.title = title
+        self.subtitle = subtitle
+        self.unit = unit
+        self.metric = metric
+        self.points = points
+    }
+
+    public var best: ProgressPoint? { points.max { $0.value < $1.value } }
+    public var last: ProgressPoint? { points.last }
+
+    public var changePercent: Int? {
+        guard let first = points.first, let last = points.last, points.count > 1, first.value > 0 else { return nil }
+        return Int(((last.value - first.value) / first.value * 100).rounded())
+    }
+
+    public var trend: TrendDirection? {
+        guard let change = changePercent else { return nil }
+        return change > 2 ? .up : (change < -2 ? .down : .flat)
+    }
+}
