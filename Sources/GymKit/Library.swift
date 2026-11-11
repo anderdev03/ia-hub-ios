@@ -207,3 +207,93 @@ public enum GymFormat {
         return "\(max(m, 1)) min"
     }
 }
+
+public struct DetailSet: Identifiable, Equatable, Sendable {
+    public let number: Int
+    public let weightKg: Double
+    public let reps: Int
+    public let completed: Bool
+    public let isRecord: Bool
+
+    public var id: Int { number }
+
+    public init(number: Int, weightKg: Double, reps: Int, completed: Bool, isRecord: Bool) {
+        self.number = number
+        self.weightKg = weightKg
+        self.reps = reps
+        self.completed = completed
+        self.isRecord = isRecord
+    }
+}
+
+public struct DetailExercise: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let category: String
+    public let equipment: String
+    public let sets: [DetailSet]
+
+    public var doneCount: Int { sets.filter(\.completed).count }
+
+    public init(id: String, name: String, category: String, equipment: String, sets: [DetailSet]) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.equipment = equipment
+        self.sets = sets
+    }
+}
+
+public struct SessionDetail: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let day: String
+    public let time: String
+    public let routineName: String?
+    public let durationSeconds: Int?
+    public let exercises: [DetailExercise]
+
+    public var volume: Int {
+        Int(exercises.reduce(0.0) { total, ex in
+            total + ex.sets.filter(\.completed).reduce(0.0) { $0 + $1.weightKg * Double($1.reps) }
+        }.rounded())
+    }
+
+    public init(id: String, day: String, time: String, routineName: String?, durationSeconds: Int?, exercises: [DetailExercise]) {
+        self.id = id
+        self.day = day
+        self.time = time
+        self.routineName = routineName
+        self.durationSeconds = durationSeconds
+        self.exercises = exercises
+    }
+}
+
+public enum WeekStrip {
+    public static let weeksBack = 52
+    public static let weeksForward = 8
+
+    public static func monday(of day: Day) -> Day {
+        day.adding(days: -day.weekdayMondayFirst)
+    }
+
+    public static func start(index: Int, today: Day) -> Day {
+        monday(of: today).adding(days: index * 7)
+    }
+
+    public static func index(of day: Day, today: Day) -> Int {
+        let diff = monday(of: day).ordinal - monday(of: today).ordinal
+        return diff / 7
+    }
+
+    public static func title(index: Int, today: Day) -> String {
+        switch index {
+        case 0: return "Esta semana"
+        case -1: return "Semana pasada"
+        case 1: return "Próxima semana"
+        default:
+            let a = start(index: index, today: today)
+            let b = a.adding(days: 6)
+            return "\(a.day) \(Day.shortMonthNames[a.month - 1]) – \(b.day) \(Day.shortMonthNames[b.month - 1])"
+        }
+    }
+}

@@ -118,6 +118,7 @@ private func longDate(_ key: String) -> String {
 struct GymHistoryView: View {
     @ObservedObject var store: GymStore
     let onClose: () -> Void
+    @State private var open: PickedID?
 
     var body: some View {
         GymPage(title: "Histórico", onClose: onClose, refresh: { await store.loadSessions() }) {
@@ -141,9 +142,22 @@ struct GymHistoryView: View {
             }
         }
         .task { if store.sessions == nil { await store.loadSessions() } }
+        .sheet(item: $open) { pick in
+            SessionDetailSheet(repository: store.repository, id: pick.id, today: store.today)
+        }
     }
 
     private func row(_ session: GymSession) -> some View {
+        Button {
+            Haptics.tap()
+            open = PickedID(id: session.id)
+        } label: {
+            rowContent(session)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func rowContent(_ session: GymSession) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(session.routineName ?? "Entrenamiento").font(.system(size: 16, weight: .medium)).lineLimit(1)
@@ -163,6 +177,7 @@ struct GymHistoryView: View {
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 18)
+        .contentShape(Rectangle())
     }
 }
 

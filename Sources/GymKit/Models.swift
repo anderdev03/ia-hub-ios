@@ -187,6 +187,7 @@ public protocol GymRepository: Sendable {
     func saveRoutine(_ routine: Routine) async throws
     func deleteRoutine(id: String) async throws
     func sessions(today: Day) async throws -> [GymSession]
+    func sessionDetail(id: String, today: Day) async throws -> SessionDetail?
     func progress() async throws -> ProgressData
     func catalog() async throws -> [CatalogExercise]
 }

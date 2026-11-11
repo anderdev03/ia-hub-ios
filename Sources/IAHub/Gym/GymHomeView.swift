@@ -3,6 +3,10 @@ import SwiftUI
 import FinanceKit
 import GymKit
 
+struct PickedID: Identifiable {
+    let id: String
+}
+
 @MainActor
 final class GymHomeModel: ObservableObject {
     @Published private(set) var home: GymHome?
@@ -44,11 +48,15 @@ final class GymHomeModel: ObservableObject {
 struct GymHomeView: View {
     @StateObject private var model: GymHomeModel
     @State private var checking: GymRecurringItem?
+    @State private var dayPick: PickedID?
+    @State private var sessionPick: PickedID?
     @Environment(\.financeWide) private var wide
+    let repository: GymRepository
     let onClose: () -> Void
 
     init(repository: GymRepository, onClose: @escaping () -> Void, onOpenWeb: @escaping () -> Void) {
         _model = StateObject(wrappedValue: GymHomeModel(repository: repository))
+        self.repository = repository
         self.onClose = onClose
     }
 
@@ -66,7 +74,7 @@ struct GymHomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     GymHeader(title: "Hey there", subtitle: wide ? dateLabel : nil, onClose: onClose)
                     if let home = model.home {
-                        CalendarCard(sessions: home.calendar, today: model.today).staggerIn(0)
+                        WeekCalendarCard(sessions: home.calendar, today: model.today) { dayPick = PickedID(id: $0) }.staggerIn(0)
                         VStack(alignment: .leading, spacing: 26) {
                             GymRecurringCard(home: home, todayIndex: model.today.weekdayMondayFirst) { checking = $0 }
                                 .staggerIn(1)
@@ -90,79 +98,26 @@ struct GymHomeView: View {
         }
         .task { await model.load() }
         .onAppear { Task { await model.load() } }
+        .sheet(item: $dayPick) { pick in
+            DaySessionsSheet(
+                repository: repository,
+                day: pick.id,
+                sessions: (model.home?.calendar ?? []).filter { $0.day.hasPrefix(pick.id) },
+                today: model.today
+            ) { id in
+                dayPick = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { sessionPick = PickedID(id: id) }
+            }
+        }
+        .sheet(item: $sessionPick) { pick in
+            SessionDetailSheet(repository: repository, id: pick.id, today: model.today)
+        }
         .sheet(item: $checking) { item in
             CheckSheet(item: item, today: model.today.key) { status in
                 let ok = await model.setCheck(item, status: status)
                 if ok { checking = nil }
             }
         }
-    }
-}
-
-struct CalendarCard: View {
-    let sessions: [CalendarSession]
-    let today: Day
-    @State private var offset = 0
-
-    private var month: Day { today.firstOfMonth(offset: offset) }
-
-    var body: some View {
-        let weeks = MonthGrid.weeks(month: month, today: today, sessions: sessions)
-        VStack(spacing: 12) {
-            HStack {
-                Text(MonthGrid.title(for: month)).font(.subheadline.weight(.semibold))
-                Spacer()
-                arrow("chevron.left", "Mes anterior") { offset -= 1 }
-                arrow("chevron.right", "Mes siguiente") { offset += 1 }
-            }
-            HStack(spacing: 0) {
-                ForEach(Array(MonthGrid.weekdayLabels.enumerated()), id: \.offset) { _, label in
-                    Text(label)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Palette.textTertiary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                HStack(spacing: 0) {
-                    ForEach(week) { cell in
-                        VStack(spacing: 3) {
-                            Text("\(cell.day.day)")
-                                .font(.system(size: 13, weight: cell.isToday ? .bold : .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(
-                                    cell.isToday ? GymStyle.onFill
-                                        : (cell.inMonth ? Palette.textPrimary : Palette.textTertiary.opacity(0.4))
-                                )
-                                .frame(width: 30, height: 30)
-                                .background(Circle().fill(cell.isToday ? GymStyle.fill : Color.clear))
-                            Circle()
-                                .fill(cell.sessionCount > 0 ? GymStyle.accent : Color.clear)
-                                .frame(width: 4, height: 4)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-        }
-        .padding(18)
-        .glassCard()
-        .animation(.easeInOut(duration: 0.2), value: offset)
-    }
-
-    private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.selection()
-            action()
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
-                .foregroundStyle(Palette.textSecondary)
-                .frame(width: 34, height: 34)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }
 

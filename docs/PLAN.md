@@ -81,7 +81,8 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] Segunda tanda en la misma rama: Histórico (rangos y lista de sesiones), Progreso (rangos, resumen y vistas Rutinas/Músculos/Ejercicios con tendencia), Ejercicios (búsqueda sin acentos, categorías, grupos plegables y ficha) y Ajustes (hoja con tema y equipamiento). Todo con datos de ejemplo.
 - [x] Sesión en vivo nativa (con estado local, sin guardar): lista de ejercicios con series editables (kg y reps), marca de serie con descanso automático, aviso de récord, saltar/cambiar/añadir ejercicio, añadir o quitar series, barra de descanso (+15, pausa, saltar), terminar con resumen y salir con confirmación. La lógica (`LiveSession`, `RestTimer`) está en `GymKit` con tests. Se abre desde "Iniciar entrenamiento" en el detalle de la rutina.
 - [x] Edición de rutinas nativa (con datos de ejemplo en memoria): crear, renombrar, días, eliminar, añadir ejercicio desde el catálogo, quitar, subir/bajar y ajustar series, repeticiones y descanso.
-- [ ] Pendiente de Gym nativo: modo tarjetas de la sesión, aviso de sesión activa y sincronización entre dispositivos (necesitan API), detalle de sesión y de progreso por elemento, tira semanal del calendario y detalle del día.
+- [x] Calendario de Inicio como la web: tira semanal deslizable (52 semanas atrás, 8 adelante) con título (Esta semana, Semana pasada…), calendario mensual en hoja, detalle del día en hoja y detalle de sesión (también desde el Histórico).
+- [ ] Pendiente de Gym nativo: modo tarjetas de la sesión, aviso de sesión activa y sincronización entre dispositivos (necesitan API), detalle de progreso por elemento (gráfica por ejercicio, rutina y músculo).
 - [ ] Contrato de API escrito en `docs/GYM-API.md`. Pendiente de autorización para implementarla en `finance-app`.
 - [ ] Sustituir `MockGymRepository` por el cliente real cuando exista la API; después sesión en vivo, progreso y ejercicios.
 

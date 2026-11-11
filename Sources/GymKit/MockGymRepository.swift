@@ -100,10 +100,8 @@ public actor MockGymRepository: GymRepository {
             }
         }
 
-        let names = ["Empuje", "Tirón", "Pierna"]
-        let offsets = [-1, -3, -4, -6, -8, -10, -11, -13, -15, -18, -20, -22, -25, -28]
-        let calendar = offsets.enumerated().map { i, off in
-            CalendarSession(id: "s\(i)", day: today.adding(days: off).key, routineName: names[i % 3])
+        let calendar = try await sessions(today: today).map {
+            CalendarSession(id: $0.id, day: $0.day, routineName: $0.routineName)
         }
 
         let volumes: [Double] = [8200, 9100, 8700, 10400, 9800, 11200, 10600, 12100]
@@ -189,5 +187,31 @@ public actor MockGymRepository: GymRepository {
             e("c20", "Plancha", "core", "peso corporal", "abdominales", "principiante", "estático"),
             e("c21", "Elevación de piernas", "core", "peso corporal", "abdominales"),
         ]
+    }
+
+    public func sessionDetail(id: String, today: Day) async throws -> SessionDetail? {
+        guard let session = try await sessions(today: today).first(where: { $0.id == id }) else { return nil }
+        let routines = try await routines()
+        let routine = routines.first { $0.name == session.routineName } ?? routines[0]
+        var heaviest = 0.0
+        let exercises = routine.exercises.enumerated().map { exIndex, line -> DetailExercise in
+            let base = line.lastWeightKg ?? 0
+            let sets = (0..<line.sets).map { i -> DetailSet in
+                let weight = base == 0 ? 0 : base + (i == line.sets - 1 ? 2.5 : 0)
+                let done = !(session.doneSets < session.totalSets && exIndex == routine.exercises.count - 1 && i == line.sets - 1)
+                let record = done && exIndex == 0 && i == line.sets - 1 && weight > heaviest
+                if exIndex == 0 { heaviest = max(heaviest, weight) }
+                return DetailSet(number: i + 1, weightKg: weight, reps: line.reps, completed: done, isRecord: record)
+            }
+            return DetailExercise(id: line.id, name: line.exercise.name, category: line.exercise.category, equipment: line.exercise.equipment, sets: sets)
+        }
+        return SessionDetail(
+            id: session.id,
+            day: session.day,
+            time: "18:30",
+            routineName: session.routineName,
+            durationSeconds: session.durationSeconds,
+            exercises: exercises
+        )
     }
 }

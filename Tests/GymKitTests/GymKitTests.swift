@@ -174,4 +174,28 @@ final class GymKitTests: XCTestCase {
         let three = try await repo.routines().count
         XCTAssertEqual(three, 3)
     }
+
+    func testSessionDetailAndCalendarAlignment() async throws {
+        let repo = MockGymRepository()
+        let today = Day(key: "2026-11-11")!
+        let home = try await repo.home(today: today)
+        let sessions = try await repo.sessions(today: today)
+        XCTAssertEqual(home.calendar.map(\.id), sessions.map(\.id))
+        let detail = try await repo.sessionDetail(id: sessions[0].id, today: today)
+        XCTAssertNotNil(detail)
+        XCTAssertFalse(detail!.exercises.isEmpty)
+        XCTAssertGreaterThan(detail!.volume, 0)
+        let missing = try await repo.sessionDetail(id: "nope", today: today)
+        XCTAssertNil(missing)
+    }
+
+    func testWeekStrip() {
+        let today = Day(key: "2026-11-11")!
+        XCTAssertEqual(WeekStrip.start(index: 0, today: today).key, "2026-11-09")
+        XCTAssertEqual(WeekStrip.start(index: -1, today: today).key, "2026-11-02")
+        XCTAssertEqual(WeekStrip.index(of: Day(key: "2026-10-20")!, today: today), -3)
+        XCTAssertEqual(WeekStrip.index(of: Day(key: "2026-11-15")!, today: today), 0)
+        XCTAssertEqual(WeekStrip.title(index: 0, today: today), "Esta semana")
+        XCTAssertEqual(WeekStrip.title(index: -3, today: today), "19 oct – 25 oct")
+    }
 }
