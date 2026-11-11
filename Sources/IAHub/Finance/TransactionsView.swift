@@ -101,6 +101,7 @@ struct TransactionsView: View {
 
     private var controls: some View {
         HStack(spacing: 8) {
+            Spacer(minLength: 0)
             ExpandableSearch(text: $model.filters.search)
             Button { showFilters = true } label: {
                 Image(systemName: "slider.horizontal.3")
@@ -335,7 +336,7 @@ struct ExpandableSearch: View {
                 .submitLabel(.search)
                 .focused($focused)
                 .underlined(active: focused)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(.opacity)
                 if !text.isEmpty {
                     Button {
                         text = ""
@@ -363,7 +364,8 @@ struct ExpandableSearch: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Buscar")
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+        .frame(width: expanded ? 240 : 40, alignment: .trailing)
+        .clipped()
         .onChange(of: focused) { isFocused in
             if !isFocused && text.isEmpty {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { open = false }

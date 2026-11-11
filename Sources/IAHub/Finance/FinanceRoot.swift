@@ -49,7 +49,6 @@ struct FinanceTabs: View {
     @State private var selection = 0
     @State private var visited: Set<Int> = [0]
     @State private var width: CGFloat = 0
-    @State private var showRecurring = false
     @State private var showSettings = false
     @AppStorage("finance.appearance") private var appearance = "dark"
     let webURL: URL
@@ -104,7 +103,6 @@ struct FinanceTabs: View {
                 loading: store.homeLoading,
                 dark: appearance != "light",
                 onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
-                onOpenRecurring: { showRecurring = true },
                 onOpenSettings: { showSettings = true },
                 onLogout: onLogout
             )
@@ -114,13 +112,11 @@ struct FinanceTabs: View {
                 page(1) { accountsPage }
                 page(2) { historyPage }
                 page(3) { budgetsPage }
+                page(4) { recurringPage }
             }
             .animation(.easeInOut(duration: 0.18), value: selection)
         }
         .background(FinanceBackground())
-        .fullScreenCover(isPresented: $showRecurring) {
-            RecurringView(store: store) { showRecurring = false }
-        }
         .sheet(isPresented: $showSettings) {
             SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
         }
@@ -190,6 +186,10 @@ struct FinanceTabs: View {
     private var budgetsPage: some View {
         BudgetsView(store: store, onClose: onClose)
     }
+
+    private var recurringPage: some View {
+        RecurringView(store: store, onClose: onClose)
+    }
 }
 
 private struct FinanceSidebar: View {
@@ -198,13 +198,12 @@ private struct FinanceSidebar: View {
     let loading: Bool
     let dark: Bool
     let onToggleTheme: () -> Void
-    let onOpenRecurring: () -> Void
     let onOpenSettings: () -> Void
     let onLogout: () -> Void
 
     private let items: [(id: Int, title: String, symbol: String)] = [
         (0, "Home", "house"),
-        (10, "Recurrentes", "repeat"),
+        (4, "Recurrentes", "repeat"),
         (1, "Cuentas", "creditcard"),
         (2, "Histórico", "clock"),
         (3, "Presupuestos", "target"),
@@ -264,7 +263,6 @@ private struct FinanceSidebar: View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return Button {
             switch item.id {
-            case 10: onOpenRecurring()
             case 11: onOpenSettings()
             default: withAnimation(.easeInOut(duration: 0.18)) { selection = item.id }
             }
