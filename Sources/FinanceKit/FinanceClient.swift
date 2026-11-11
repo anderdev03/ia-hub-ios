@@ -163,12 +163,22 @@ public actor FinanceClient {
 
     private func execute(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
         let usedToken = token
-        let first = try await perform(method, path, query: query, body: body)
+        let first = try await performRetryingReads(method, path, query: query, body: body)
         if first.status == 401, let creds = credentials {
             if token == usedToken { try await refreshSession(creds) }
             return try await perform(method, path, query: query, body: body)
         }
         return first
+    }
+
+    private func performRetryingReads(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
+        do {
+            return try await perform(method, path, query: query, body: body)
+        } catch let error as FinanceError {
+            guard method == "GET", case .network = error else { throw error }
+            try await Task.sleep(nanoseconds: 400_000_000)
+            return try await perform(method, path, query: query, body: body)
+        }
     }
 
     private func refreshSession(_ creds: Credentials) async throws {

@@ -63,6 +63,18 @@ extension Palette {
         let accent = UIColor { trait in
             UIColor(hex: trait.userInterfaceStyle == .light ? 0x76674C : 0xCFC3AB)
         }
+        let item = UITabBarItemAppearance()
+        item.normal.iconColor = tertiary
+        item.normal.titleTextAttributes = [.foregroundColor: tertiary]
+        item.selected.iconColor = accent
+        item.selected.titleTextAttributes = [.foregroundColor: accent]
+        let bar = UITabBarAppearance()
+        bar.configureWithDefaultBackground()
+        bar.stackedLayoutAppearance = item
+        bar.inlineLayoutAppearance = item
+        bar.compactInlineLayoutAppearance = item
+        UITabBar.appearance().standardAppearance = bar
+        UITabBar.appearance().scrollEdgeAppearance = bar
         UITabBar.appearance().unselectedItemTintColor = tertiary
         UITabBar.appearance().tintColor = accent
     }

@@ -49,4 +49,37 @@ final class DashboardTests: XCTestCase {
         let totals = Dashboard.categoryTotals(transactions: items, name: { $0 == "c1" ? "Casa" : "Ocio" }, limit: 1)
         XCTAssertEqual(totals, [CategoryTotal(name: "Ocio", amount: 30)])
     }
+
+    func testCumulativeSumsPositiveAndNegativeDays() {
+        let points = Dashboard.cumulative(
+            transactions: [tx("1", "expense", 10, "2026-11-01T00:00:00"), tx("2", "income", 40, "2026-11-02T00:00:00")],
+            from: Day(year: 2026, month: 11, day: 1),
+            to: Day(year: 2026, month: 11, day: 3)
+        )
+        XCTAssertEqual(points.map(\.expense), [10, 10, 10])
+        XCTAssertEqual(points.map(\.income), [0, 40, 40])
+    }
+
+    func testAccountSeriesHandlesTransfers() {
+        let accounts = [
+            Account(id: "a", name: "A", type: "bank", balance: 70),
+            Account(id: "b", name: "B", type: "bank", balance: 130),
+        ]
+        let transfer = FinanceTransaction(id: "t", accountId: "a", type: "transfer", amount: 30, date: "2026-11-02T00:00:00", transferToAccountId: "b")
+        let points = Dashboard.accountSeries(
+            transactions: [transfer],
+            accounts: accounts,
+            from: Day(year: 2026, month: 11, day: 1),
+            to: Day(year: 2026, month: 11, day: 2)
+        )
+        let a = points.filter { $0.accountId == "a" }.map(\.value)
+        let b = points.filter { $0.accountId == "b" }.map(\.value)
+        XCTAssertEqual(a, [100, 70])
+        XCTAssertEqual(b, [100, 130])
+    }
+
+    func testTopExpensesOrdered() {
+        let items = [tx("1", "expense", 5, "2026-11-01"), tx("2", "expense", 50, "2026-11-01"), tx("3", "income", 500, "2026-11-01")]
+        XCTAssertEqual(Dashboard.topExpenses(transactions: items, limit: 2).map(\.id), ["2", "1"])
+    }
 }

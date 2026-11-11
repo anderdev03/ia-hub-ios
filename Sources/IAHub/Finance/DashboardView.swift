@@ -3,44 +3,85 @@ import SwiftUI
 import Charts
 import FinanceKit
 
+extension Palette {
+    static let chart: [Color] = [
+        Color(light: 0x76674C, dark: 0xCFC3AB),
+        Color(light: 0xA0544F, dark: 0xC58882),
+        Color(light: 0x4F7355, dark: 0x87AF87),
+        Color(light: 0xA89984, dark: 0xA89984),
+        Color(light: 0x504945, dark: 0xEBDBB2),
+        Color(light: 0x7C6F64, dark: 0x928374),
+        Color(light: 0x8F4F63, dark: 0xD3869B),
+        Color(light: 0xBDAE93, dark: 0xBDAE93),
+    ]
+}
+
 struct DashboardSection: View {
     let snapshot: HomeSnapshot
     let hidden: Bool
 
     @Environment(\.financeWide) private var wide
+    @State private var hiddenAccounts: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if wide {
                 HStack(alignment: .top, spacing: 16) {
-                    netWorthCard.frame(maxWidth: .infinity)
-                    categoryCard.frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        netWorthCard
+                        accountsCard
+                        cumulativeCard
+                    }
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        patrimonyCard
+                        topMovesCard
+                        topCategoriesCard
+                    }
+                    .frame(width: 300)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             } else {
                 netWorthCard
-                categoryCard
+                accountsCard
+                cumulativeCard
+                patrimonyCard
+                topMovesCard
+                topCategoriesCard
             }
             RecentCard(snapshot: snapshot, hidden: hidden)
         }
     }
 
-    private var points: [NetWorthPoint] {
+    private var bounds: (from: Day?, to: Day) {
         let today = snapshot.today
-        let bounds = snapshot.range.bounds(today: today)
-        let end = min(bounds.to ?? today, today)
-        let total = snapshot.accounts.filter { !$0.isArchived }.reduce(0) { $0 + $1.balance }
-        return Dashboard.netWorth(transactions: snapshot.transactions, total: total, from: bounds.from, to: end)
+        let range = snapshot.range.bounds(today: today)
+        return (range.from, min(range.to ?? today, today))
+    }
+
+    private var activeAccounts: [Account] { snapshot.accounts.filter { !$0.isArchived } }
+
+    private var netWorth: [NetWorthPoint] {
+        let total = activeAccounts.reduce(0) { $0 + $1.balance }
+        return Dashboard.netWorth(transactions: snapshot.transactions, total: total, from: bounds.from, to: bounds.to)
+    }
+
+    private func card<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let title { Text(title).font(.subheadline.weight(.medium)) }
+            content()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .glassCard()
     }
 
     private var netWorthCard: some View {
-        let series = points
+        let series = netWorth
         let values = series.map(\.value)
         let low = values.min() ?? 0
         let high = values.max() ?? 1
         let pad = max((high - low) * 0.1, 1)
-        return VStack(alignment: .leading, spacing: 12) {
-            CaptionLabel(text: "Evolución del patrimonio neto")
+        return card("Evolución del patrimonio neto") {
             if series.count > 1 {
                 Chart(series) { point in
                     AreaMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
@@ -52,38 +93,173 @@ struct DashboardSection: View {
                 }
                 .chartYScale(domain: (low - pad)...(high + pad))
                 .subtleChartGrid(showY: !hidden)
-                .frame(height: 200)
+                .frame(height: 220)
             } else {
-                Text("Sin datos en este periodo")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.textSecondary)
+                emptyText
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, maxHeight: wide ? CGFloat.infinity : nil, alignment: .topLeading)
-        .glassCard()
     }
 
-    private var categoryCard: some View {
+    private var accountsCard: some View {
+        let accounts = activeAccounts
+        let grouped = Dictionary(
+            grouping: Dashboard.accountSeries(
+                transactions: snapshot.transactions,
+                accounts: accounts,
+                from: bounds.from,
+                to: bounds.to
+            ),
+            by: \.accountId
+        )
+        return card(accounts.count > 1 ? "Saldo por cuenta" : nil) {
+            if accounts.count > 1 {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 6, alignment: .leading)], spacing: 6) {
+                    ForEach(accounts.indices, id: \.self) { index in
+                        chip(accounts[index], color: Palette.chart[index % Palette.chart.count])
+                    }
+                }
+                Chart {
+                    ForEach(accounts.indices, id: \.self) { index in
+                        let account = accounts[index]
+                        if !hiddenAccounts.contains(account.id) {
+                            ForEach(grouped[account.id] ?? []) { point in
+                                LineMark(
+                                    x: .value("Fecha", point.day.date()),
+                                    y: .value("Saldo", point.value),
+                                    series: .value("Cuenta", account.id)
+                                )
+                                .foregroundStyle(Palette.chart[index % Palette.chart.count])
+                                .interpolationMethod(.monotone)
+                            }
+                        }
+                    }
+                }
+                .subtleChartGrid(showY: !hidden)
+                .frame(height: 220)
+            }
+        }
+    }
+
+    private func chip(_ account: Account, color: Color) -> some View {
+        let on = !hiddenAccounts.contains(account.id)
+        return Button {
+            toggle(account.id)
+        } label: {
+            HStack(spacing: 6) {
+                Circle().fill(on ? color : Palette.textTertiary.opacity(0.4)).frame(width: 7, height: 7)
+                Text(account.name)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(on ? color : Palette.textTertiary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(on ? color.opacity(0.10) : Color.clear))
+            .overlay(Capsule().strokeBorder(on ? color.opacity(0.42) : Palette.glassBorder, lineWidth: 1))
+            .opacity(on ? 1 : 0.6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func toggle(_ id: String) {
+        var next = hiddenAccounts
+        if next.contains(id) {
+            next.remove(id)
+        } else {
+            next.insert(id)
+            if activeAccounts.allSatisfy({ next.contains($0.id) }) { return }
+        }
+        hiddenAccounts = next
+    }
+
+    private var cumulativeCard: some View {
+        let series = Dashboard.cumulative(transactions: snapshot.transactions, from: bounds.from, to: bounds.to)
+        return card("Gastos e ingresos acumulados") {
+            if series.count > 1 {
+                Chart {
+                    ForEach(series) { point in
+                        LineMark(x: .value("Fecha", point.day.date()), y: .value("Importe", point.income), series: .value("Tipo", "Ingresos"))
+                            .foregroundStyle(FinanceStyle.income)
+                            .interpolationMethod(.monotone)
+                        LineMark(x: .value("Fecha", point.day.date()), y: .value("Importe", point.expense), series: .value("Tipo", "Gastos"))
+                            .foregroundStyle(FinanceStyle.expense)
+                            .interpolationMethod(.monotone)
+                    }
+                }
+                .subtleChartGrid(showY: !hidden)
+                .frame(height: 220)
+            } else {
+                emptyText
+            }
+        }
+    }
+
+    private var patrimonyCard: some View {
+        let series = netWorth
+        let values = series.map(\.value)
+        let low = values.min() ?? 0
+        let high = values.max() ?? 1
+        let pad = max((high - low) * 0.1, 1)
+        return card(nil) {
+            HStack {
+                Text("Patrimonio").font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
+                Spacer()
+                Text(snapshot.range.summaryLabel).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+            }
+            Text(Money.format(activeAccounts.reduce(0) { $0 + $1.balance }, hidden: hidden))
+                .font(.system(size: 22, weight: .bold))
+                .monospacedDigit()
+            if series.count > 1 {
+                Chart(series) { point in
+                    AreaMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
+                        .foregroundStyle(FinanceStyle.income.opacity(0.15))
+                    LineMark(x: .value("Fecha", point.day.date()), y: .value("Patrimonio", point.value))
+                        .foregroundStyle(FinanceStyle.income)
+                }
+                .chartYScale(domain: (low - pad)...(high + pad))
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 64)
+            }
+        }
+    }
+
+    private var topMovesCard: some View {
+        let moves = Dashboard.topExpenses(transactions: snapshot.transactions)
+        return card("Top movimientos") {
+            if moves.isEmpty { emptyText }
+            ForEach(moves) { tx in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title(tx)).font(.subheadline).lineLimit(1)
+                        Text(dateText(tx.day)).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                    }
+                    Spacer()
+                    Text(Money.format(tx.amount, hidden: hidden))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(FinanceStyle.expense)
+                }
+            }
+        }
+    }
+
+    private var topCategoriesCard: some View {
         let rows = Dashboard.categoryTotals(
             transactions: snapshot.transactions,
-            name: { snapshot.categoryName(for: $0) }
+            name: { snapshot.categoryName(for: $0) },
+            limit: 3
         )
         let top = rows.first?.amount ?? 0
-        return VStack(alignment: .leading, spacing: 12) {
-            CaptionLabel(text: "Gasto por categoría")
-            if rows.isEmpty {
-                Text("Sin gastos en este periodo")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.textSecondary)
-            }
+        return card("Top categorías") {
+            if rows.isEmpty { emptyText }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
                         Text(row.name).font(.subheadline).lineLimit(1)
                         Spacer()
                         Text(Money.format(row.amount, hidden: hidden))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline)
                             .monospacedDigit()
                             .foregroundStyle(Palette.textSecondary)
                     }
@@ -91,9 +267,22 @@ struct DashboardSection: View {
                 }
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, maxHeight: wide ? CGFloat.infinity : nil, alignment: .topLeading)
-        .glassCard()
+    }
+
+    private var emptyText: some View {
+        Text("Sin datos en este periodo")
+            .font(.footnote)
+            .foregroundStyle(Palette.textSecondary)
+    }
+
+    private func title(_ tx: FinanceTransaction) -> String {
+        if let note = tx.note, !note.isEmpty { return note }
+        return snapshot.categoryName(for: tx.categoryId) ?? "Movimiento"
+    }
+
+    private func dateText(_ key: String) -> String {
+        guard let day = Day(key: key) else { return key }
+        return String(format: "%02d/%02d/%d", day.day, day.month, day.year)
     }
 }
 #endif

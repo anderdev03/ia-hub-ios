@@ -138,3 +138,41 @@ final class TokenBox: @unchecked Sendable {
     func set(_ token: String) { lock.withLock { stored = token } }
     var value: String? { lock.withLock { stored } }
 }
+
+final class FlakyTransport: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var failures: Int
+    private(set) var calls = 0
+
+    init(failures: Int) { self.failures = failures }
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        let shouldFail: Bool = lock.withLock {
+            calls += 1
+            if failures > 0 { failures -= 1; return true }
+            return false
+        }
+        if shouldFail { throw FinanceError.network("connection lost") }
+        return HTTPResponse(status: 200, data: Data("[]".utf8))
+    }
+}
+
+final class RetryTests: XCTestCase {
+    func testReadRetriesOnceOnNetworkError() async throws {
+        let transport = FlakyTransport(failures: 1)
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
+        _ = try await client.accounts()
+        XCTAssertEqual(transport.calls, 2)
+    }
+
+    func testReadGivesUpAfterSecondFailure() async {
+        let transport = FlakyTransport(failures: 2)
+        let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
+        do {
+            _ = try await client.accounts()
+            XCTFail("debía fallar")
+        } catch {
+            XCTAssertEqual(transport.calls, 2)
+        }
+    }
+}
