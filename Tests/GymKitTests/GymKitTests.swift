@@ -105,7 +105,7 @@ final class GymKitTests: XCTestCase {
     func testDurationAndProgressRows() async throws {
         XCTAssertEqual(GymFormat.duration(3900), "1 h 5 min")
         XCTAssertEqual(GymFormat.duration(2700), "45 min")
-        let data = try await MockGymRepository().progress()
+        let data = try await MockGymRepository().progress(range: .all, today: Day(key: "2026-11-11")!)
         XCTAssertEqual(data.rows(.muscles).count, 4)
         XCTAssertEqual(ProgressSection.allCases.count, 3)
     }
@@ -203,13 +203,13 @@ final class GymKitTests: XCTestCase {
         let repo = MockGymRepository()
         let today = Day(key: "2026-11-11")!
         for section in ProgressSection.allCases {
-            let rows = try await repo.progress().rows(section)
-            let detail = try await repo.progressDetail(section: section, id: rows[0].id, today: today)
+            let rows = try await repo.progress(range: .all, today: today).rows(section)
+            let detail = try await repo.progressDetail(section: section, id: rows[0].id, range: .all, today: today)
             XCTAssertNotNil(detail)
             XCTAssertFalse(detail!.points.isEmpty)
             XCTAssertNotNil(detail!.best)
         }
-        let missing = try await repo.progressDetail(section: .routines, id: "zz", today: today)
+        let missing = try await repo.progressDetail(section: .routines, id: "zz", range: .all, today: today)
         XCTAssertNil(missing)
         let flat = ProgressDetail(title: "t", subtitle: "", unit: "kg", metric: "m", points: [ProgressPoint(day: "2026-01-01", value: 100), ProgressPoint(day: "2026-01-08", value: 110)])
         XCTAssertEqual(flat.changePercent, 10)

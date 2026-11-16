@@ -33,7 +33,9 @@ final class GymStore: ObservableObject {
     }
 
     func loadProgress() async {
-        if let value = try? await repository.progress() {
+        let current = range
+        if let value = try? await repository.progress(range: current, today: today) {
+            guard current == range else { return }
             withAnimation(.easeInOut(duration: 0.25)) { progress = value }
         }
     }
@@ -233,12 +235,12 @@ struct GymProgressView: View {
                 SkeletonCard(height: 280)
             }
         }
-        .task {
+        .task(id: store.range) {
             if store.sessions == nil { await store.loadSessions() }
-            if store.progress == nil { await store.loadProgress() }
+            await store.loadProgress()
         }
         .sheet(item: $target) { item in
-            ProgressDetailSheet(repository: store.repository, target: item, today: store.today)
+            ProgressDetailSheet(repository: store.repository, target: item, range: store.range, today: store.today)
         }
     }
 
@@ -490,7 +492,9 @@ struct ExerciseDetailSheet: View {
 struct GymSettingsView: View {
     let webURL: URL
     let onOpenWeb: () -> Void
+    let onLogout: () -> Void
     @AppStorage("finance.appearance") private var appearance = "dark"
+    @AppStorage("gym.apiBase") private var apiBase = ""
     @Environment(\.dismiss) private var dismiss
 
     private let equipment = [
@@ -521,16 +525,35 @@ struct GymSettingsView: View {
                     }
                 }
             }
-            Button {
-                dismiss()
-                onOpenWeb()
-            } label: {
-                Text("Abrir versión web")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Palette.textSecondary)
-                    .padding(.vertical, 6)
+            VStack(spacing: 8) {
+                CaptionLabel(text: "Servidor (pruebas)")
+                UnderlineField(placeholder: "https://…/api/mobile", text: $apiBase, keyboard: .URL)
+                Text("Vacío usa el de producción. Se aplica al reabrir Gym.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.textTertiary)
             }
-            .buttonStyle(.plain)
+            HStack(spacing: 22) {
+                Button {
+                    dismiss()
+                    onOpenWeb()
+                } label: {
+                    Text("Abrir versión web")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.textSecondary)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    dismiss()
+                    onLogout()
+                } label: {
+                    Text("Cerrar sesión")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.rose)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }

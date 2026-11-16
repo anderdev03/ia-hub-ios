@@ -88,6 +88,28 @@ public struct LiveSummary: Equatable, Sendable {
     public let records: [String]
 }
 
+public struct LiveSnapshot: Equatable, Sendable {
+    public let sessionId: String
+    public let session: LiveSession
+
+    public init(sessionId: String, session: LiveSession) {
+        self.sessionId = sessionId
+        self.session = session
+    }
+}
+
+public struct ActiveSession: Equatable, Sendable {
+    public let id: String
+    public let startedAt: Date
+    public let routineName: String?
+
+    public init(id: String, startedAt: Date, routineName: String?) {
+        self.id = id
+        self.startedAt = startedAt
+        self.routineName = routineName
+    }
+}
+
 public struct LiveSession: Equatable, Sendable {
     public let routineName: String
     public let startedAt: Date

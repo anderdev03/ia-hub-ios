@@ -152,8 +152,9 @@ public struct CatalogExercise: Codable, Identifiable, Equatable, Sendable {
     public let primaryMuscle: String
     public let level: String
     public let kind: String
+    public let imageUrls: [String]
 
-    public init(id: String, name: String, category: String, equipment: String, primaryMuscle: String, level: String, kind: String) {
+    public init(id: String, name: String, category: String, equipment: String, primaryMuscle: String, level: String, kind: String, imageUrls: [String] = []) {
         self.id = id
         self.name = name
         self.category = category
@@ -161,6 +162,7 @@ public struct CatalogExercise: Codable, Identifiable, Equatable, Sendable {
         self.primaryMuscle = primaryMuscle
         self.level = level
         self.kind = kind
+        self.imageUrls = imageUrls
     }
 }
 

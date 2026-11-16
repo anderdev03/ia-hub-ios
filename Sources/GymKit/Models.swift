@@ -184,13 +184,24 @@ public protocol GymRepository: Sendable {
     func home(today: Day) async throws -> GymHome
     func routines() async throws -> [Routine]
     func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws
-    func saveRoutine(_ routine: Routine) async throws
+    @discardableResult
+    func saveRoutine(_ routine: Routine) async throws -> Routine
     func deleteRoutine(id: String) async throws
     func sessions(today: Day) async throws -> [GymSession]
     func sessionDetail(id: String, today: Day) async throws -> SessionDetail?
-    func progress() async throws -> ProgressData
-    func progressDetail(section: ProgressSection, id: String, today: Day) async throws -> ProgressDetail?
+    func progress(range: GymRange, today: Day) async throws -> ProgressData
+    func progressDetail(section: ProgressSection, id: String, range: GymRange, today: Day) async throws -> ProgressDetail?
     func catalog() async throws -> [CatalogExercise]
+    func startSession(routineId: String?) async throws -> LiveSnapshot
+    func liveSnapshot(sessionId: String) async throws -> LiveSnapshot
+    func activeSession() async throws -> ActiveSession?
+    func saveSet(setId: String, weightKg: Double, reps: Int, completed: Bool) async throws
+    func addSet(sessionExerciseId: String) async throws
+    func removeSet(setId: String) async throws
+    func addSessionExercise(sessionId: String, exerciseId: String) async throws
+    func swapSessionExercise(sessionExerciseId: String, exerciseId: String) async throws
+    func finishSession(id: String, durationSeconds: Int) async throws
+    func discardSession(id: String) async throws
 }
 
 public enum DueTone: Sendable {
@@ -232,6 +243,16 @@ public enum GymText {
         guard let day else { return "Aún no la has hecho" }
         let text = ago(day, today: today)
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    public static func thousands(_ value: Int) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "es_ES")
+        f.numberStyle = .decimal
+        f.usesGroupingSeparator = true
+        f.groupingSize = 3
+        f.groupingSeparator = "."
+        return f.string(from: NSNumber(value: value)) ?? String(value)
     }
 
     public static func kg(_ value: Double) -> String {

@@ -140,19 +140,40 @@ struct RoutineDetailView: View {
     let repository: GymRepository
     @Environment(\.dismiss) private var dismiss
     @Environment(\.financeWide) private var wide
-    @State private var showStart = false
     @State private var editing = false
     @State private var adding = false
     @State private var editingLine: RoutineExercise?
+    @State private var busy = false
+    @State private var saveError = false
+    @State private var resumeCandidate: ActiveSession?
+    @State private var liveSource: LiveSource?
 
     init(routine: Routine, repository: GymRepository) {
         _routine = State(initialValue: routine)
         self.repository = repository
     }
 
+    private func begin() async {
+        if let active = try? await repository.activeSession() {
+            resumeCandidate = active
+        } else {
+            liveSource = .routine(routine)
+        }
+    }
+
     private func save() {
         let value = routine
-        Task { try? await repository.saveRoutine(value) }
+        busy = true
+        Task {
+            do {
+                let saved = try await repository.saveRoutine(value)
+                withAnimation(.easeInOut(duration: 0.2)) { routine = saved }
+                saveError = false
+            } catch {
+                saveError = true
+            }
+            busy = false
+        }
     }
 
     var body: some View {
@@ -222,7 +243,7 @@ struct RoutineDetailView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button { showStart = true } label: {
+                    Button { Task { await begin() } } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "play").font(.system(size: 14, weight: .light))
                             Text("Iniciar entrenamiento").font(.system(size: 15, weight: .semibold))
@@ -239,11 +260,40 @@ struct RoutineDetailView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
                 .pageColumn()
+                .disabled(busy)
+                .opacity(busy ? 0.6 : 1)
+                .animation(.easeInOut(duration: 0.15), value: busy)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .fullScreenCover(isPresented: $showStart) {
-            GymLiveView(routine: routine, repository: repository) { showStart = false }
+        .overlay(alignment: .bottom) {
+            if saveError {
+                Text("No se pudo guardar. Revisa la conexión.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(FinanceStyle.expense)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .glassCapsule()
+                    .padding(.bottom, 20)
+                    .onTapGesture { saveError = false }
+            }
+        }
+        .fullScreenCover(item: $liveSource) { source in
+            GymLiveView(source: source, repository: repository) { liveSource = nil }
+        }
+        .confirmationDialog("Hay un entrenamiento en curso", isPresented: Binding(get: { resumeCandidate != nil }, set: { if !$0 { resumeCandidate = nil } }), titleVisibility: .visible) {
+            if let active = resumeCandidate {
+                Button("Continuar \(active.routineName ?? "entrenamiento")") { liveSource = .resume(active.id) }
+                Button("Empezar uno nuevo", role: .destructive) {
+                    Task {
+                        try? await repository.discardSession(id: active.id)
+                        liveSource = .routine(routine)
+                    }
+                }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Si empiezas uno nuevo, el anterior se descarta.")
         }
         .sheet(isPresented: $editing) {
             RoutineEditSheet(routine: routine, isNew: false) { saved, delete in

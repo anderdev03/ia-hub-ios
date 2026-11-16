@@ -20,6 +20,41 @@ struct GymRoot: View {
     let webURL: URL
     let onClose: () -> Void
 
+    @StateObject private var session = GymSession()
+    @AppStorage("finance.appearance") private var appearance = "dark"
+
+    var body: some View {
+        Group {
+            switch session.state {
+            case .checking:
+                ZStack {
+                    FinanceBackground()
+                    ProgressView().tint(Palette.accent)
+                }
+            case .loggedOut:
+                GymLoginView(session: session, onClose: onClose)
+            case .loggedIn(let user):
+                GymTabs(
+                    webURL: webURL,
+                    repository: session.client,
+                    onClose: onClose,
+                    onLogout: { Task { await session.logout() } }
+                )
+                .id(user.id)
+            }
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .tint(Palette.accent)
+        .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
+        .task { await session.restore() }
+    }
+}
+
+struct GymTabs: View {
+    let webURL: URL
+    let onClose: () -> Void
+    let onLogout: () -> Void
+
     private let repository: GymRepository
     @StateObject private var store: GymStore
     @State private var showSettings = false
@@ -29,12 +64,12 @@ struct GymRoot: View {
     @State private var showWeb = false
     @AppStorage("finance.appearance") private var appearance = "dark"
 
-    init(webURL: URL, onClose: @escaping () -> Void) {
+    init(webURL: URL, repository: GymRepository, onClose: @escaping () -> Void, onLogout: @escaping () -> Void) {
         self.webURL = webURL
         self.onClose = onClose
-        let repo = MockGymRepository()
-        repository = repo
-        _store = StateObject(wrappedValue: GymStore(repository: repo))
+        self.onLogout = onLogout
+        self.repository = repository
+        _store = StateObject(wrappedValue: GymStore(repository: repository))
     }
 
     private var wide: Bool { width >= FinanceLayout.webBreakpoint }
@@ -63,7 +98,7 @@ struct GymRoot: View {
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
         .onChange(of: selection) { value in visited.insert(value) }
         .sheet(isPresented: $showSettings) {
-            GymSettingsView(webURL: webURL, onOpenWeb: { showWeb = true })
+            GymSettingsView(webURL: webURL, onOpenWeb: { showWeb = true }, onLogout: onLogout)
         }
         .fullScreenCover(isPresented: $showWeb) {
             WebScreen(title: "Gym", url: webURL) { showWeb = false }
@@ -272,9 +307,6 @@ struct GymHeader: View {
                 }
             }
             Spacer()
-            Text("ejemplo")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Palette.textTertiary)
             if !wide {
                 Button(action: openSettings) {
                     Image(systemName: "gearshape")

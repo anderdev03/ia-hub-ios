@@ -14,11 +14,72 @@ private enum PickerMode: Identifiable {
     }
 }
 
+enum LiveSource: Identifiable {
+    case routine(Routine)
+    case resume(String)
+
+    var id: String {
+        switch self {
+        case .routine(let r): return "routine-" + r.id
+        case .resume(let id): return "resume-" + id
+        }
+    }
+}
+
 struct GymLiveView: View {
+    let source: LiveSource
+    let repository: GymRepository
+    let onClose: () -> Void
+
+    @State private var snapshot: LiveSnapshot?
+    @State private var failure: String?
+    @AppStorage("finance.appearance") private var appearance = "dark"
+
+    var body: some View {
+        ZStack {
+            FinanceBackground()
+            if let snapshot {
+                GymLiveSession(snapshot: snapshot, repository: repository, onClose: onClose)
+            } else if let failure {
+                VStack(spacing: 18) {
+                    Text(failure).font(.subheadline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                    Button("Cerrar", action: onClose).font(.system(size: 14, weight: .medium))
+                }
+                .padding(32)
+            } else {
+                ProgressView().tint(Palette.accent)
+            }
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .tint(Palette.accent)
+        .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
+        .task {
+            guard snapshot == nil else { return }
+            do {
+                switch source {
+                case .routine(let routine):
+                    snapshot = try await repository.startSession(routineId: routine.id)
+                case .resume(let id):
+                    snapshot = try await repository.liveSnapshot(sessionId: id)
+                }
+            } catch {
+                failure = "No se pudo iniciar el entrenamiento. Comprueba la conexión."
+            }
+        }
+    }
+}
+
+struct GymLiveSession: View {
+    let sessionId: String
     let repository: GymRepository
     let onClose: () -> Void
 
     @State private var live: LiveSession
+    @State private var pending: Task<Void, Never>?
+    @State private var flushTask: Task<Void, Never>?
+    @State private var dirty: [String: (exerciseId: String, setId: String)] = [:]
+    @State private var errorText: String?
+    @State private var finishing = false
     @State private var rest: RestTimer?
     @State private var picker: PickerMode?
     @State private var confirmFinish = false
@@ -27,10 +88,87 @@ struct GymLiveView: View {
     @AppStorage("finance.appearance") private var appearance = "dark"
     @Environment(\.financeWide) private var wide
 
-    init(routine: Routine, repository: GymRepository, onClose: @escaping () -> Void) {
+    init(snapshot: LiveSnapshot, repository: GymRepository, onClose: @escaping () -> Void) {
+        sessionId = snapshot.sessionId
         self.repository = repository
         self.onClose = onClose
-        _live = State(initialValue: LiveSession.start(routine: routine, now: Date()))
+        _live = State(initialValue: snapshot.session)
+    }
+
+    private func enqueue(_ work: @escaping () async -> Void) {
+        let previous = pending
+        pending = Task {
+            await previous?.value
+            await work()
+        }
+    }
+
+    private func flush() async {
+        let items = dirty
+        dirty = [:]
+        for (_, item) in items {
+            guard let exercise = live.exercises.first(where: { $0.id == item.exerciseId }),
+                  let set = exercise.sets.first(where: { $0.id == item.setId })
+            else { continue }
+            do {
+                try await repository.saveSet(setId: set.id, weightKg: set.weightKg, reps: set.reps, completed: set.completed)
+            } catch {
+                errorText = "No se pudo guardar la serie."
+            }
+        }
+    }
+
+    private func markDirty(_ exerciseId: String, _ setId: String, immediate: Bool) {
+        dirty[setId] = (exerciseId, setId)
+        flushTask?.cancel()
+        if immediate {
+            enqueue { await flush() }
+        } else {
+            flushTask = Task {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                guard !Task.isCancelled else { return }
+                enqueue { await flush() }
+            }
+        }
+    }
+
+    private func structural(_ operation: @escaping () async throws -> Void) {
+        enqueue {
+            await flush()
+            do {
+                try await operation()
+                let fresh = try await repository.liveSnapshot(sessionId: sessionId)
+                withAnimation(.easeInOut(duration: 0.2)) { live = fresh.session }
+            } catch {
+                errorText = "No se pudo aplicar el cambio."
+            }
+        }
+    }
+
+    private func finish() {
+        guard !finishing else { return }
+        finishing = true
+        Task {
+            flushTask?.cancel()
+            enqueue { await flush() }
+            await pending?.value
+            let result = live.summary(now: Date())
+            do {
+                try await repository.finishSession(id: sessionId, durationSeconds: result.durationSeconds)
+                summary = result
+            } catch {
+                errorText = "No se pudo guardar el entrenamiento. Inténtalo de nuevo."
+            }
+            finishing = false
+        }
+    }
+
+    private func discard() {
+        Task {
+            await pending?.value
+            try? await repository.discardSession(id: sessionId)
+            onClose()
+        }
     }
 
     var body: some View {
@@ -39,6 +177,13 @@ struct GymLiveView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if let errorText {
+                        Text(errorText)
+                            .font(.system(size: 12))
+                            .foregroundStyle(FinanceStyle.expense)
+                            .frame(maxWidth: .infinity)
+                            .onTapGesture { self.errorText = nil }
+                    }
                     progress
                     ForEach(live.exercises) { exercise in
                         exerciseCard(exercise)
@@ -73,20 +218,20 @@ struct GymLiveView: View {
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
         .animation(.easeInOut(duration: 0.25), value: rest != nil)
         .confirmationDialog("Terminar entrenamiento", isPresented: $confirmFinish, titleVisibility: .visible) {
-            Button("Terminar") { summary = live.summary(now: Date()) }
+            Button("Terminar") { finish() }
             Button("Seguir", role: .cancel) {}
         } message: {
             Text(live.doneSets < live.totalSets ? "Te quedan \(live.totalSets - live.doneSets) series sin hacer." : "Has completado todas las series.")
         }
-        .confirmationDialog("¿Salir sin guardar?", isPresented: $confirmExit, titleVisibility: .visible) {
-            Button("Descartar entrenamiento", role: .destructive, action: onClose)
+        .confirmationDialog("¿Salir y descartar?", isPresented: $confirmExit, titleVisibility: .visible) {
+            Button("Descartar entrenamiento", role: .destructive, action: discard)
             Button("Seguir", role: .cancel) {}
         }
         .sheet(item: $picker) { mode in
             GymExercisePicker(repository: repository) { exercise in
                 switch mode {
-                case .add: live.addExercise(exercise)
-                case .swap(let id): live.swapExercise(exerciseId: id, with: exercise)
+                case .add: structural { try await repository.addSessionExercise(sessionId: sessionId, exerciseId: exercise.id) }
+                case .swap(let id): structural { try await repository.swapSessionExercise(sessionExerciseId: id, exerciseId: exercise.id) }
                 }
                 picker = nil
             }
@@ -179,7 +324,7 @@ struct GymLiveView: View {
                 }
                 HStack {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { live.addSet(exerciseId: exercise.id) }
+                        structural { try await repository.addSet(sessionExerciseId: exercise.id) }
                     } label: {
                         Text("+ Serie").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.textSecondary)
                     }
@@ -187,7 +332,7 @@ struct GymLiveView: View {
                     Spacer()
                     if exercise.sets.count > 1, let last = exercise.sets.last {
                         Button {
-                            withAnimation(.easeInOut(duration: 0.2)) { live.removeSet(exerciseId: exercise.id, setId: last.id) }
+                            structural { try await repository.removeSet(setId: last.id) }
                         } label: {
                             Text("Quitar última").font(.system(size: 12)).foregroundStyle(Palette.textTertiary)
                         }
@@ -213,14 +358,20 @@ struct GymLiveView: View {
             numberField(
                 text: Binding(
                     get: { GymText.kg(set.weightKg) },
-                    set: { live.setValue(exerciseId: exercise.id, setId: set.id, weightKg: Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0) }
+                    set: {
+                        live.setValue(exerciseId: exercise.id, setId: set.id, weightKg: Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0)
+                        markDirty(exercise.id, set.id, immediate: false)
+                    }
                 ),
                 keyboard: .decimalPad
             )
             numberField(
                 text: Binding(
                     get: { String(set.reps) },
-                    set: { live.setValue(exerciseId: exercise.id, setId: set.id, reps: Int($0) ?? 0) }
+                    set: {
+                        live.setValue(exerciseId: exercise.id, setId: set.id, reps: Int($0) ?? 0)
+                        markDirty(exercise.id, set.id, immediate: false)
+                    }
                 ),
                 keyboard: .numberPad
             )
@@ -231,6 +382,7 @@ struct GymLiveView: View {
                         rest = RestTimer(total: seconds, now: Date())
                     }
                 }
+                markDirty(exercise.id, set.id, immediate: true)
             } label: {
                 ZStack {
                     Circle().fill(set.completed ? GymStyle.done.opacity(0.9) : Palette.soft)

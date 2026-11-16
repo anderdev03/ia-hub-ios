@@ -14,6 +14,7 @@ struct ProgressTarget: Identifiable {
 struct ProgressDetailSheet: View {
     let repository: GymRepository
     let target: ProgressTarget
+    let range: GymRange
     let today: Day
 
     @State private var detail: ProgressDetail?
@@ -46,7 +47,7 @@ struct ProgressDetailSheet: View {
         .presentationDragIndicator(.visible)
         .sheetSurface()
         .task {
-            if let value = try? await repository.progressDetail(section: target.section, id: target.row.id, today: today) {
+            if let value = try? await repository.progressDetail(section: target.section, id: target.row.id, range: range, today: today) {
                 withAnimation(.easeInOut(duration: 0.3)) { detail = value }
             } else {
                 failed = true
@@ -126,7 +127,8 @@ struct ProgressDetailSheet: View {
     }
 
     private func value(_ number: Double, _ detail: ProgressDetail) -> String {
-        "\(number.truncatingRemainder(dividingBy: 1) == 0 || number > 999 ? Int(number.rounded()).formatted() : GymText.kg(number)) kg"
+        let text = number > 999 ? GymText.thousands(Int(number.rounded())) : GymText.kg((number * 10).rounded() / 10)
+        return "\(text) \(detail.unit)"
     }
 
     private func dayText(_ key: String) -> String {

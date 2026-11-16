@@ -1,13 +1,18 @@
+import Foundation
 import FinanceKit
 
 public actor MockGymRepository: GymRepository {
     private var checks: [String: RecurringStatus] = [:]
     private var stored: [Routine]?
+    private var live: [String: LiveSession] = [:]
+    private var liveCounter = 0
 
-    public func saveRoutine(_ routine: Routine) async throws {
+    @discardableResult
+    public func saveRoutine(_ routine: Routine) async throws -> Routine {
         var list = try await routines()
         if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
         stored = list
+        return routine
     }
 
     public func deleteRoutine(id: String) async throws {
@@ -138,7 +143,7 @@ public actor MockGymRepository: GymRepository {
         }
     }
 
-    public func progress() async throws -> ProgressData {
+    public func progress(range: GymRange, today: Day) async throws -> ProgressData {
         ProgressData(
             routines: [
                 ProgressRow(id: "r1", title: "Empuje", subtitle: "14 sesiones", value: "10.640 kg", hint: "última sesión", trend: .up),
@@ -215,8 +220,8 @@ public actor MockGymRepository: GymRepository {
         )
     }
 
-    public func progressDetail(section: ProgressSection, id: String, today: Day) async throws -> ProgressDetail? {
-        guard let row = try await progress().rows(section).first(where: { $0.id == id }) else { return nil }
+    public func progressDetail(section: ProgressSection, id: String, range: GymRange, today: Day) async throws -> ProgressDetail? {
+        guard let row = try await progress(range: range, today: today).rows(section).first(where: { $0.id == id }) else { return nil }
         let all = try await sessions(today: today).reversed()
         let wanted: [GymSession]
         switch section {
@@ -234,8 +239,86 @@ public actor MockGymRepository: GymRepository {
             }
             return ProgressPoint(day: session.day, value: value)
         }
-        let unit = section == .exercises ? "kg" : "kg de volumen"
+        let unit = "kg"
         let metric = section == .exercises ? "Mejor serie" : "Volumen por sesión"
         return ProgressDetail(title: row.title, subtitle: row.subtitle, unit: unit, metric: metric, points: points)
     }
+
+    public func startSession(routineId: String?) async throws -> LiveSnapshot {
+        let routine = try await routines().first { $0.id == routineId } ?? Routine(id: "free", name: "Entrenamiento", weekdays: [], exercises: [])
+        liveCounter += 1
+        let id = "live-\(liveCounter)"
+        let session = LiveSession.start(routine: routine, now: Date())
+        live[id] = session
+        return LiveSnapshot(sessionId: id, session: session)
+    }
+
+    public func liveSnapshot(sessionId: String) async throws -> LiveSnapshot {
+        guard let session = live[sessionId] else { throw GymMockError.notFound }
+        return LiveSnapshot(sessionId: sessionId, session: session)
+    }
+
+    public func activeSession() async throws -> ActiveSession? {
+        guard let id = live.keys.sorted().last, let session = live[id] else { return nil }
+        return ActiveSession(id: id, startedAt: session.startedAt, routineName: session.routineName)
+    }
+
+    private func owner(ofSet setId: String) -> (String, Int, Int)? {
+        for (id, session) in live {
+            for (e, exercise) in session.exercises.enumerated() {
+                if let s = exercise.sets.firstIndex(where: { $0.id == setId }) { return (id, e, s) }
+            }
+        }
+        return nil
+    }
+
+    public func saveSet(setId: String, weightKg: Double, reps: Int, completed: Bool) async throws {
+        guard let (id, e, s) = owner(ofSet: setId), var session = live[id] else { throw GymMockError.notFound }
+        let exerciseId = session.exercises[e].id
+        session.setValue(exerciseId: exerciseId, setId: setId, weightKg: weightKg, reps: reps)
+        if session.exercises[e].sets[s].completed != completed { session.toggle(exerciseId: exerciseId, setId: setId) }
+        live[id] = session
+    }
+
+    public func addSet(sessionExerciseId: String) async throws {
+        for (id, var session) in live where session.exercises.contains(where: { $0.id == sessionExerciseId }) {
+            session.addSet(exerciseId: sessionExerciseId)
+            live[id] = session
+        }
+    }
+
+    public func removeSet(setId: String) async throws {
+        guard let (id, e, _) = owner(ofSet: setId), var session = live[id] else { return }
+        session.removeSet(exerciseId: session.exercises[e].id, setId: setId)
+        live[id] = session
+    }
+
+    public func addSessionExercise(sessionId: String, exerciseId: String) async throws {
+        guard var session = live[sessionId] else { throw GymMockError.notFound }
+        let item = try await catalog().first { $0.id == exerciseId }
+        let exercise = GymExercise(id: exerciseId, name: item?.name ?? "Ejercicio", category: item?.category ?? "", equipment: item?.equipment ?? "")
+        session.addExercise(exercise)
+        live[sessionId] = session
+    }
+
+    public func swapSessionExercise(sessionExerciseId: String, exerciseId: String) async throws {
+        let item = try await catalog().first { $0.id == exerciseId }
+        let exercise = GymExercise(id: exerciseId, name: item?.name ?? "Ejercicio", category: item?.category ?? "", equipment: item?.equipment ?? "")
+        for (id, var session) in live where session.exercises.contains(where: { $0.id == sessionExerciseId }) {
+            session.swapExercise(exerciseId: sessionExerciseId, with: exercise)
+            live[id] = session
+        }
+    }
+
+    public func finishSession(id: String, durationSeconds: Int) async throws {
+        live[id] = nil
+    }
+
+    public func discardSession(id: String) async throws {
+        live[id] = nil
+    }
+}
+
+public enum GymMockError: Error {
+    case notFound
 }
