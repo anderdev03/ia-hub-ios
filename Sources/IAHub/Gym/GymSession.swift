@@ -36,7 +36,7 @@ final class GymSession: ObservableObject {
     init() {
         let override = UserDefaults.standard.string(forKey: "gym.apiBase") ?? ""
         let base = URL(string: override.trimmingCharacters(in: .whitespaces)).flatMap { $0.scheme == nil ? nil : $0 } ?? GymClient.production
-        client = GymClient(baseURL: base)
+        client = GymClient(baseURL: base, bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass"))
     }
 
     var savedEmail: String { GymKeychain.loadCredentials()?.email ?? "" }

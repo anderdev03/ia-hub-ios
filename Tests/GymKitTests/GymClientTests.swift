@@ -207,6 +207,20 @@ final class GymClientTests: XCTestCase {
         let active = try await c.activeSession()
         XCTAssertNil(active)
     }
+
+    func testBypassHeaderIsSentOnLoginAndRequests() async throws {
+        let rec = Recorder()
+        let c = GymClient(
+            baseURL: URL(string: "https://example.com/api/mobile")!,
+            transport: FakeTransport(recorder: rec) { r in r.url.path.hasSuffix("/auth/login") ? json(loginJSON) : json("[]") },
+            bypassSecret: " secreto "
+        )
+        _ = try await c.login(Credentials(email: "a@b.c", password: "x"))
+        _ = try await c.routines()
+        XCTAssertEqual(rec.requests.map { $0.headers["x-vercel-protection-bypass"] }, ["secreto", "secreto"])
+        let plain = client(Recorder()) { r in r.url.path.hasSuffix("/auth/login") ? json(loginJSON) : json("[]") }
+        _ = try await plain.login(Credentials(email: "a@b.c", password: "x"))
+    }
 }
 
 final class Counter: @unchecked Sendable {

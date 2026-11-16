@@ -6,6 +6,7 @@ public actor GymClient: GymRepository {
 
     private let baseURL: URL
     private let transport: HTTPTransport
+    private let extraHeaders: [String: String]
     private var token: String?
     private var credentials: Credentials?
     private var authObserver: (@Sendable (GymAuth) -> Void)?
@@ -17,9 +18,14 @@ public actor GymClient: GymRepository {
         return d
     }()
 
-    public init(baseURL: URL = GymClient.production, transport: HTTPTransport = URLSessionTransport()) {
+    public init(baseURL: URL = GymClient.production, transport: HTTPTransport = URLSessionTransport(), bypassSecret: String? = nil) {
         self.baseURL = baseURL
         self.transport = transport
+        if let secret = bypassSecret?.trimmingCharacters(in: .whitespaces), !secret.isEmpty {
+            extraHeaders = ["x-vercel-protection-bypass": secret]
+        } else {
+            extraHeaders = [:]
+        }
     }
 
     public var isAuthenticated: Bool { token != nil }
@@ -39,7 +45,7 @@ public actor GymClient: GymRepository {
             HTTPRequest(
                 method: "POST",
                 url: url("/auth/login"),
-                headers: ["Content-Type": "application/json", "Accept": "application/json"],
+                headers: ["Content-Type": "application/json", "Accept": "application/json"].merging(extraHeaders) { current, _ in current },
                 body: body
             )
         )
@@ -295,6 +301,7 @@ public actor GymClient: GymRepository {
     private func request(_ method: String, _ path: String, _ query: [URLQueryItem], _ body: Data?) -> HTTPRequest {
         var headers = ["Accept": "application/json", "Authorization": "Bearer \(token ?? "")"]
         if body != nil { headers["Content-Type"] = "application/json" }
+        for (key, value) in extraHeaders { headers[key] = value }
         return HTTPRequest(method: method, url: url(path, query: query), headers: headers, body: body)
     }
 
