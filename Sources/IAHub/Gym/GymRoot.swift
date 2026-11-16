@@ -20,7 +20,7 @@ struct GymRoot: View {
     let webURL: URL
     let onClose: () -> Void
 
-    @StateObject private var session = GymSession()
+    @StateObject private var session = GymAuthSession()
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     var body: some View {

@@ -19,7 +19,7 @@ private enum GymKeychain {
 }
 
 @MainActor
-final class GymSession: ObservableObject {
+final class GymAuthSession: ObservableObject {
     enum State: Equatable {
         case checking
         case loggedOut
@@ -95,7 +95,7 @@ final class GymSession: ObservableObject {
 }
 
 struct GymLoginView: View {
-    @ObservedObject var session: GymSession
+    @ObservedObject var session: GymAuthSession
     let onClose: () -> Void
 
     @State private var email = ""
