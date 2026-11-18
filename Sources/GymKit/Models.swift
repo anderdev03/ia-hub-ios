@@ -6,12 +6,30 @@ public struct GymExercise: Codable, Identifiable, Equatable, Sendable {
     public let name: String
     public let category: String
     public let equipment: String
+    public let imageUrls: [String]
+    public let primaryMuscles: [String]
 
-    public init(id: String, name: String, category: String, equipment: String) {
+    public init(id: String, name: String, category: String, equipment: String, imageUrls: [String] = [], primaryMuscles: [String] = []) {
         self.id = id
         self.name = name
         self.category = category
         self.equipment = equipment
+        self.imageUrls = imageUrls
+        self.primaryMuscles = primaryMuscles
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, category, equipment, imageUrls, primaryMuscles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        category = try c.decode(String.self, forKey: .category)
+        equipment = try c.decode(String.self, forKey: .equipment)
+        imageUrls = try c.decodeIfPresent([String].self, forKey: .imageUrls) ?? []
+        primaryMuscles = try c.decodeIfPresent([String].self, forKey: .primaryMuscles) ?? []
     }
 }
 

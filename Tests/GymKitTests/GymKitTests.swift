@@ -215,4 +215,31 @@ final class GymKitTests: XCTestCase {
         XCTAssertEqual(flat.changePercent, 10)
         XCTAssertEqual(flat.trend, .up)
     }
+
+    func testExerciseImageHelpers() {
+        let gif = "https://cdn.example.com/abs/air-bike.gif"
+        XCTAssertTrue(ExerciseImage.isGif(gif))
+        XCTAssertEqual(ExerciseImage.thumb(gif), "https://cdn.example.com/abs/air-bike.thumb.webp")
+        XCTAssertEqual(ExerciseImage.thumb("https://x/y.jpg"), "https://x/y.jpg")
+        XCTAssertFalse(ExerciseImage.isGif("https://x/y.jpg"))
+    }
+
+    func testMuscleRegions() {
+        XCTAssertEqual(MuscleMap.regions(muscles: ["Pecho", "Tríceps", "Pecho"], category: "hombros"), ["chest", "triceps"])
+        XCTAssertEqual(MuscleMap.regions(muscles: [], category: "espalda"), ["lats", "midback", "traps"])
+        XCTAssertEqual(MuscleMap.regions(muscles: ["Desconocido"], category: "core"), ["abs"])
+        XCTAssertEqual(MuscleMap.regions(muscles: [], category: nil), [])
+    }
+
+    func testExerciseDecodesWithoutImages() throws {
+        let json = #"{"id":"e1","name":"Press","category":"pecho","equipment":"barra"}"#
+        let ex = try JSONDecoder().decode(GymExercise.self, from: Data(json.utf8))
+        XCTAssertEqual(ex.imageUrls, [])
+        let withImages = #"{"id":"e1","name":"Press","category":"pecho","equipment":"barra","image_urls":["a.gif"],"primary_muscles":["Pecho"]}"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let full = try decoder.decode(GymExercise.self, from: Data(withImages.utf8))
+        XCTAssertEqual(full.imageUrls, ["a.gif"])
+        XCTAssertEqual(full.primaryMuscles, ["Pecho"])
+    }
 }

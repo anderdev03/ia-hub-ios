@@ -285,7 +285,9 @@ struct GymLiveSession: View {
 
     private func exerciseCard(_ exercise: LiveExercise) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 12) {
+                ExerciseImageView(urls: exercise.exercise.imageUrls, muscles: exercise.exercise.primaryMuscles, category: exercise.exercise.category, thumb: true)
+                    .frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(exercise.exercise.name)
                         .font(.system(size: 16, weight: .semibold))

@@ -85,6 +85,7 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] Detalle de progreso por rutina, músculo y ejercicio: último, mejor y cambio, gráfica de línea con área y lista de sesiones (datos de ejemplo).
 - [ ] Pendiente de Gym nativo: modo tarjetas de la sesión, aviso de sesión activa y sincronización entre dispositivos (necesitan API).
 - [x] API de Gym implementada en `finance-app` (rama `feat/gym-mobile-api`, aún sin desplegar). Cliente real `GymClient` con login y token en el Keychain (cuentas `gym.credentials` y `gym.session`), reintento tras 401, rutinas, recurrentes, sesiones, progreso y catálogo desde el servidor, y sesión en vivo guardada en el servidor (series con guardado diferido, terminar, descartar y continuar una sesión en curso). Campo de servidor en Ajustes de Gym para apuntar a un preview.
+- [x] Imágenes de ejercicios: GIFs de ExerciseGymGifsDB (miniatura WebP en listas, GIF animado en el detalle) y silueta propia (`MuscleFigureView`, dibujada igual que en la web) como respaldo; en catálogo, detalle, líneas de rutina y sesión en vivo. Requiere que la web enlace los GIFs (`pnpm --filter @gym/app link:gifs`) y la API devuelva `image_urls`.
 - [ ] Pendiente: probar contra el servidor desplegado, quitar "gym beta" del Hub cuando la API esté en producción, sincronización entre dispositivos y descanso/pausa compartidos (polling), aviso de sesión activa en Inicio.
 - [ ] Sustituir `MockGymRepository` por el cliente real cuando exista la API; después sesión en vivo, progreso y ejercicios.
 

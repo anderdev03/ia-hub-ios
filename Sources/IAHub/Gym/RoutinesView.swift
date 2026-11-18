@@ -326,10 +326,8 @@ struct RoutineDetailView: View {
 
     private func lineRow(_ index: Int, _ line: RoutineExercise) -> some View {
         HStack(spacing: 12) {
-            Text("\(index + 1)")
-                .font(.caption.weight(.bold))
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(Palette.soft))
+            ExerciseImageView(urls: line.exercise.imageUrls, muscles: line.exercise.primaryMuscles, category: line.exercise.category, thumb: true)
+                .frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text(line.exercise.name).font(.subheadline.weight(.medium))
                 Text("\(line.sets) × \(line.reps) · descanso \(line.restSeconds)s")

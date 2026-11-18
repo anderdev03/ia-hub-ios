@@ -72,6 +72,8 @@ struct ExerciseRefDTO: Decodable, Sendable {
     let name: String
     let category: String
     let equipment: String
+    let imageUrls: [String]?
+    let primaryMuscles: [String]?
 }
 
 struct SessionRowDTO: Decodable, Sendable {
@@ -301,7 +303,8 @@ public enum GymMapping {
             primaryMuscle: c.primaryMuscles?.first ?? "",
             level: c.level ?? "",
             kind: c.kind ?? "",
-            imageUrls: c.imageUrls ?? []
+            imageUrls: c.imageUrls ?? [],
+            primaryMuscles: c.primaryMuscles ?? []
         )
     }
 }
@@ -326,7 +329,14 @@ extension GymMapping {
             }
             return LiveExercise(
                 id: ex.id,
-                exercise: GymExercise(id: ex.exercise.id ?? ex.exerciseId, name: ex.exercise.name, category: ex.exercise.category, equipment: ex.exercise.equipment),
+                exercise: GymExercise(
+                    id: ex.exercise.id ?? ex.exerciseId,
+                    name: ex.exercise.name,
+                    category: ex.exercise.category,
+                    equipment: ex.exercise.equipment,
+                    imageUrls: ex.exercise.imageUrls ?? [],
+                    primaryMuscles: ex.exercise.primaryMuscles ?? []
+                ),
                 restSeconds: ex.restSeconds ?? 90,
                 sets: sets,
                 previous: best > 0 ? "Mejor · \(GymText.kg(best)) kg" : nil,

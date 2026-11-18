@@ -418,20 +418,31 @@ struct GymExercisesView: View {
                         Haptics.tap()
                         detail = item
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name)
-                                .font(.system(size: 14, weight: .medium))
-                                .multilineTextAlignment(.leading)
-                                .lineLimit(2)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text([item.equipment, item.primaryMuscle].joined(separator: " · "))
-                                .font(.system(size: 11))
-                                .foregroundStyle(Palette.textSecondary)
-                                .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            ExerciseImageView(
+                                urls: item.imageUrls,
+                                muscles: item.primaryMuscles.isEmpty ? [item.primaryMuscle] : item.primaryMuscles,
+                                category: item.category,
+                                thumb: true
+                            )
+                            .aspectRatio(3 / 2, contentMode: .fit)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.name)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text([item.equipment, item.primaryMuscle].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Palette.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 4)
+                            .padding(.bottom, 4)
                         }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.soft))
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.soft))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -462,6 +473,12 @@ struct ExerciseDetailSheet: View {
 
     var body: some View {
         FormSheet {
+            ExerciseImageView(
+                urls: item.imageUrls,
+                muscles: item.primaryMuscles.isEmpty ? [item.primaryMuscle] : item.primaryMuscles,
+                category: item.category
+            )
+            .frame(height: 220)
             VStack(spacing: 6) {
                 Text(item.name).font(Typeface.serif(22, weight: .semibold)).multilineTextAlignment(.center)
                 Text(CatalogFilter.label(item.category)).font(.caption).foregroundStyle(Palette.textSecondary)
