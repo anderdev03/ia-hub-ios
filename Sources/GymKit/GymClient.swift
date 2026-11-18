@@ -316,8 +316,15 @@ public actor GymClient: GymRepository {
 
     private func check(_ response: HTTPResponse) throws {
         guard !(200..<300).contains(response.status) else { return }
-        let message = (try? JSONSerialization.jsonObject(with: response.data) as? [String: Any])?["error"] as? String ?? ""
+        let object = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any]
+        let message = object?["error"] as? String ?? ""
+        if response.status == 401, object?["protection"] != nil {
+            throw FinanceError.unauthorized("El servidor está protegido por Vercel: revisa el secreto de bypass.")
+        }
         if response.status == 401 { throw FinanceError.unauthorized(message) }
+        if response.status == 404, message.isEmpty {
+            throw FinanceError.http(404, "No se encontró la API de Gym en ese servidor. La dirección debe terminar en /api/mobile.")
+        }
         throw FinanceError.http(response.status, message.isEmpty ? "Error \(response.status)" : message)
     }
 

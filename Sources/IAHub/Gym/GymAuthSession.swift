@@ -30,13 +30,22 @@ final class GymAuthSession: ObservableObject {
     @Published var loginError: String?
     @Published private(set) var isWorking = false
 
-    let client: GymClient
+    private(set) var client: GymClient
     private var restored = false
 
     init() {
+        client = GymAuthSession.makeClient()
+    }
+
+    private static func makeClient() -> GymClient {
         let override = UserDefaults.standard.string(forKey: "gym.apiBase") ?? ""
         let base = URL(string: override.trimmingCharacters(in: .whitespaces)).flatMap { $0.scheme == nil ? nil : $0 } ?? GymClient.production
-        client = GymClient(baseURL: base, bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass"))
+        return GymClient(baseURL: base, bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass"))
+    }
+
+    private func rebuildClient() async {
+        client = GymAuthSession.makeClient()
+        await client.setAuthObserver { auth in GymKeychain.saveAuth(auth) }
     }
 
     var savedEmail: String { GymKeychain.loadCredentials()?.email ?? "" }
@@ -75,6 +84,7 @@ final class GymAuthSession: ObservableObject {
         isWorking = true
         loginError = nil
         defer { isWorking = false }
+        await rebuildClient()
         do {
             let auth = try await client.login(creds)
             GymKeychain.saveCredentials(creds)
@@ -100,6 +110,9 @@ struct GymLoginView: View {
 
     @State private var email = ""
     @State private var password = ""
+    @State private var showServer = false
+    @AppStorage("gym.apiBase") private var apiBase = ""
+    @AppStorage("gym.bypass") private var bypass = ""
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -153,15 +166,38 @@ struct GymLoginView: View {
                     saving: session.isWorking,
                     action: submit
                 )
-                Button("Volver al Hub", action: onClose)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.textTertiary)
+                VStack(spacing: 12) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showServer.toggle() }
+                    } label: {
+                        Text(showServer ? "Ocultar servidor de pruebas" : "Servidor de pruebas")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    if showServer {
+                        VStack(spacing: 6) {
+                            UnderlineField(placeholder: "https://…/api/mobile", text: $apiBase, keyboard: .URL)
+                            UnderlineField(placeholder: "Secreto de bypass de Vercel", text: $bypass)
+                            Text("Vacío usa el servidor de producción.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Palette.textTertiary)
+                        }
+                        .transition(.opacity)
+                    }
+                    Button("Volver al Hub", action: onClose)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.textTertiary)
+                }
                 Spacer()
             }
             .padding(.horizontal, 32)
             .frame(maxWidth: 420)
         }
-        .onAppear { if email.isEmpty { email = session.savedEmail } }
+        .onAppear {
+            if email.isEmpty { email = session.savedEmail }
+            if !apiBase.isEmpty || !bypass.isEmpty { showServer = true }
+        }
     }
 
     private func submit() {

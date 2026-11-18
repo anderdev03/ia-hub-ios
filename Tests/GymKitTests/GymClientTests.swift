@@ -221,6 +221,30 @@ final class GymClientTests: XCTestCase {
         let plain = client(Recorder()) { r in r.url.path.hasSuffix("/auth/login") ? json(loginJSON) : json("[]") }
         _ = try await plain.login(Credentials(email: "a@b.c", password: "x"))
     }
+
+    func testClearErrorsForProtectedAndMissingServer() async throws {
+        let protected = client(Recorder()) { _ in json(#"{"protection":{"vercel_auth_enabled":true}}"#, status: 401) }
+        do {
+            _ = try await protected.login(Credentials(email: "a@b.c", password: "x"))
+            XCTFail("debería fallar")
+        } catch {
+            XCTAssertEqual((error as? FinanceError)?.errorDescription, "El servidor está protegido por Vercel: revisa el secreto de bypass.")
+        }
+        let missing = client(Recorder()) { _ in HTTPResponse(status: 404, data: Data("<html>not found</html>".utf8)) }
+        do {
+            _ = try await missing.login(Credentials(email: "a@b.c", password: "x"))
+            XCTFail("debería fallar")
+        } catch {
+            XCTAssertTrue((error as? FinanceError)?.errorDescription?.contains("/api/mobile") == true)
+        }
+        let wrong = client(Recorder()) { _ in json(#"{"error":"Credenciales no válidas"}"#, status: 401) }
+        do {
+            _ = try await wrong.login(Credentials(email: "a@b.c", password: "x"))
+            XCTFail("debería fallar")
+        } catch {
+            XCTAssertEqual((error as? FinanceError)?.errorDescription, "Credenciales no válidas")
+        }
+    }
 }
 
 final class Counter: @unchecked Sendable {
