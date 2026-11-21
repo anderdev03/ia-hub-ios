@@ -52,6 +52,9 @@ struct ActivityHeatmap: View {
 
     private let rowLabelWidth: CGFloat = 12
     private let labelsHeight: CGFloat = 14
+    private let columnSpacing: CGFloat = 6
+    private let compactCell: CGFloat = 16
+    private let wideBreakpoint: CGFloat = 1000
 
     init(repository: GymRepository, home: GymHome, today: Day, onOpenDay: @escaping (String) -> Void) {
         _model = StateObject(wrappedValue: GymActivityModel(repository: repository, currentYear: today.year))
@@ -69,10 +72,12 @@ struct ActivityHeatmap: View {
         return ActivityGrid.build(year: model.year, today: today, activity: items)
     }
 
-    private var gap: CGFloat { width > 600 ? 3 : 2 }
+    private var gap: CGFloat { 3 }
+    private var isWide: Bool { width >= wideBreakpoint }
 
     private func cellSize(_ weeks: Int) -> CGFloat {
-        let available = width - rowLabelWidth - 6 - gap * CGFloat(weeks - 1)
+        guard isWide else { return compactCell }
+        let available = width - rowLabelWidth - columnSpacing - gap * CGFloat(weeks - 1)
         return max(0, available / CGFloat(weeks))
     }
 
@@ -168,50 +173,85 @@ struct ActivityHeatmap: View {
         let cell = cellSize(weeks)
         let step = cell + gap
         let height = labelsHeight + 7 * cell + 6 * gap
-        return Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: width > 0 ? height : 0)
-            .background(GeometryReader { proxy in
-                Color.clear.preference(key: ActivityWidthKey.self, value: proxy.size.width)
-            })
-            .onPreferenceChange(ActivityWidthKey.self) { width = $0 }
-            .overlay(alignment: .topLeading) {
-                if width > 0 {
-                    Canvas { context, size in
-                        draw(&context, size: size, grid: grid, cell: cell, step: step)
+        let gridWidth = CGFloat(weeks) * cell + CGFloat(weeks - 1) * gap
+        let anchorEnd = grid.isCurrent
+        return VStack(spacing: 0) {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 0)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: ActivityWidthKey.self, value: proxy.size.width)
+                })
+                .onPreferenceChange(ActivityWidthKey.self) { width = $0 }
+            if width > 0 {
+                HStack(alignment: .top, spacing: columnSpacing) {
+                    Canvas { context, _ in
+                        drawRowLabels(&context, cell: cell, step: step)
                     }
-                    .frame(width: width, height: height)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        SpatialTapGesture().onEnded { value in
-                            tap(value.location, grid: grid, step: step)
+                    .frame(width: rowLabelWidth, height: height)
+                    .accessibilityHidden(true)
+                    if isWide {
+                        gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
+                    } else {
+                        ScrollViewReader { proxy in
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
+                                    .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).id("heat-start") }
+                                    .overlay(alignment: .topTrailing) { Color.clear.frame(width: 1, height: 1).id("heat-end") }
+                            }
+                            .onAppear { scroll(proxy, end: anchorEnd) }
+                            .onChange(of: model.year) { _ in scroll(proxy, end: anchorEnd) }
+                            .onChange(of: width) { _ in scroll(proxy, end: anchorEnd) }
                         }
-                    )
-                    .accessibilityElement()
-                    .accessibilityLabel(grid.isCurrent ? "Mapa de actividad del último año" : "Mapa de actividad de \(grid.year)")
-                    .accessibilityValue(grid.summary)
+                        .frame(height: height)
+                    }
                 }
             }
+        }
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, end: Bool) {
+        DispatchQueue.main.async {
+            proxy.scrollTo(end ? "heat-end" : "heat-start", anchor: end ? .trailing : .leading)
+        }
+    }
+
+    private func gridCanvas(_ grid: ActivityGrid, cell: CGFloat, step: CGFloat, width: CGFloat, height: CGFloat) -> some View {
+        Canvas { context, size in
+            draw(&context, size: size, grid: grid, cell: cell, step: step)
+        }
+        .frame(width: width, height: height)
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture().onEnded { value in
+                tap(value.location, grid: grid, step: step)
+            }
+        )
+        .accessibilityElement()
+        .accessibilityLabel(grid.isCurrent ? "Mapa de actividad del último año" : "Mapa de actividad de \(grid.year)")
+        .accessibilityValue(grid.summary)
+    }
+
+    private func drawRowLabels(_ context: inout GraphicsContext, cell: CGFloat, step: CGFloat) {
+        for (index, label) in ActivityGrid.rowLabels.enumerated() where !label.isEmpty {
+            let text = context.resolve(Text(label).font(.system(size: 9)).foregroundColor(Palette.textTertiary))
+            context.draw(text, at: CGPoint(x: 0, y: labelsHeight + CGFloat(index) * step + cell / 2), anchor: .leading)
+        }
     }
 
     private func draw(_ context: inout GraphicsContext, size: CGSize, grid: ActivityGrid, cell: CGFloat, step: CGFloat) {
-        let originX = rowLabelWidth + 6
         let labelColor = Palette.textTertiary
-        for (index, label) in ActivityGrid.rowLabels.enumerated() where !label.isEmpty {
-            let text = context.resolve(Text(label).font(.system(size: 9)).foregroundColor(labelColor))
-            context.draw(text, at: CGPoint(x: 0, y: labelsHeight + CGFloat(index) * step + cell / 2), anchor: .leading)
-        }
         for (index, label) in grid.monthLabels.enumerated() where !label.isEmpty {
-            let text = context.resolve(Text(label).font(.system(size: 9)).foregroundColor(labelColor))
+            let text = context.resolve(Text(label).font(.system(size: 10)).foregroundColor(labelColor))
             let textWidth = text.measure(in: size).width
-            let x = min(originX + CGFloat(index) * step, size.width - textWidth)
+            let x = min(CGFloat(index) * step, size.width - textWidth)
             context.draw(text, at: CGPoint(x: x, y: labelsHeight / 2), anchor: .leading)
         }
         let radius = min(3, cell * 0.25)
         for (w, week) in grid.weeks.enumerated() {
             for (d, item) in week.enumerated() {
                 guard let item else { continue }
-                let rect = CGRect(x: originX + CGFloat(w) * step, y: labelsHeight + CGFloat(d) * step, width: cell, height: cell)
+                let rect = CGRect(x: CGFloat(w) * step, y: labelsHeight + CGFloat(d) * step, width: cell, height: cell)
                 let path = Path(roundedRect: rect, cornerRadius: radius)
                 context.fill(path, with: .color(level(item.level)))
                 if item.day == selected {
@@ -224,9 +264,8 @@ struct ActivityHeatmap: View {
     }
 
     private func tap(_ point: CGPoint, grid: ActivityGrid, step: CGFloat) {
-        let originX = rowLabelWidth + 6
         guard let hit = ActivityGrid.cellIndex(
-            x: Double(point.x - originX),
+            x: Double(point.x),
             y: Double(point.y - labelsHeight),
             cell: Double(step),
             gap: 0,

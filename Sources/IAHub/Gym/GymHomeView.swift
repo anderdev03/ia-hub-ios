@@ -105,13 +105,18 @@ struct GymHomeView: View {
                             GymRecurringCard(home: home, todayIndex: model.today.weekdayMondayFirst) { checking = $0 }
                                 .staggerIn(1)
                             VolumeSection(weeks: home.weeklyVolume).staggerIn(2)
-                            ActivityHeatmap(repository: repository, home: home, today: model.today) { openHeatmapDay($0) }
-                                .padding(.horizontal, 12)
-                                .staggerIn(3)
-                            HighlightsSection(records: home.records, today: model.today.key).staggerIn(4)
                         }
                         .frame(maxWidth: 720)
                         .frame(maxWidth: .infinity)
+                        ActivityHeatmap(repository: repository, home: home, today: model.today) { openHeatmapDay($0) }
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: 1280)
+                            .frame(maxWidth: .infinity)
+                            .staggerIn(3)
+                        HighlightsSection(records: home.records, today: model.today.key)
+                            .staggerIn(4)
+                            .frame(maxWidth: 720)
+                            .frame(maxWidth: .infinity)
                     } else if let message = model.errorMessage {
                         Text(message).font(.subheadline).padding(20).glassCard()
                     } else {
