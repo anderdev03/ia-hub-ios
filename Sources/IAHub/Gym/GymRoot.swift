@@ -11,6 +11,7 @@ enum GymStyle {
     static let overdue = Palette.rose
     static let record = Palette.orange
     static let skipped = Palette.textTertiary
+    static let streak = Color(light: 0x7D4C2F, dark: 0xB8795A)
 }
 
 private let gymNames = ["Inicio", "Rutinas", "Histórico", "Progreso", "Ejercicios"]

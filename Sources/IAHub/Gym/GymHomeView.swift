@@ -33,6 +33,17 @@ final class GymHomeModel: ObservableObject {
         }
     }
 
+    func calendarSessions(on day: String) -> [CalendarSession] {
+        (home?.calendar ?? []).filter { $0.day.hasPrefix(day) }
+    }
+
+    func sessions(on day: String) async -> [CalendarSession] {
+        let local = calendarSessions(on: day)
+        if !local.isEmpty { return local }
+        guard let all = try? await repository.sessions(today: today) else { return [] }
+        return all.filter { $0.day.hasPrefix(day) }.map { CalendarSession(id: $0.id, day: $0.day, routineName: $0.routineName) }
+    }
+
     func setCheck(_ item: GymRecurringItem, status: RecurringStatus?) async -> Bool {
         do {
             try await repository.setCheck(routineId: item.routineId, weekday: item.weekday, status: status)
@@ -49,6 +60,7 @@ struct GymHomeView: View {
     @StateObject private var model: GymHomeModel
     @State private var checking: GymRecurringItem?
     @State private var dayPick: PickedID?
+    @State private var daySessions: [CalendarSession] = []
     @State private var sessionPick: PickedID?
     @Environment(\.financeWide) private var wide
     let repository: GymRepository
@@ -67,6 +79,20 @@ struct GymHomeView: View {
         return "\(names[day.weekdayMondayFirst]), \(day.day) de \(months[day.month - 1])"
     }
 
+    private func openCalendarDay(_ key: String) {
+        daySessions = model.calendarSessions(on: key)
+        dayPick = PickedID(id: key)
+    }
+
+    private func openHeatmapDay(_ key: String) {
+        Task {
+            let found = await model.sessions(on: key)
+            guard !found.isEmpty else { return }
+            daySessions = found
+            dayPick = PickedID(id: key)
+        }
+    }
+
     var body: some View {
         ZStack {
             FinanceBackground()
@@ -74,12 +100,15 @@ struct GymHomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     GymHeader(title: "Hey there", subtitle: wide ? dateLabel : nil, onClose: onClose)
                     if let home = model.home {
-                        WeekCalendarCard(sessions: home.calendar, today: model.today) { dayPick = PickedID(id: $0) }.staggerIn(0)
+                        WeekCalendarCard(sessions: home.calendar, today: model.today) { openCalendarDay($0) }.staggerIn(0)
                         VStack(alignment: .leading, spacing: 26) {
                             GymRecurringCard(home: home, todayIndex: model.today.weekdayMondayFirst) { checking = $0 }
                                 .staggerIn(1)
                             VolumeSection(weeks: home.weeklyVolume).staggerIn(2)
-                            HighlightsSection(streak: home.streak, records: home.records, today: model.today.key).staggerIn(3)
+                            ActivityHeatmap(repository: repository, home: home, today: model.today) { openHeatmapDay($0) }
+                                .padding(.horizontal, 12)
+                                .staggerIn(3)
+                            HighlightsSection(records: home.records, today: model.today.key).staggerIn(4)
                         }
                         .frame(maxWidth: 720)
                         .frame(maxWidth: .infinity)
@@ -102,7 +131,7 @@ struct GymHomeView: View {
             DaySessionsSheet(
                 repository: repository,
                 day: pick.id,
-                sessions: (model.home?.calendar ?? []).filter { $0.day.hasPrefix(pick.id) },
+                sessions: daySessions,
                 today: model.today
             ) { id in
                 dayPick = nil
@@ -378,24 +407,11 @@ struct VolumeSection: View {
 }
 
 struct HighlightsSection: View {
-    let streak: Int
     let records: [RecordItem]
     let today: String
 
     var body: some View {
         VStack(spacing: 24) {
-            VStack(spacing: 4) {
-                CaptionLabel(text: "Racha")
-                HStack(spacing: 6) {
-                    Image(systemName: "flame")
-                        .font(.system(size: 18, weight: .light))
-                        .foregroundStyle(streak > 0 ? GymStyle.accent : Palette.textTertiary)
-                    Text("\(streak)").font(.system(size: 26, weight: .bold)).monospacedDigit()
-                }
-                Text(streak == 0 ? "Completa la semana para empezar una racha" : (streak == 1 ? "semana seguida completa" : "semanas seguidas completas"))
-                    .font(.caption)
-                    .foregroundStyle(Palette.textSecondary)
-            }
             if !records.isEmpty {
                 VStack(spacing: 8) {
                     CaptionLabel(text: "Récords recientes")
