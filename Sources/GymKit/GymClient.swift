@@ -67,6 +67,10 @@ public actor GymClient: GymRepository {
         try await get("/home")
     }
 
+    public func activity(year: Int) async throws -> GymActivityYear {
+        try await get("/activity", query: [URLQueryItem(name: "year", value: String(year))])
+    }
+
     public func routines() async throws -> [Routine] {
         try await get("/routines")
     }

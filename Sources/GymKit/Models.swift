@@ -179,19 +179,44 @@ public struct GymHome: Codable, Equatable, Sendable {
     public let weeklyVolume: [WeekVolume]
     public let streak: Int
     public let records: [RecordItem]
+    public let activityFrom: String?
+    public let activity: [GymActivityDay]
+    public let activityYears: [Int]
 
     public init(
         calendar: [CalendarSession],
         recurring: [GymRecurringItem],
         weeklyVolume: [WeekVolume],
         streak: Int,
-        records: [RecordItem]
+        records: [RecordItem],
+        activityFrom: String? = nil,
+        activity: [GymActivityDay] = [],
+        activityYears: [Int] = []
     ) {
         self.calendar = calendar
         self.recurring = recurring
         self.weeklyVolume = weeklyVolume
         self.streak = streak
         self.records = records
+        self.activityFrom = activityFrom
+        self.activity = activity
+        self.activityYears = activityYears
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case calendar, recurring, weeklyVolume, streak, records, activityFrom, activity, activityYears
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        calendar = try c.decode([CalendarSession].self, forKey: .calendar)
+        recurring = try c.decode([GymRecurringItem].self, forKey: .recurring)
+        weeklyVolume = try c.decode([WeekVolume].self, forKey: .weeklyVolume)
+        streak = try c.decode(Int.self, forKey: .streak)
+        records = try c.decode([RecordItem].self, forKey: .records)
+        activityFrom = try c.decodeIfPresent(String.self, forKey: .activityFrom)
+        activity = try c.decodeIfPresent([GymActivityDay].self, forKey: .activity) ?? []
+        activityYears = try c.decodeIfPresent([Int].self, forKey: .activityYears) ?? []
     }
 
     public var recurringDone: Int { recurring.filter { $0.status == .done }.count }
@@ -207,6 +232,7 @@ public protocol GymRepository: Sendable {
     func deleteRoutine(id: String) async throws
     func sessions(today: Day) async throws -> [GymSession]
     func sessionDetail(id: String, today: Day) async throws -> SessionDetail?
+    func activity(year: Int) async throws -> GymActivityYear
     func progress(range: GymRange, today: Day) async throws -> ProgressData
     func progressDetail(section: ProgressSection, id: String, range: GymRange, today: Day) async throws -> ProgressDetail?
     func catalog() async throws -> [CatalogExercise]

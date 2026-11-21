@@ -120,7 +120,38 @@ public actor MockGymRepository: GymRepository {
             RecordItem(id: "p3", exercise: "Remo con barra", weightKg: 72.5, reps: 8, day: today.adding(days: -11).key),
         ]
 
-        return GymHome(calendar: calendar, recurring: recurring, weeklyVolume: weeklyVolume, streak: 4, records: records)
+        let rolling = ActivityGrid.monday(of: today).adding(days: -7 * (ActivityGrid.rollingWeeks - 1))
+        let all = Self.sampleActivity(today: today)
+        let years = Set(all.compactMap { Int($0.day.prefix(4)) }).sorted(by: >)
+        return GymHome(
+            calendar: calendar,
+            recurring: recurring,
+            weeklyVolume: weeklyVolume,
+            streak: 4,
+            records: records,
+            activityFrom: rolling.key,
+            activity: all.filter { $0.day >= rolling.key },
+            activityYears: years
+        )
+    }
+
+    public func activity(year: Int) async throws -> GymActivityYear {
+        guard (2000...2100).contains(year) else { throw FinanceError.http(400, "Año no válido") }
+        let items = Self.sampleActivity(today: Day.today()).filter { $0.day.hasPrefix("\(year)-") }
+        return GymActivityYear(year: year, activityFrom: "\(year)-01-01", activityTo: "\(year)-12-31", activity: items)
+    }
+
+    static func sampleActivity(today: Day) -> [GymActivityDay] {
+        let items: [GymActivityDay] = (0..<800).compactMap { back in
+            let day = today.adding(days: -back)
+            let seed = (day.ordinal * 7919 + 13) % 11
+            let weekday = day.weekdayMondayFirst
+            guard weekday != 5, weekday != 6 || seed < 3, seed < 6 else { return nil }
+            let level = 1 + (seed + weekday) % 4
+            let sets = 8 + level * 3
+            return GymActivityDay(day: day.key, sessions: 1, sets: sets, volumeKg: Double(sets) * 410, level: level)
+        }
+        return items.reversed()
     }
 
     public func sessions(today: Day) async throws -> [GymSession] {
