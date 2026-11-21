@@ -175,39 +175,40 @@ struct ActivityHeatmap: View {
         let height = labelsHeight + 7 * cell + 6 * gap
         let gridWidth = CGFloat(weeks) * cell + CGFloat(weeks - 1) * gap
         let anchorEnd = grid.isCurrent
-        return VStack(spacing: 0) {
-            Color.clear
-                .frame(maxWidth: .infinity)
-                .frame(height: 0)
-                .background(GeometryReader { proxy in
-                    Color.clear.preference(key: ActivityWidthKey.self, value: proxy.size.width)
-                })
-                .onPreferenceChange(ActivityWidthKey.self) { width = $0 }
-            if width > 0 {
-                HStack(alignment: .top, spacing: columnSpacing) {
-                    Canvas { context, _ in
-                        drawRowLabels(&context, cell: cell, step: step)
-                    }
-                    .frame(width: rowLabelWidth, height: height)
-                    .accessibilityHidden(true)
-                    if isWide {
-                        gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
-                    } else {
-                        ScrollViewReader { proxy in
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
-                                    .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).id("heat-start") }
-                                    .overlay(alignment: .topTrailing) { Color.clear.frame(width: 1, height: 1).id("heat-end") }
-                            }
-                            .onAppear { scroll(proxy, end: anchorEnd) }
-                            .onChange(of: model.year) { _ in scroll(proxy, end: anchorEnd) }
-                            .onChange(of: width) { _ in scroll(proxy, end: anchorEnd) }
+        return Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: width > 0 ? height : 0)
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: ActivityWidthKey.self, value: proxy.size.width)
+            })
+            .onPreferenceChange(ActivityWidthKey.self) { width = $0 }
+            .overlay(alignment: .topLeading) {
+                if width > 0 {
+                    HStack(alignment: .top, spacing: columnSpacing) {
+                        Canvas { context, _ in
+                            drawRowLabels(&context, cell: cell, step: step)
                         }
-                        .frame(height: height)
+                        .frame(width: rowLabelWidth, height: height)
+                        .accessibilityHidden(true)
+                        if isWide {
+                            gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
+                        } else {
+                            ScrollViewReader { proxy in
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    gridCanvas(grid, cell: cell, step: step, width: gridWidth, height: height)
+                                        .overlay(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).id("heat-start") }
+                                        .overlay(alignment: .topTrailing) { Color.clear.frame(width: 1, height: 1).id("heat-end") }
+                                }
+                                .onAppear { scroll(proxy, end: anchorEnd) }
+                                .onChange(of: model.year) { _ in scroll(proxy, end: anchorEnd) }
+                                .onChange(of: width) { _ in scroll(proxy, end: anchorEnd) }
+                            }
+                            .frame(height: height)
+                        }
                     }
+                    .frame(width: width, alignment: .leading)
                 }
             }
-        }
     }
 
     private func scroll(_ proxy: ScrollViewProxy, end: Bool) {
