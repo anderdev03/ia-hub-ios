@@ -42,6 +42,7 @@ struct GymRoot: View {
                     onClose: onClose,
                     onLogout: { Task { await session.logout() } }
                 )
+                .environment(\.gymUserName, user.name)
                 .id(user.id)
             }
         }
@@ -274,7 +275,16 @@ private struct GymSettingsKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+private struct GymUserNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
 extension EnvironmentValues {
+    var gymUserName: String? {
+        get { self[GymUserNameKey.self] }
+        set { self[GymUserNameKey.self] = newValue }
+    }
+
     var gymOpenSettings: () -> Void {
         get { self[GymSettingsKey.self] }
         set { self[GymSettingsKey.self] = newValue }

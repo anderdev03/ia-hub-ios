@@ -8,6 +8,7 @@ private let shortWeekdays = ["L", "M", "X", "J", "V", "S", "D"]
 final class RoutinesModel: ObservableObject {
     @Published private(set) var routines: [Routine] = []
     @Published private(set) var loaded = false
+    @Published private(set) var failed = false
 
     private let repository: GymRepository
 
@@ -16,7 +17,12 @@ final class RoutinesModel: ObservableObject {
     }
 
     func load() async {
-        routines = (try? await repository.routines()) ?? []
+        do {
+            routines = try await repository.routines()
+            failed = false
+        } catch {
+            if routines.isEmpty { failed = true }
+        }
         loaded = true
     }
 }
@@ -45,7 +51,9 @@ struct RoutinesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         GymHeader(title: "Rutinas", subtitle: nil, onClose: onClose)
-                        if model.loaded && model.routines.isEmpty {
+                        if model.failed && model.routines.isEmpty {
+                            Text("No se pudieron cargar las rutinas.").font(.subheadline).padding(20).glassCard()
+                        } else if model.loaded && model.routines.isEmpty {
                             Text("Todavía no hay rutinas.").font(.subheadline).foregroundStyle(Palette.textSecondary)
                         }
                         Button {
@@ -80,6 +88,7 @@ struct RoutinesView: View {
                     .padding(.bottom, 40)
                     .pageColumn()
                 }
+                .refreshable { await model.load() }
             }
             .toolbar(.hidden, for: .navigationBar)
         }

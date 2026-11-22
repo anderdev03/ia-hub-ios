@@ -58,6 +58,7 @@ final class GymHomeModel: ObservableObject {
 
 struct GymHomeView: View {
     @StateObject private var model: GymHomeModel
+    @Environment(\.gymUserName) private var userName
     @State private var checking: GymRecurringItem?
     @State private var dayPick: PickedID?
     @State private var daySessions: [CalendarSession] = []
@@ -98,7 +99,7 @@ struct GymHomeView: View {
             FinanceBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    GymHeader(title: "Hey there", subtitle: wide ? dateLabel : nil, onClose: onClose)
+                    GymHeader(title: GymGreeting.title(name: userName), subtitle: wide ? dateLabel : nil, onClose: onClose)
                     if let home = model.home {
                         WeekCalendarCard(sessions: home.calendar, today: model.today) { openCalendarDay($0) }.staggerIn(0)
                         VStack(alignment: .leading, spacing: 26) {

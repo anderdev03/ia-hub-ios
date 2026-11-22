@@ -37,10 +37,16 @@ final class GymAuthSession: ObservableObject {
         client = GymAuthSession.makeClient()
     }
 
+    static let responseStore = DiskResponseStore.caches(named: "gym-responses")
+
     private static func makeClient() -> GymClient {
         let override = UserDefaults.standard.string(forKey: "gym.apiBase") ?? ""
         let base = URL(string: override.trimmingCharacters(in: .whitespaces)).flatMap { $0.scheme == nil ? nil : $0 } ?? GymClient.production
-        return GymClient(baseURL: base, bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass"))
+        return GymClient(
+            baseURL: base,
+            transport: OfflineFallbackTransport(store: GymAuthSession.responseStore),
+            bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass")
+        )
     }
 
     private func rebuildClient() async {
@@ -98,6 +104,7 @@ final class GymAuthSession: ObservableObject {
 
     func logout() async {
         GymKeychain.clear()
+        GymAuthSession.responseStore.clear()
         await client.logout()
         loginError = nil
         state = .loggedOut
