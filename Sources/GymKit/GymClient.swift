@@ -188,6 +188,16 @@ public actor GymClient: GymRepository {
         }
     }
 
+    public func strength(exerciseId: String?, range: GymRange, today: Day) async throws -> StrengthData {
+        var query = fromQuery(range, today)
+        if let exerciseId, !exerciseId.isEmpty { query.insert(URLQueryItem(name: "exercise_id", value: exerciseId), at: 0) }
+        return try await get("/progress/strength", query: query)
+    }
+
+    public func muscleVolume(range: GymRange, today: Day) async throws -> MuscleVolumeData {
+        try await get("/progress/muscle-volume", query: fromQuery(range, today))
+    }
+
     public func catalog() async throws -> [CatalogExercise] {
         let rows: [CatalogDTO] = try await get("/exercises")
         return rows.map(GymMapping.catalogItem)

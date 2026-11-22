@@ -94,6 +94,33 @@ public enum ProgressSection: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum ProgressTab: String, CaseIterable, Identifiable, Sendable {
+    case routines = "rutinas"
+    case muscles = "musculos"
+    case exercises = "ejercicios"
+    case strength = "fuerza"
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .routines: return "Rutinas"
+        case .muscles: return "Músculos"
+        case .exercises: return "Ejercicios"
+        case .strength: return "Fuerza"
+        }
+    }
+
+    public var section: ProgressSection? {
+        switch self {
+        case .routines: return .routines
+        case .muscles: return .muscles
+        case .exercises: return .exercises
+        case .strength: return nil
+        }
+    }
+}
+
 public struct ProgressRow: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let title: String
@@ -320,13 +347,15 @@ public struct ProgressDetail: Equatable, Sendable {
     public let unit: String
     public let metric: String
     public let points: [ProgressPoint]
+    public let stats: [StatText]
 
-    public init(title: String, subtitle: String, unit: String, metric: String, points: [ProgressPoint]) {
+    public init(title: String, subtitle: String, unit: String, metric: String, points: [ProgressPoint], stats: [StatText] = []) {
         self.title = title
         self.subtitle = subtitle
         self.unit = unit
         self.metric = metric
         self.points = points
+        self.stats = stats
     }
 
     public var best: ProgressPoint? { points.max { $0.value < $1.value } }

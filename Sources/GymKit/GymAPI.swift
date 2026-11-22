@@ -235,7 +235,8 @@ public enum GymMapping {
             subtitle: "\(CatalogFilter.label(e.category)) · \(e.equipment)",
             unit: weighted ? "kg" : "reps",
             metric: weighted ? "1RM estimado" : "Repeticiones",
-            points: points
+            points: points,
+            stats: StatLineText.exercise(weighted: weighted, bestWeight: e.best.weight, bestReps: e.best.reps, bestE1rm: e.best.e1rm, sessions: e.days.count)
         )
     }
 
@@ -245,7 +246,8 @@ public enum GymMapping {
             subtitle: plural(r.sessions.count, "sesión", "sesiones"),
             unit: "kg",
             metric: "Volumen por sesión",
-            points: r.sessions.map { ProgressPoint(day: $0.date, value: $0.volume) }
+            points: r.sessions.map { ProgressPoint(day: $0.date, value: $0.volume) },
+            stats: StatLineText.routine(volumes: r.sessions.map(\.volume))
         )
     }
 

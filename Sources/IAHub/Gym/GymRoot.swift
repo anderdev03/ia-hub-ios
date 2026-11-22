@@ -12,6 +12,7 @@ enum GymStyle {
     static let record = Palette.orange
     static let skipped = Palette.textTertiary
     static let streak = Color(light: 0x7D4C2F, dark: 0xB8795A)
+    static let chart = Color(light: 0xA89984, dark: 0xA89984)
 }
 
 private let gymNames = ["Inicio", "Rutinas", "Histórico", "Progreso", "Ejercicios"]
@@ -280,14 +281,23 @@ extension EnvironmentValues {
     }
 }
 
-struct GymHeader: View {
+struct GymHeader<Trailing: View>: View {
     let title: String
     let subtitle: String?
     let onClose: () -> Void
     var showBack = true
+    let trailing: Trailing
 
     @Environment(\.financeWide) private var wide
     @Environment(\.gymOpenSettings) private var openSettings
+
+    init(title: String, subtitle: String?, onClose: @escaping () -> Void, showBack: Bool = true, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.onClose = onClose
+        self.showBack = showBack
+        self.trailing = trailing()
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -307,7 +317,8 @@ struct GymHeader: View {
                     Text(subtitle).font(.footnote).foregroundStyle(Palette.textSecondary)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
+            trailing
             if !wide {
                 Button(action: openSettings) {
                     Image(systemName: "gearshape")
@@ -321,6 +332,12 @@ struct GymHeader: View {
             }
         }
         .padding(.top, 8)
+    }
+}
+
+extension GymHeader where Trailing == EmptyView {
+    init(title: String, subtitle: String?, onClose: @escaping () -> Void, showBack: Bool = true) {
+        self.init(title: title, subtitle: subtitle, onClose: onClose, showBack: showBack, trailing: { EmptyView() })
     }
 }
 #endif

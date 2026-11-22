@@ -10,7 +10,22 @@ final class GymStore: ObservableObject {
     @Published private(set) var sessions: [GymSession]?
     @Published private(set) var progress: ProgressData?
     @Published private(set) var catalog: [CatalogExercise]?
+    @Published private(set) var strength: StrengthData?
+    @Published private(set) var strengthFailed = false
+    @Published private(set) var strengthLoading = false
+    @Published private(set) var muscleVolume: MuscleVolumeData?
+    @Published private(set) var muscleVolumeFailed = false
+    @Published var strengthExerciseId: String?
     @Published private(set) var today = Day.today()
+
+    private var progressLoaded: GymRange?
+    private var muscleLoaded: GymRange?
+    private var strengthLoaded: StrengthLoadKey?
+
+    private struct StrengthLoadKey: Equatable {
+        let range: GymRange
+        let exerciseId: String?
+    }
 
     let repository: GymRepository
 
@@ -32,11 +47,43 @@ final class GymStore: ObservableObject {
         }
     }
 
-    func loadProgress() async {
+    func loadProgress(force: Bool = false) async {
         let current = range
+        if !force, progress != nil, progressLoaded == current { return }
         if let value = try? await repository.progress(range: current, today: today) {
             guard current == range else { return }
+            progressLoaded = current
             withAnimation(.easeInOut(duration: 0.25)) { progress = value }
+        }
+    }
+
+    func loadMuscleVolume(force: Bool = false) async {
+        let current = range
+        if !force, muscleVolume != nil, muscleLoaded == current { return }
+        do {
+            let value = try await repository.muscleVolume(range: current, today: today)
+            guard current == range else { return }
+            muscleLoaded = current
+            muscleVolumeFailed = false
+            withAnimation(.easeInOut(duration: 0.25)) { muscleVolume = value }
+        } catch {
+            if muscleVolume == nil { muscleVolumeFailed = true }
+        }
+    }
+
+    func loadStrength(force: Bool = false) async {
+        let key = StrengthLoadKey(range: range, exerciseId: strengthExerciseId)
+        if !force, strength != nil, strengthLoaded == key { return }
+        strengthLoading = true
+        defer { strengthLoading = false }
+        do {
+            let value = try await repository.strength(exerciseId: key.exerciseId, range: key.range, today: today)
+            guard key == StrengthLoadKey(range: range, exerciseId: strengthExerciseId) else { return }
+            strengthLoaded = key
+            strengthFailed = false
+            withAnimation(.easeInOut(duration: 0.25)) { strength = value }
+        } catch {
+            if strength == nil { strengthFailed = true }
         }
     }
 
@@ -44,70 +91,6 @@ final class GymStore: ObservableObject {
         if let value = try? await repository.catalog() {
             withAnimation(.easeInOut(duration: 0.25)) { catalog = value }
         }
-    }
-}
-
-struct GymRangeBar: View {
-    @Binding var range: GymRange
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 18) {
-                ForEach(GymRange.allCases) { item in
-                    Button {
-                        Haptics.selection()
-                        withAnimation(.easeInOut(duration: 0.18)) { range = item }
-                    } label: {
-                        DotTab(title: item.label, selected: item == range, flexible: false)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 4)
-        }
-    }
-}
-
-private struct GymPage<Content: View>: View {
-    let title: String
-    let onClose: () -> Void
-    let refresh: () async -> Void
-    let content: Content
-
-    init(title: String, onClose: @escaping () -> Void, refresh: @escaping () async -> Void, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.onClose = onClose
-        self.refresh = refresh
-        self.content = content()
-    }
-
-    var body: some View {
-        ZStack {
-            FinanceBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    GymHeader(title: title, subtitle: nil, onClose: onClose)
-                    content
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 40)
-                .pageColumn()
-            }
-            .refreshable { await refresh() }
-        }
-    }
-}
-
-private struct EmptyCard: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(Palette.textSecondary)
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
     }
 }
 
@@ -123,12 +106,11 @@ struct GymHistoryView: View {
     @State private var open: PickedID?
 
     var body: some View {
-        GymPage(title: "Histórico", onClose: onClose, refresh: { await store.loadSessions() }) {
-            GymRangeBar(range: $store.range)
+        GymPage(title: "Histórico", onClose: onClose, refresh: { await store.loadSessions() }, range: $store.range) {
             if let all = store.sessions {
                 let list = store.visibleSessions
                 if list.isEmpty {
-                    EmptyCard(text: all.isEmpty ? "Aún no tienes entrenamientos guardados." : "No hay entrenamientos en este rango.")
+                    EmptyNote(text: all.isEmpty ? "Aún no tienes entrenamientos guardados." : "No hay entrenamientos en este rango.")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { index, session in
@@ -186,98 +168,96 @@ struct GymHistoryView: View {
 struct GymProgressView: View {
     @ObservedObject var store: GymStore
     let onClose: () -> Void
-    @State private var view: ProgressSection = .routines
+    @State private var tab: ProgressTab = .routines
     @State private var target: ProgressTarget?
 
+    private struct LoadKey: Equatable {
+        let range: GymRange
+        let tab: ProgressTab
+        let exerciseId: String?
+    }
+
     var body: some View {
-        GymPage(title: "Progreso", onClose: onClose, refresh: {
-            await store.loadSessions()
-            await store.loadProgress()
-        }) {
-            HStack(spacing: 14) {
-                ForEach(ProgressSection.allCases) { item in
-                    Button {
-                        Haptics.selection()
-                        withAnimation(.easeInOut(duration: 0.18)) { view = item }
-                    } label: {
-                        DotTab(title: item.label, selected: item == view, flexible: false)
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 4)
-            GymRangeBar(range: $store.range)
-            stats
-            if let progress = store.progress {
-                let rows = progress.rows(view)
-                if rows.isEmpty {
-                    EmptyCard(text: store.range == .all ? "Todavía no hay datos. Completa series en un entrenamiento y aparecerán aquí." : "No hay datos en este rango.")
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            Button {
-                                Haptics.tap()
-                                target = ProgressTarget(section: view, row: row)
-                            } label: {
-                                progressRow(row)
-                            }
-                            .buttonStyle(.plain)
-                            if index < rows.count - 1 { Hairline() }
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .glassCard()
-                    .id(view)
-                    .transition(.opacity)
-                }
-            } else {
-                SkeletonCard(height: 280)
+        GymPage(title: "Progreso", onClose: onClose, refresh: refresh, range: $store.range) {
+            GymTabRow(items: ProgressTab.allCases, title: { $0.label }, selection: $tab)
+            summary
+        } content: {
+            switch tab {
+            case .strength:
+                GymStrengthSection(store: store)
+            case .muscles:
+                GymMuscleSection(store: store)
+                rowsList(.muscles)
+            case .routines:
+                rowsList(.routines)
+            case .exercises:
+                rowsList(.exercises)
             }
         }
-        .task(id: store.range) {
+        .task(id: LoadKey(range: store.range, tab: tab, exerciseId: store.strengthExerciseId)) {
             if store.sessions == nil { await store.loadSessions() }
-            await store.loadProgress()
+            switch tab {
+            case .strength:
+                await store.loadStrength()
+            case .muscles:
+                await store.loadMuscleVolume()
+                await store.loadProgress()
+            case .routines, .exercises:
+                await store.loadProgress()
+            }
         }
         .sheet(item: $target) { item in
             ProgressDetailSheet(repository: store.repository, target: item, range: store.range, today: store.today)
         }
     }
 
-    private var stats: some View {
-        let s = SessionStats(store.visibleSessions)
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 24) {
-                stat("figure.strengthtraining.traditional", "Sesiones", s.sessions.formatted(), store.range.unit)
-                stat("clock", "Tiempo", s.minutes.formatted(), "minutos \(store.range.unit)")
-                stat("scalemass", "Volumen", s.volume.formatted(), "kg \(store.range.unit)")
-            }
-            VStack(alignment: .leading, spacing: 18) {
-                stat("figure.strengthtraining.traditional", "Sesiones", s.sessions.formatted(), store.range.unit)
-                stat("clock", "Tiempo", s.minutes.formatted(), "minutos \(store.range.unit)")
-                stat("scalemass", "Volumen", s.volume.formatted(), "kg \(store.range.unit)")
-            }
+    private func refresh() async {
+        await store.loadSessions()
+        switch tab {
+        case .strength: await store.loadStrength(force: true)
+        case .muscles:
+            await store.loadMuscleVolume(force: true)
+            await store.loadProgress(force: true)
+        case .routines, .exercises: await store.loadProgress(force: true)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .animation(.easeInOut(duration: 0.25), value: store.range)
     }
 
-    private func stat(_ symbol: String, _ label: String, _ value: String, _ unit: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .light))
-                .foregroundStyle(Palette.textTertiary)
-                .frame(width: 42, height: 42)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.soft))
-            VStack(alignment: .leading, spacing: 3) {
-                CaptionLabel(text: label)
-                Text(value).font(.system(size: 20, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(unit).font(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
+    private var summary: some View {
+        let loaded = store.sessions != nil
+        return GymStatLine(items: StatLineText.summary(SessionStats(store.visibleSessions)), trailing: store.range.unit)
+            .redacted(reason: loaded ? [] : .placeholder)
+            .animation(.easeInOut(duration: 0.25), value: store.range)
+    }
+
+    @ViewBuilder
+    private func rowsList(_ section: ProgressSection) -> some View {
+        if let progress = store.progress {
+            let rows = progress.rows(section)
+            if rows.isEmpty {
+                if section != .muscles || store.muscleVolume?.muscles.isEmpty != false {
+                    EmptyNote(text: store.range == .all ? "Todavía no hay datos. Completa series en un entrenamiento y aparecerán aquí." : "No hay datos en este rango.")
+                }
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        Button {
+                            Haptics.tap()
+                            target = ProgressTarget(section: section, row: row)
+                        } label: {
+                            progressRow(row)
+                        }
+                        .buttonStyle(.plain)
+                        if index < rows.count - 1 { Hairline() }
+                    }
+                }
+                .padding(.horizontal, 18)
+                .glassCard()
+                .id(section)
+                .transition(.opacity)
             }
+        } else {
+            SkeletonCard(height: 280)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func progressRow(_ row: ProgressRow) -> some View {
@@ -294,7 +274,7 @@ struct GymProgressView: View {
             trend(row.trend)
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
-        .padding(.vertical, 18)
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
     }
 
@@ -332,7 +312,7 @@ struct GymExercisesView: View {
                 let filtersActive = !query.trimmingCharacters(in: .whitespaces).isEmpty || category != nil
                 filterCard(count: filtered.count, active: filtersActive)
                 if filtered.isEmpty {
-                    EmptyCard(text: "Ningún ejercicio coincide con esos filtros.")
+                    EmptyNote(text: "Ningún ejercicio coincide con esos filtros.")
                 }
                 ForEach(CatalogFilter.groups(filtered)) { group in
                     groupCard(group.category, group.items, showAll: filtersActive)

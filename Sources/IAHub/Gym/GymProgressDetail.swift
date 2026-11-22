@@ -57,10 +57,8 @@ struct ProgressDetailSheet: View {
 
     private func content(_ detail: ProgressDetail) -> some View {
         VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .top, spacing: 0) {
-                stat("Último", detail.last.map { value($0.value, detail) } ?? "—")
-                stat("Mejor", detail.best.map { value($0.value, detail) } ?? "—")
-                stat("Cambio", detail.changePercent.map { "\($0 >= 0 ? "+" : "")\($0)%" } ?? "—", tint: tint(detail.trend))
+            if !detail.stats.isEmpty {
+                GymStatLine(items: detail.stats)
             }
             VStack(alignment: .leading, spacing: 10) {
                 CaptionLabel(text: detail.metric)
@@ -110,24 +108,8 @@ struct ProgressDetailSheet: View {
         .revealOnAppear(.horizontal)
     }
 
-    private func stat(_ label: String, _ text: String, tint: Color = Palette.textPrimary) -> some View {
-        VStack(spacing: 4) {
-            CaptionLabel(text: label)
-            Text(text).font(.system(size: 17, weight: .semibold)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func tint(_ trend: TrendDirection?) -> Color {
-        switch trend {
-        case .up: return GymStyle.done
-        case .down: return Palette.rose
-        default: return Palette.textPrimary
-        }
-    }
-
     private func value(_ number: Double, _ detail: ProgressDetail) -> String {
-        let text = number > 999 ? GymText.thousands(Int(number.rounded())) : GymText.kg((number * 10).rounded() / 10)
+        let text = number > 999 ? GymText.thousands(Int(number.rounded())) : GymText.kgES((number * 10).rounded() / 10)
         return "\(text) \(detail.unit)"
     }
 

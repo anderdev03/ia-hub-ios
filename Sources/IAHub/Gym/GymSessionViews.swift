@@ -16,12 +16,7 @@ struct SessionDetailBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if !compact {
-                HStack(alignment: .top, spacing: 0) {
-                    stat("Fecha", dayTitle(detail.day))
-                    stat("Hora", detail.time)
-                    stat("Duración", detail.durationSeconds.map(GymFormat.duration) ?? "—")
-                    stat("Volumen", "\(detail.volume.formatted()) kg")
-                }
+                GymStatLine(items: StatLineText.session(detail))
             } else {
                 Text("\(detail.durationSeconds.map(GymFormat.duration) ?? "—") · \(detail.volume.formatted()) kg")
                     .font(.caption)
@@ -69,14 +64,6 @@ struct SessionDetailBody: View {
                 if !compact && exercise.id != detail.exercises.last?.id { Hairline() }
             }
         }
-    }
-
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            CaptionLabel(text: label)
-            Text(value).font(.system(size: 14, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

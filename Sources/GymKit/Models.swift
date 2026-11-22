@@ -235,6 +235,8 @@ public protocol GymRepository: Sendable {
     func activity(year: Int) async throws -> GymActivityYear
     func progress(range: GymRange, today: Day) async throws -> ProgressData
     func progressDetail(section: ProgressSection, id: String, range: GymRange, today: Day) async throws -> ProgressDetail?
+    func strength(exerciseId: String?, range: GymRange, today: Day) async throws -> StrengthData
+    func muscleVolume(range: GymRange, today: Day) async throws -> MuscleVolumeData
     func catalog() async throws -> [CatalogExercise]
     func startSession(routineId: String?) async throws -> LiveSnapshot
     func liveSnapshot(sessionId: String) async throws -> LiveSnapshot
