@@ -209,11 +209,10 @@ struct WeekCalendarCard: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 78)
+            .frame(height: 84)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 14)
-        .glassCard()
+        .frame(maxWidth: 448)
+        .frame(maxWidth: .infinity)
         .sheet(isPresented: $monthOpen) {
             MonthSheet(sessions: sessions, today: today, initial: WeekStrip.start(index: index, today: today)) { day in
                 monthOpen = false
@@ -267,10 +266,11 @@ struct WeekCalendarCard: View {
     private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Palette.textSecondary)
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Palette.soft))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
