@@ -99,7 +99,9 @@ struct GymHomeView: View {
             FinanceBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    GymHeader(title: GymGreeting.title(name: userName), subtitle: wide ? dateLabel : nil, onClose: onClose)
+                    GymHeader(title: GymGreeting.title(name: userName), subtitle: wide ? dateLabel : nil, onClose: onClose) {
+                        GymReportButton(repository: repository)
+                    }
                     if let home = model.home {
                         WeekCalendarCard(sessions: home.calendar, today: model.today) { openCalendarDay($0) }.staggerIn(0)
                         VStack(alignment: .leading, spacing: 26) {
