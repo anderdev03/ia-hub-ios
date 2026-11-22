@@ -8,7 +8,7 @@ enum DueStyle {
         case .paid: return FinanceStyle.income
         case .today, .soon: return FinanceStyle.liquid
         case .overdue: return FinanceStyle.expense
-        case .upcoming: return Color.secondary
+        case .upcoming: return Palette.textSecondary
         }
     }
 }
@@ -30,11 +30,19 @@ struct RecurringRow: View {
                 HStack(spacing: 12) {
                     Circle().fill(tint).frame(width: 8, height: 8).opacity(item.isPaid ? 0.45 : 1)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
-                            .opacity(item.isPaid ? 0.6 : 1)
-                        subtitle.font(.caption).foregroundColor(.secondary).lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(item.title)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            if item.estimated {
+                                Text("≈")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .accessibilityLabel("Importe estimado")
+                            }
+                        }
+                        .opacity(item.isPaid ? 0.6 : 1)
+                        subtitle.font(.caption).foregroundColor(Palette.textSecondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text((item.isIncome ? "+" : "−") + Money.format(item.shownAmount, hidden: hidden))
@@ -48,7 +56,15 @@ struct RecurringRow: View {
             .buttonStyle(.plain)
             trailing
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, item.estimated ? 12 : 8)
+        .padding(.horizontal, item.estimated ? 14 : 0)
+        .overlay {
+            if item.estimated {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Palette.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .padding(.vertical, item.estimated ? 4 : 0)
     }
 
     private var subtitle: Text {
@@ -63,8 +79,8 @@ struct RecurringRow: View {
     @ViewBuilder
     private var trailing: some View {
         if item.isPaid {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 20))
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 20, weight: .light))
                 .foregroundStyle(FinanceStyle.income)
         } else {
             Button(action: onPay) {
@@ -72,8 +88,8 @@ struct RecurringRow: View {
                     ProgressView().frame(width: 22, height: 22)
                 } else {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 20))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 20, weight: .light))
+                        .foregroundStyle(Palette.textSecondary)
                 }
             }
             .buttonStyle(.plain)
@@ -100,7 +116,7 @@ struct RecurringRowList: View {
                     onOpen: { onOpen(item) },
                     onPay: { onPay(item) }
                 )
-                if index < items.count - 1 { Divider() }
+                if index < items.count - 1 { Hairline() }
             }
         }
     }
@@ -118,9 +134,9 @@ struct DisclosureRow: View {
             HStack {
                 Text(title).font(.caption.weight(.medium))
                 Spacer()
-                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption.weight(.light))
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.textSecondary)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
@@ -140,7 +156,7 @@ struct RecurringTotalsLine: View {
     private var text: Text {
         var parts: [Text] = []
         if summary.hasTotals {
-            parts.append(Text("Fijos ").foregroundColor(.secondary))
+            parts.append(Text("Fijos ").foregroundColor(Palette.textSecondary))
             if summary.totalExpense > 0 {
                 parts.append(money(summary.totalExpense, sign: "−").foregroundColor(FinanceStyle.expense))
                 parts.append(Text("  "))
@@ -151,18 +167,18 @@ struct RecurringTotalsLine: View {
             }
         }
         if summary.pendingExpense > 0 {
-            parts.append(Text("Pendiente ").foregroundColor(.secondary))
+            parts.append(Text("Pendiente ").foregroundColor(Palette.textSecondary))
             parts.append(money(summary.pendingExpense, sign: "−").foregroundColor(FinanceStyle.expense))
             parts.append(Text("  "))
         }
         if summary.pendingIncome > 0 {
-            parts.append(Text("Por cobrar ").foregroundColor(.secondary))
+            parts.append(Text("Por cobrar ").foregroundColor(Palette.textSecondary))
             parts.append(money(summary.pendingIncome, sign: "+").foregroundColor(FinanceStyle.income))
             parts.append(Text("  "))
         }
         let next = RecurringDue.nextLabel(summary.nextDue, today: today)
         if !next.isEmpty {
-            parts.append(Text("Próximo ").foregroundColor(.secondary))
+            parts.append(Text("Próximo ").foregroundColor(Palette.textSecondary))
             parts.append(Text(next).bold())
         }
         return parts.reduce(Text("")) { $0 + $1 }
@@ -182,18 +198,16 @@ struct RecurringCard: View {
     let onPay: (RecurringItem) -> Void
 
     @AppStorage("recurring-only-pending") private var onlyPending = false
+    @AppStorage("recurring-group-mode") private var groupModeRaw = "cadence"
     @AppStorage("finance.hidden") private var hidden = false
-    @State private var showPaid = false
     @State private var showLater = false
 
-    private let maxPending = 5
+    private var groupMode: RecurringGroupMode { RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence }
+    private var cardItems: [RecurringItem] { onlyPending ? summary.pending : summary.pending + summary.paid }
 
     private var isEmpty: Bool { summary.pending.isEmpty && summary.paid.isEmpty && summary.later.isEmpty }
-    private var visiblePending: [RecurringItem] { Array(summary.pending.prefix(maxPending)) }
-    private var hiddenPending: Int { summary.pending.count - visiblePending.count }
-
     private var showsList: Bool {
-        !visiblePending.isEmpty || (!onlyPending && (!summary.paid.isEmpty || !summary.later.isEmpty))
+        !cardItems.isEmpty || (!onlyPending && !summary.later.isEmpty)
     }
 
     var body: some View {
@@ -208,12 +222,15 @@ struct RecurringCard: View {
                     Text(summary.pending.isEmpty ? "Todo pagado" : "\(summary.pending.count) pendiente\(summary.pending.count == 1 ? "" : "s")")
                         .font(.caption2)
                         .monospacedDigit()
-                        .foregroundStyle(summary.pending.isEmpty ? FinanceStyle.income : Color.secondary)
+                        .foregroundStyle(summary.pending.isEmpty ? FinanceStyle.income : Palette.textSecondary)
                     SoftChip(
                         title: onlyPending ? "Pendientes" : "Todos",
                         systemImage: "line.3.horizontal.decrease",
                         selected: onlyPending
-                    ) { onlyPending.toggle() }
+                    ) { withAnimation(.easeInOut(duration: 0.3)) { onlyPending.toggle() } }
+                    SoftChip(title: groupMode.label, systemImage: "square.3.layers.3d", selected: false) {
+                        withAnimation(.easeInOut(duration: 0.3)) { groupModeRaw = groupMode.toggled.rawValue }
+                    }
                 }
             }
             .padding(.horizontal, 4)
@@ -221,7 +238,7 @@ struct RecurringCard: View {
             if isEmpty {
                 Text("Sin movimientos recurrentes todavía.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .padding(.horizontal, 4)
             } else if summary.hasTotals || summary.pendingExpense > 0 || summary.pendingIncome > 0 || summary.nextDue != nil {
                 RecurringTotalsLine(summary: summary, today: today, hidden: hidden)
@@ -229,19 +246,17 @@ struct RecurringCard: View {
             }
 
             if showsList {
-                VStack(spacing: 0) {
-                    RecurringRowList(items: visiblePending, today: today, payingId: payingId, onOpen: onSelect, onPay: onPay)
-                    if !onlyPending && !summary.paid.isEmpty {
-                        if !visiblePending.isEmpty { Divider() }
-                        DisclosureRow(title: showPaid ? "Ocultar pagados" : "Pagados (\(summary.paid.count))", expanded: showPaid) {
-                            showPaid.toggle()
-                        }
-                        if showPaid {
-                            RecurringRowList(items: summary.paid, today: today, payingId: payingId, onOpen: onSelect, onPay: onPay)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    RecurringGroupedList(
+                        items: cardItems,
+                        mode: groupMode,
+                        today: today,
+                        payingId: payingId,
+                        onOpen: onSelect,
+                        onPay: onPay
+                    )
                     if !onlyPending && !summary.later.isEmpty {
-                        Divider()
+                        Hairline().padding(.top, 8)
                         DisclosureRow(title: showLater ? "Ocultar otros meses" : "Otros meses (\(summary.later.count))", expanded: showLater) {
                             showLater.toggle()
                         }
@@ -250,18 +265,9 @@ struct RecurringCard: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .glassCard(radius: 26)
-            }
-
-            if hiddenPending > 0 {
-                Button(action: onOpenAll) {
-                    Text("Ver todos los recurrentes (\(summary.pending.count))")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(FinanceStyle.liquid)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 4)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard()
             }
         }
     }
@@ -294,6 +300,8 @@ struct RecurringView: View {
 
     @StateObject private var model = RecurringModel()
     @AppStorage("recurring-only-pending") private var onlyPending = false
+    @AppStorage("recurring-view") private var viewMode = "calendar"
+    @AppStorage("recurring-group-mode") private var groupModeRaw = "cadence"
     @AppStorage("finance.hidden") private var hidden = false
     @State private var selected: RecurringItem?
     @State private var payingId: String?
@@ -307,7 +315,18 @@ struct RecurringView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     FinanceHeader(title: "Recurrentes", onClose: onClose)
-                    if let response = model.response {
+                    HStack {
+                        Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        SoftSegmented(
+                            options: [(key: "calendar", label: "Calendario"), (key: "list", label: "Lista")],
+                            selection: $viewMode
+                        )
+                        .frame(width: 210)
+                    }
+                    if viewMode == "calendar" {
+                        RecurringCalendarView(store: store) { selected = $0 }
+                    } else if let response = model.response {
                         content(response)
                     } else if let message = model.errorMessage {
                         Text(message).font(.subheadline).foregroundStyle(FinanceStyle.expense)
@@ -318,8 +337,7 @@ struct RecurringView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await model.load(client: store.client) }
         }
@@ -332,32 +350,33 @@ struct RecurringView: View {
         let summary = RecurringSummary(items: response.items, month: response.month, today: today)
         let shown = onlyPending ? response.items.filter { !$0.isPaid } : response.items
         HStack {
-            Text("Suscripciones y pagos periódicos").font(.footnote).foregroundStyle(.secondary)
             Spacer()
             SoftChip(
                 title: onlyPending ? "Pendientes" : "Todos",
                 systemImage: "line.3.horizontal.decrease",
                 selected: onlyPending
-            ) { onlyPending.toggle() }
+            ) { withAnimation(.easeInOut(duration: 0.3)) { onlyPending.toggle() } }
+            SoftChip(title: (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).label, systemImage: "square.3.layers.3d", selected: false) {
+                withAnimation(.easeInOut(duration: 0.3)) { groupModeRaw = (RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence).toggled.rawValue }
+            }
         }
         if summary.hasTotals || summary.pendingExpense > 0 || summary.pendingIncome > 0 || summary.nextDue != nil {
             RecurringTotalsLine(summary: summary, today: today, hidden: hidden)
         }
         if response.items.isEmpty {
-            Text("Sin movimientos recurrentes todavía.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Sin movimientos recurrentes todavía.").font(.subheadline).foregroundStyle(Palette.textSecondary)
         }
-        ForEach(RecurringGrouping.byCadence(shown)) { group in
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(group.title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(group.items.count)").font(.caption).foregroundStyle(.secondary)
-                }
-                RecurringRowList(items: group.items, today: today, payingId: payingId, onOpen: { selected = $0 }, onPay: { pay($0) })
-                    .padding(.horizontal, 14)
-                    .glassCard(radius: 22)
-            }
-        }
+        RecurringGroupedList(
+            items: shown,
+            mode: RecurringGroupMode(rawValue: groupModeRaw) ?? .cadence,
+            today: today,
+            payingId: payingId,
+            onOpen: { selected = $0 },
+            onPay: { pay($0) }
+        )
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
     }
 
     private func pay(_ item: RecurringItem) {
@@ -376,6 +395,15 @@ struct RecurringView: View {
             }
         }
     }
+}
+
+private enum PayPicker: Int, Identifiable {
+    case account
+    case category
+    case date
+    case templateDate
+
+    var id: Int { rawValue }
 }
 
 struct RecurringPaymentSheet: View {
@@ -399,6 +427,9 @@ struct RecurringPaymentSheet: View {
     @State private var errorMessage: String?
     @State private var confirmUndo = false
     @State private var confirmDeleteTemplate = false
+    @State private var picker: PayPicker?
+    @State private var contentHeight: CGFloat = 520
+    @FocusState private var noteFocused: Bool
 
     init(store: FinanceStore, item: RecurringItem) {
         self.store = store
@@ -422,120 +453,243 @@ struct RecurringPaymentSheet: View {
     private var categoryOk: Bool { !store.categoryRequired(for: kind) || !categoryId.isEmpty }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button(templateMode ? "← Volver al pago" : "Editar plantilla") {
-                        templateMode.toggle()
-                        if templateMode { amountText = Money.editableText(item.amount) }
+        ScrollView {
+            VStack(spacing: 18) {
+                Button {
+                    templateMode.toggle()
+                    if templateMode { amountText = Money.editableText(item.amount) }
+                } label: {
+                    Text(templateMode ? "Volver al pago" : "Editar plantilla")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Palette.soft))
+                }
+                .buttonStyle(.plain)
+
+                VStack(spacing: 2) {
+                    AmountField(text: $amountText, tint: amountTint)
+                    Text(caption)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.textTertiary)
+                }
+
+                TextField(
+                    templateMode ? "Nombre" : "Concepto",
+                    text: $note,
+                    prompt: Text(templateMode ? "Nombre" : "Concepto").foregroundColor(Palette.textTertiary.opacity(0.7))
+                )
+                .font(.system(size: 16))
+                .multilineTextAlignment(.center)
+                .focused($noteFocused)
+                .underlined(active: noteFocused)
+
+                HStack(spacing: 6) {
+                    ForEach(TransactionKind.recurringKinds) { kind in
+                        ChipChoice(title: kind.label, active: type == kind.rawValue) { type = kind.rawValue }
                     }
                 }
-                if templateMode { templateForm } else { paymentForm }
+                .frame(maxWidth: 330)
+
+                fields
+
                 if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(FinanceStyle.expense)
+                        .multilineTextAlignment(.center)
                 }
+
+                actions
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle(templateMode ? "Editar plantilla" : (item.isPaid ? "Ajustar pago" : "Registrar pago"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: templateMode ? saveTemplate : savePayment) {
-                        if isWorking { ProgressView() } else { Text(saveLabel).fontWeight(.semibold) }
-                    }
-                    .disabled(isWorking || accountId.isEmpty || !amountValid || (templateMode && !categoryOk))
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 14)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { value in contentHeight = value }
                 }
-            }
-            .task { propertyId = (try? await store.client.propertyOverview())?.property?.id }
-            .confirmationDialog("¿Deshacer este pago?", isPresented: $confirmUndo, titleVisibility: .visible) {
-                Button("Deshacer pago", role: .destructive, action: undoPayment)
-                Button("Cancelar", role: .cancel) {}
-            }
-            .confirmationDialog("¿Eliminar esta plantilla?", isPresented: $confirmDeleteTemplate, titleVisibility: .visible) {
-                Button("Eliminar plantilla", role: .destructive, action: deleteTemplate)
-                Button("Cancelar", role: .cancel) {}
+            )
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.height(contentHeight + 8)])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+        .onChange(of: type) { _ in
+            if !categoryId.isEmpty, !store.categoryOptions(for: kind).contains(where: { $0.id == categoryId }) {
+                categoryId = ""
             }
         }
+        .task { propertyId = (try? await store.client.propertyOverview())?.property?.id }
+        .sheet(item: $picker) { item in pickerSheet(item) }
+        .confirmationDialog("¿Deshacer este pago?", isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button("Deshacer pago", role: .destructive, action: undoPayment)
+            Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog("¿Eliminar esta plantilla?", isPresented: $confirmDeleteTemplate, titleVisibility: .visible) {
+            Button("Eliminar plantilla", role: .destructive, action: deleteTemplate)
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var amountTint: Color {
+        switch kind {
+        case .expense: return FinanceStyle.expense
+        case .income: return FinanceStyle.income
+        case .transfer, .adjustment: return Palette.textPrimary
+        }
+    }
+
+    private var caption: String {
+        if templateMode { return "Importe base" }
+        if item.isPaid { return "Ajustar pago" }
+        return item.categoryName.map { "Registrar pago · \($0)" } ?? "Registrar pago"
     }
 
     private var saveLabel: String {
-        if templateMode { return "Guardar" }
-        return item.isPaid ? "Guardar" : "Marcar pagado"
+        if templateMode { return "Guardar plantilla" }
+        return item.isPaid ? "Guardar cambios" : "Marcar pagado"
+    }
+
+    private var accountName: String? {
+        accountId.isEmpty ? nil : store.accounts.first { $0.id == accountId }?.name
+    }
+
+    private var categoryName: String? {
+        categoryId.isEmpty ? nil : store.categoryName(categoryId)
+    }
+
+    private var showsCategory: Bool {
+        store.categoryRequired(for: kind) || !store.categoryOptions(for: kind).isEmpty
+    }
+
+    private var fields: some View {
+        VStack(spacing: 0) {
+            Hairline()
+            FieldRow(symbol: "wallet.pass") {
+                PickerButton(placeholder: "Cuenta", value: accountName) { picker = .account }
+            }
+            if templateMode {
+                if showsCategory {
+                    Hairline()
+                    FieldRow(symbol: "tag") {
+                        PickerButton(placeholder: "Categoría", value: categoryName) { picker = .category }
+                    }
+                }
+                Hairline()
+                FieldRow(symbol: "calendar") {
+                    PickerButton(placeholder: "Cobro", value: DayLabel.text(templateDay)) { picker = .templateDate }
+                }
+                Hairline()
+                FieldRow(symbol: "repeat") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 6)], spacing: 6) {
+                        ForEach(Recurrence.all) { option in
+                            ChipChoice(title: option.chip, active: recurrence == option.id) { recurrence = option.id }
+                        }
+                    }
+                }
+                .padding(.vertical, 10)
+                Hairline()
+                FieldRow(symbol: "plusminus") {
+                    Text("Estimado (importe no fijo)")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.textSecondary)
+                    Spacer(minLength: 0)
+                    SquareCheck(isOn: $estimated)
+                }
+                .padding(.vertical, 13)
+                if propertyId != nil && type == "expense" {
+                    Hairline()
+                    FieldRow(symbol: "house") {
+                        Picker("Piso", selection: $propertyPhase) {
+                            Text("No es piso").tag("")
+                            ForEach(PropertyPhases.all) { Text($0.label).tag($0.id) }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(Palette.textSecondary)
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                Hairline()
+                FieldRow(symbol: "calendar") { dateChips }
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private var dateChips: some View {
+        let today = Day.today()
+        let options: [(String, Day)] = [
+            ("Hoy", today),
+            ("Ayer", today.adding(days: -1)),
+            ("Hace 2 días", today.adding(days: -2)),
+        ]
+        let custom = !options.contains { $0.1 == day }
+        return HStack(spacing: 6) {
+            ForEach(options.indices, id: \.self) { index in
+                ChipChoice(title: options[index].0, active: day == options[index].1) { day = options[index].1 }
+            }
+            Button { picker = .date } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 13, weight: .light))
+                    .foregroundStyle(custom ? Palette.onAccentFill : Palette.textSecondary)
+                    .frame(width: 34, height: 30)
+                    .background(Capsule().fill(custom ? Palette.accentFill : Palette.soft))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Elegir fecha")
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 16) {
+            if templateMode {
+                RoundButton(symbol: "trash", label: "Eliminar plantilla", danger: true) { confirmDeleteTemplate = true }
+            } else if item.isPaid {
+                RoundButton(symbol: "arrow.uturn.backward", label: "Deshacer pago", danger: true) { confirmUndo = true }
+            }
+            RoundButton(
+                symbol: "checkmark",
+                label: saveLabel,
+                disabled: accountId.isEmpty || !amountValid || (templateMode && !categoryOk),
+                saving: isWorking
+            ) {
+                if templateMode { saveTemplate() } else { savePayment() }
+            }
+        }
+        .padding(.top, 4)
     }
 
     @ViewBuilder
-    private var paymentForm: some View {
-        Section {
-            Picker("Tipo", selection: $type) {
-                ForEach(TransactionKind.recurringKinds) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-        }
-        Section {
-            TextField("0,00", text: $amountText)
-                .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-        } header: {
-            Text(item.isPaid ? "Ajustar pago" : (item.categoryName.map { "Registrar pago · \($0)" } ?? "Registrar pago"))
-        }
-        Section {
-            TextField("Concepto", text: $note)
-            Picker("Cuenta", selection: $accountId) {
-                ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-            }
-            DatePicker("Fecha", selection: $day.asDate, displayedComponents: .date)
-        }
-        if item.isPaid {
-            Section {
-                Button("Deshacer pago", role: .destructive) { confirmUndo = true }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var templateForm: some View {
-        Section {
-            Picker("Tipo", selection: $type) {
-                ForEach(TransactionKind.recurringKinds) { Text($0.label).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-        }
-        Section {
-            TextField("0,00", text: $amountText)
-                .keyboardType(.decimalPad)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-        } header: {
-            Text("Importe base")
-        }
-        Section {
-            TextField("Nombre", text: $note)
-            Picker("Se repite", selection: $recurrence) {
-                ForEach(Recurrence.all) { Text($0.chip).tag($0.id) }
-            }
-            Picker("Cuenta", selection: $accountId) {
-                ForEach(store.activeAccounts) { Text($0.name).tag($0.id) }
-            }
-            if store.categoryRequired(for: kind) || !store.categoryOptions(for: kind).isEmpty {
-                Picker("Categoría", selection: $categoryId) {
-                    if categoryId.isEmpty { Text("Elegir").tag("") }
-                    ForEach(store.categoryOptions(for: kind)) { Text(store.categoryLabel($0)).tag($0.id) }
-                }
-            }
-            DatePicker("Cobro", selection: $templateDay.asDate, displayedComponents: .date)
-            Toggle("Estimado (importe no fijo)", isOn: $estimated)
-        }
-        if propertyId != nil && type == "expense" {
-            Section("Piso") {
-                Picker("Piso", selection: $propertyPhase) {
-                    Text("No es piso").tag("")
-                    ForEach(PropertyPhases.all) { Text($0.label).tag($0.id) }
-                }
-            }
-        }
-        Section {
-            Button("Eliminar plantilla", role: .destructive) { confirmDeleteTemplate = true }
+    private func pickerSheet(_ item: PayPicker) -> some View {
+        switch item {
+        case .account:
+            GridPickerSheet(
+                sections: PickerSections.accounts(store.activeAccounts),
+                selected: accountId
+            ) { accountId = $0 }
+        case .category:
+            GridPickerSheet(
+                sections: PickerSections.categories(
+                    store.categoryTree,
+                    kind: kind,
+                    required: store.categoryRequired(for: kind)
+                ),
+                selected: categoryId,
+                compact: true
+            ) { categoryId = $0 }
+        case .date:
+            DateSheet(day: $day)
+        case .templateDate:
+            DateSheet(day: $templateDay)
         }
     }
 

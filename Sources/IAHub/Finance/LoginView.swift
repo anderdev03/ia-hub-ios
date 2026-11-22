@@ -11,21 +11,24 @@ struct LoginView: View {
 
     private enum Field { case email, password }
 
+    private func prompt(_ text: String) -> Text {
+        Text(text).foregroundColor(Palette.textTertiary.opacity(0.7))
+    }
+
     var body: some View {
         ZStack {
             FinanceBackground()
-            VStack(spacing: 22) {
+            VStack(spacing: 30) {
                 Spacer(minLength: 40)
-                VStack(spacing: 6) {
-                    Text("Finance")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                VStack(spacing: 10) {
+                    BrandMark(size: 30)
                     Text("Inicia sesión para ver tus cuentas")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.textSecondary)
                 }
 
-                VStack(spacing: 12) {
-                    TextField("Correo", text: $email)
+                VStack(spacing: 6) {
+                    TextField("Correo", text: $email, prompt: prompt("Correo"))
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -33,43 +36,41 @@ struct LoginView: View {
                         .focused($focus, equals: .email)
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
-                        .padding(14)
-                        .glassCard(radius: 16)
-                    SecureField("Contraseña", text: $password)
+                        .multilineTextAlignment(.center)
+                        .underlined(active: focus == .email)
+                    SecureField("Contraseña", text: $password, prompt: prompt("Contraseña"))
                         .textContentType(.password)
                         .focused($focus, equals: .password)
                         .submitLabel(.go)
                         .onSubmit(submit)
-                        .padding(14)
-                        .glassCard(radius: 16)
+                        .multilineTextAlignment(.center)
+                        .underlined(active: focus == .password)
                 }
+                .font(.system(size: 16))
+                .foregroundStyle(Palette.textPrimary)
 
                 if let error = session.loginError {
                     Text(error)
-                        .font(.footnote)
+                        .font(.system(size: 12))
                         .foregroundStyle(FinanceStyle.expense)
                         .multilineTextAlignment(.center)
                 }
 
-                Button(action: submit) {
-                    HStack {
-                        if session.isWorking { ProgressView() }
-                        Text("Entrar").fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .glassCapsule()
-                }
-                .buttonStyle(.plain)
-                .disabled(session.isWorking)
+                RoundButton(
+                    symbol: "arrow.right",
+                    label: "Entrar",
+                    disabled: email.isEmpty || password.isEmpty,
+                    saving: session.isWorking,
+                    action: submit
+                )
 
                 Button("Volver al Hub", action: onClose)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.textTertiary)
                 Spacer()
             }
-            .padding(.horizontal, 28)
-            .frame(maxWidth: 460)
+            .padding(.horizontal, 32)
+            .frame(maxWidth: 420)
         }
         .onAppear { if email.isEmpty { email = session.savedEmail } }
     }
@@ -81,20 +82,8 @@ struct LoginView: View {
 }
 
 struct FinanceBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemBackground)
-            LinearGradient(
-                colors: scheme == .dark
-                    ? [FinanceStyle.liquid.opacity(0.22), FinanceStyle.investment.opacity(0.14), .clear]
-                    : [FinanceStyle.liquid.opacity(0.16), FinanceStyle.investment.opacity(0.10), .clear],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        .ignoresSafeArea()
+        Palette.bg0.ignoresSafeArea()
     }
 }
 #endif

@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import HubCore
+import FinanceKit
 
 private struct PresentedApp: Identifiable {
     let id = UUID()
@@ -24,6 +25,14 @@ struct TerminalView: View {
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .task { await FinanceClient.warmUp() }
+        .overlay(alignment: .bottomLeading) {
+            Text(buildStamp)
+                .font(Theme.monoSmall)
+                .foregroundColor(Theme.dim)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 20)
+        }
         .fullScreenCover(item: $presented) { item in
             switch item.native {
             case .finance:
@@ -34,6 +43,15 @@ struct TerminalView: View {
                 WebScreen(title: item.name, url: item.url) { presented = nil }
             }
         }
+    }
+
+    private var buildStamp: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return BuildStamp.text(
+            version: info["CFBundleShortVersionString"] as? String,
+            build: info["CFBundleVersion"] as? String,
+            commit: info["IAHubCommit"] as? String
+        )
     }
 
     private var prompt: some View {

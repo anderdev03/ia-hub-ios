@@ -268,3 +268,77 @@ public enum RecurringGrouping {
         }
     }
 }
+
+public enum RecurringGroupMode: String, CaseIterable, Sendable {
+    case cadence
+    case category
+
+    public var label: String { self == .cadence ? "Cadencia" : "Categoría" }
+    public var toggled: RecurringGroupMode { self == .cadence ? .category : .cadence }
+}
+
+public struct RecurringSubgroup: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let items: [RecurringItem]
+}
+
+public struct RecurringOuterGroup: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let groups: [RecurringSubgroup]
+}
+
+extension RecurringGrouping {
+    public static func twoLevel(_ items: [RecurringItem], mode: RecurringGroupMode) -> [RecurringOuterGroup] {
+        var outer: [String: [String: [RecurringItem]]] = [:]
+        for item in items {
+            let cadence = item.recurrence.isEmpty ? "monthly" : item.recurrence
+            let category = (item.categoryName?.isEmpty == false ? item.categoryName : nil) ?? "Sin categoría"
+            let outerKey = mode == .cadence ? cadence : category
+            let innerKey = mode == .cadence ? category : cadence
+            outer[outerKey, default: [:]][innerKey, default: []].append(item)
+        }
+        func title(_ key: String, isCadence: Bool) -> String { isCadence ? Recurrence.option(key).long : key }
+        func order(_ a: String, _ b: String) -> Bool {
+            let oa = Recurrence.order(a), ob = Recurrence.order(b)
+            return oa != ob ? oa < ob : a < b
+        }
+        return outer.keys.sorted(by: order).map { outerKey in
+            let inner = outer[outerKey] ?? [:]
+            return RecurringOuterGroup(
+                id: outerKey,
+                title: title(outerKey, isCadence: mode == .cadence),
+                groups: inner.keys.sorted(by: order).map { innerKey in
+                    RecurringSubgroup(
+                        id: innerKey,
+                        title: title(innerKey, isCadence: mode == .category),
+                        items: sorted(inner[innerKey] ?? [])
+                    )
+                }
+            )
+        }
+    }
+
+    public static func byDueDay(_ items: [RecurringItem]) -> [String: [RecurringItem]] {
+        var result: [String: [RecurringItem]] = [:]
+        for item in items {
+            let key = String(item.dueDate.prefix(10))
+            if !key.isEmpty { result[key, default: []].append(item) }
+        }
+        return result.mapValues { sorted($0) }
+    }
+}
+
+public enum CalendarGrid {
+    public static func cells(year: Int, month: Int) -> [Day?] {
+        let first = Day(year: year, month: month, day: 1)
+        let offset = first.weekdayMondayFirst
+        let days = Day.daysInMonth(year: year, month: month)
+        let total = ((offset + days + 6) / 7) * 7
+        return (0..<total).map { index in
+            let day = index - offset + 1
+            return (1...days).contains(day) ? Day(year: year, month: month, day: day) : nil
+        }
+    }
+}

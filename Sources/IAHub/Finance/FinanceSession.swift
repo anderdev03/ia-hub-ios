@@ -14,7 +14,7 @@ final class FinanceSession: ObservableObject {
     @Published var loginError: String?
     @Published private(set) var isWorking = false
 
-    let client = FinanceClient()
+    let client = FinanceClient(transport: CachingTransport(store: DiskResponseStore.shared))
     private var restored = false
 
     var savedEmail: String { CredentialStore.load()?.email ?? "" }
@@ -22,15 +22,26 @@ final class FinanceSession: ObservableObject {
     func restore() async {
         guard !restored else { return }
         restored = true
+        await client.setAuthObserver { auth in
+            SessionStore.save(SavedSession(accessToken: auth.accessToken, user: auth.user))
+        }
         guard let saved = CredentialStore.load() else {
             state = .loggedOut
+            return
+        }
+        if let session = SessionStore.load() {
+            await client.restore(accessToken: session.accessToken, credentials: saved)
+            state = .loggedIn(session.user)
             return
         }
         do {
             let auth = try await client.login(saved)
             state = .loggedIn(auth.user)
         } catch let error as FinanceError {
-            if case .unauthorized = error { CredentialStore.clear() }
+            if case .unauthorized = error {
+                CredentialStore.clear()
+                SessionStore.clear()
+            }
             loginError = error.errorDescription
             state = .loggedOut
         } catch {
@@ -60,6 +71,8 @@ final class FinanceSession: ObservableObject {
 
     func logout() async {
         CredentialStore.clear()
+        SessionStore.clear()
+        DiskResponseStore.shared.clear()
         await client.logout()
         loginError = nil
         state = .loggedOut

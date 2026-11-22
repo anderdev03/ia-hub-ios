@@ -77,15 +77,30 @@ struct CategoriesView: View {
 
     @State private var showNew = false
     @State private var editing: FinanceCategory?
+    @State private var reordering = false
+
+    private func siblingIds(_ category: FinanceCategory) -> [String] {
+        if let pid = category.parentCategoryId, let parent = store.categories.first(where: { $0.id == pid }) {
+            return parent.children.map(\.id)
+        }
+        let kind = CategoryKind(rawValue: category.type ?? "expense") ?? .expense
+        return CategoryTree.roots(store.categoryTree, kind: kind).map(\.id)
+    }
 
     var body: some View {
         ZStack {
             FinanceBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Organiza tus gastos, ingresos y movimientos")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text("Organiza tus gastos, ingresos y movimientos")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
+                            withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
+                        }
+                    }
                     ForEach(CategoryKind.allCases) { kind in
                         section(kind)
                     }
@@ -93,8 +108,7 @@ struct CategoriesView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await store.loadReference() }
         }
@@ -102,7 +116,7 @@ struct CategoriesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button { showNew = true } label: { Image(systemName: "plus") }
+                Button { showNew = true } label: { Image(systemName: "plus").font(.system(size: 16, weight: .light)) }
                     .accessibilityLabel("Nueva categoría")
             }
         }
@@ -122,15 +136,24 @@ struct CategoriesView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(kind.sectionTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(kind.sectionTitle).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                     Spacer()
-                    Text("\(items.count)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(items.count)").font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        Button { editing = item.category } label: { row(item) }
-                            .buttonStyle(.plain)
-                        if index < items.count - 1 { Divider().padding(.leading, 52 + CGFloat(item.depth) * 18) }
+                        HStack(spacing: 4) {
+                            Button { editing = item.category } label: { row(item) }
+                                .buttonStyle(.plain)
+                                .disabled(reordering)
+                            if reordering {
+                                let ids = siblingIds(item.category)
+                                let position = ids.firstIndex(of: item.category.id) ?? 0
+                                moveButton("chevron.up", enabled: position > 0) { move(item.category, ids, -1) }
+                                moveButton("chevron.down", enabled: position < ids.count - 1) { move(item.category, ids, 1) }
+                            }
+                        }
+                        if index < items.count - 1 { Hairline().padding(.leading, 52 + CGFloat(item.depth) * 18) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -139,17 +162,33 @@ struct CategoriesView: View {
         }
     }
 
+    private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .light))
+                .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+
+    private func move(_ category: FinanceCategory, _ ids: [String], _ delta: Int) {
+        Task { await store.moveCategory(category.id, among: ids, by: delta) }
+    }
+
     private func row(_ item: CategoryRowItem) -> some View {
         HStack(spacing: 12) {
             Color.clear.frame(width: CGFloat(item.depth) * 18, height: 1)
             CategoryGlyph(name: item.category.icon)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 14, weight: .light))
                 .frame(width: 32, height: 32)
-                .foregroundStyle(.secondary)
-                .background(Circle().fill(Color.primary.opacity(0.08)))
+                .foregroundStyle(Palette.textSecondary)
+                .background(Circle().fill(Palette.soft))
             Text(item.category.name).font(.subheadline).lineLimit(1)
             Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -168,6 +207,7 @@ struct CategoryFormSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var confirmDelete = false
+    @State private var pickingParent = false
 
     init(store: FinanceStore, editing: FinanceCategory?) {
         self.store = store
@@ -186,68 +226,74 @@ struct CategoryFormSheet: View {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving
     }
 
+    private var parentLabel: String? {
+        parentId.isEmpty ? nil : store.categoryName(parentId)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Nombre", text: $name)
-                    Picker("Tipo", selection: $kind) {
-                        ForEach(CategoryKind.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Categoría padre", selection: $parentId) {
-                        Text("Sin categoría padre").tag("")
-                        ForEach(parents) { Text(store.categoryLabel($0)).tag($0.id) }
+        FormSheet {
+            UnderlineField(placeholder: "Nombre", text: $name)
+            HStack(spacing: 6) {
+                ForEach(CategoryKind.allCases) { item in
+                    ChipChoice(title: item.label, active: kind == item) { kind = item }
+                }
+            }
+            .frame(maxWidth: 330)
+            VStack(spacing: 0) {
+                Hairline()
+                FieldRow(symbol: "folder") {
+                    PickerButton(placeholder: "Sin categoría padre", value: parentLabel) { pickingParent = true }
+                }
+            }
+            .padding(.horizontal, 12)
+            VStack(spacing: 10) {
+                CaptionLabel(text: "Icono")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 10)], spacing: 10) {
+                    iconButton(id: "", symbol: "folder", label: "Sin icono")
+                    ForEach(CategoryIcons.all) { def in
+                        iconButton(id: def.id, symbol: def.symbol, label: def.label)
                     }
                 }
-                Section("Icono") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 10)], spacing: 10) {
-                        iconButton(id: "", symbol: "folder", label: "Sin icono")
-                        ForEach(CategoryIcons.all) { def in
-                            iconButton(id: def.id, symbol: def.symbol, label: def.label)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
-                }
+            }
+            FormError(message: errorMessage)
+            HStack(spacing: 16) {
                 if editing != nil {
-                    Section {
-                        Button("Eliminar categoría", role: .destructive) { confirmDelete = true }
-                    }
+                    RoundButton(symbol: "trash", label: "Eliminar categoría", danger: true) { confirmDelete = true }
                 }
+                RoundButton(symbol: "checkmark", label: "Guardar", disabled: !canSave, saving: isSaving, action: save)
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .onChange(of: kind) { _ in parentId = "" }
-            .navigationTitle(editing == nil ? "Nueva categoría" : "Editar categoría")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
-                    }
-                    .disabled(!canSave)
-                }
-            }
-            .confirmationDialog("¿Eliminar esta categoría?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Eliminar", role: .destructive, action: remove)
-                Button("Cancelar", role: .cancel) {}
-            } message: {
-                Text("Sus subcategorías pasarán a ser categorías raíz.")
-            }
+            .padding(.top, 4)
+        }
+        .onChange(of: kind) { _ in parentId = "" }
+        .sheet(isPresented: $pickingParent) {
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "parents",
+                        title: nil,
+                        items: [GridPickerItem(id: "", label: "Sin categoría padre", icon: .symbol("nosign"))]
+                            + parents.map { GridPickerItem(id: $0.id, label: store.categoryLabel($0), icon: .category($0.icon)) }
+                    ),
+                ],
+                selected: parentId,
+                compact: true
+            ) { parentId = $0 }
+        }
+        .confirmationDialog("¿Eliminar esta categoría?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Eliminar", role: .destructive, action: remove)
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Sus subcategorías pasarán a ser categorías raíz.")
         }
     }
 
     private func iconButton(id: String, symbol: String, label: String) -> some View {
         Button { icon = id } label: {
             Image(systemName: symbol)
-                .font(.system(size: 17))
+                .font(.system(size: 17, weight: .light))
                 .frame(width: 44, height: 44)
-                .foregroundStyle(icon == id ? Color.white : Color.secondary)
-                .background(Circle().fill(icon == id ? FinanceStyle.liquid : Color.primary.opacity(0.08)))
+                .foregroundStyle(icon == id ? Palette.onAccentFill : Palette.textSecondary)
+                .background(Circle().fill(icon == id ? Palette.accentFill : Palette.soft))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

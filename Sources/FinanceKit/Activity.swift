@@ -4,6 +4,7 @@ public enum HomeRange: String, CaseIterable, Identifiable, Sendable {
     case today
     case week = "7d"
     case month
+    case lastMonth = "last"
     case threeMonths = "3m"
     case sixMonths = "6m"
     case year
@@ -11,11 +12,27 @@ public enum HomeRange: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    public static let mobileCases: [HomeRange] = [.today, .week, .month, .threeMonths, .sixMonths, .year, .all]
+
+    public var sidebarLabel: String {
+        switch self {
+        case .today: return "Hoy"
+        case .week: return "7 días"
+        case .month: return "Este mes"
+        case .lastMonth: return "Mes pasado"
+        case .threeMonths: return "3 meses"
+        case .sixMonths: return "6 meses"
+        case .year: return "Este año"
+        case .all: return "Todo"
+        }
+    }
+
     public var label: String {
         switch self {
         case .today: return "Día"
         case .week: return "Semana"
         case .month: return "Mes"
+        case .lastMonth: return "Mes ant."
         case .threeMonths: return "3m"
         case .sixMonths: return "6m"
         case .year: return "Año"
@@ -28,6 +45,7 @@ public enum HomeRange: String, CaseIterable, Identifiable, Sendable {
         case .today: return "Hoy"
         case .week: return "7 días"
         case .month: return "Este mes"
+        case .lastMonth: return "Mes pasado"
         case .threeMonths: return "3 meses"
         case .sixMonths: return "6 meses"
         case .year: return "Este año"
@@ -40,6 +58,9 @@ public enum HomeRange: String, CaseIterable, Identifiable, Sendable {
         case .today: return (today, today)
         case .week: return (today.adding(days: -6), today)
         case .month: return (today.firstOfMonth(), today)
+        case .lastMonth:
+            let first = today.firstOfMonth(offset: -1)
+            return (first, Day(year: first.year, month: first.month, day: Day.daysInMonth(year: first.year, month: first.month)))
         case .threeMonths: return (today.firstOfMonth(offset: -2), today)
         case .sixMonths: return (today.firstOfMonth(offset: -5), today)
         case .year: return (Day(year: today.year, month: 1, day: 1), today)
@@ -130,14 +151,15 @@ public enum Activity {
             }
             return ActivityChartData(title: "Este año", highlightKey: today.monthKey, buckets: buckets)
 
-        case .month:
-            let dim = Day.daysInMonth(year: today.year, month: today.month)
+        case .month, .lastMonth:
+            let ref = range == .lastMonth ? today.firstOfMonth(offset: -1) : today
+            let dim = Day.daysInMonth(year: ref.year, month: ref.month)
             var buckets: [ActivityBucket] = []
             var start = 1
             while start <= dim {
                 let end = min(start + 6, dim)
-                let from = String(format: "%04d-%02d-%02d", today.year, today.month, start)
-                let to = String(format: "%04d-%02d-%02d", today.year, today.month, end)
+                let from = String(format: "%04d-%02d-%02d", ref.year, ref.month, start)
+                let to = String(format: "%04d-%02d-%02d", ref.year, ref.month, end)
                 let s = sum(transactions) { $0 >= from && $0 <= to }
                 buckets.append(
                     ActivityBucket(
@@ -149,13 +171,13 @@ public enum Activity {
                 )
                 start += 7
             }
-            let highlight = String(
+            let highlight: String? = range == .lastMonth ? nil : String(
                 format: "%04d-%02d-%02d",
                 today.year,
                 today.month,
                 1 + ((today.day - 1) / 7) * 7
             )
-            return ActivityChartData(title: "Este mes", highlightKey: highlight, buckets: buckets)
+            return ActivityChartData(title: range == .lastMonth ? "Mes pasado" : "Este mes", highlightKey: highlight, buckets: buckets)
 
         case .threeMonths, .sixMonths:
             let from = range.bounds(today: today).from ?? today.firstOfMonth()

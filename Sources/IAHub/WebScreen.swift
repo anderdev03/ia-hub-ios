@@ -51,12 +51,22 @@ enum Haptics {
     static func tap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
+
+    static func selection() {
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    static func success() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
 }
 #else
 #if canImport(SwiftUI)
 import SwiftUI
 enum Haptics {
     static func tap() {}
+    static func selection() {}
+    static func success() {}
 }
 struct WebScreen: View {
     let title: String

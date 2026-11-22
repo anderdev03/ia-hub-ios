@@ -68,7 +68,7 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 - [x] `FinanceKit` (Foundation, probado en Linux): modelos, cliente con JWT y reinicio de sesión en 401, rangos y datos de la gráfica, patrimonio. 16 tests.
 - [x] Pantallas: login (credenciales en Keychain), home con patrimonio, rangos, resumen, gráfica de actividad y últimos movimientos; privacidad; abrir versión web.
 - [ ] Compilar la UI nueva en CI y revisar en el iPhone (nunca se ha compilado).
-- [ ] Liquid Glass real: el código usa `glassEffect` solo si el compilador es Swift 6.2+ (Xcode 26) y iOS 26+; si no, material. El workflow elige el Xcode 2x más reciente disponible.
+- [x] Liquid Glass nativo conservado y combinado con la identidad gruvbox en la rama `feat/gruvbox-ipad` (ver "Identidad visual e iPad" y `docs/WEB-VS-NATIVE.md`).
 - [x] Movimientos (mes, filtro por tipo, búsqueda, nuevo/editar/eliminar), Cuentas (alta, edición, archivar, eliminar) y Presupuestos (lectura por mes), con pestañas. Sin compilar aún en CI.
 - [ ] Siguiente: recurrentes, informe mensual, vivienda, categorías, edición de presupuestos; luego widgets, pantalla de bloqueo y notificaciones.
 - Nota API: el JWT dura 60 min y no hay refresco; por eso se guardan credenciales y se reautentica al recibir 401.
@@ -77,7 +77,22 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 
 - [x] `GymKit` (modelos, calendario mensual, `GymRepository`, `MockGymRepository`) con tests.
 - [x] Pantallas nativas con datos de ejemplo: Inicio (calendario, workouts recurrentes, volumen semanal, racha y récords) y Rutinas (lista y detalle). Entrar desde el Hub por "gym beta"; "gym" sigue siendo la web real.
-- [ ] Contrato de API escrito en `docs/GYM-API.md`. Pendiente de autorización para implementarla en `finance-app`.
+- [x] Rama `feat/gym-gruvbox` (desde `feat/gruvbox-ipad`): Gym con la identidad de Finance (Palette, Liquid Glass, títulos serif, iconos finos), barra lateral en iPad (≥1000 pt) y pestañas como la web (Inicio, Rutinas, Histórico, Progreso, Ejercicios). Inicio como la web: calendario, recurrentes con etiqueta Sin hacer/Hoy/Mañana y hoja de marcar/posponer, volumen con barras en píldora y variación, racha y récords. Rutinas en rejilla de dos columnas en iPad. Sin compilar en CI; verificado con `swiftc -parse` y `swift test`.
+- [x] Segunda tanda en la misma rama: Histórico (rangos y lista de sesiones), Progreso (rangos, resumen y vistas Rutinas/Músculos/Ejercicios con tendencia), Ejercicios (búsqueda sin acentos, categorías, grupos plegables y ficha) y Ajustes (hoja con tema y equipamiento). Todo con datos de ejemplo.
+- [x] Sesión en vivo nativa (con estado local, sin guardar): lista de ejercicios con series editables (kg y reps), marca de serie con descanso automático, aviso de récord, saltar/cambiar/añadir ejercicio, añadir o quitar series, barra de descanso (+15, pausa, saltar), terminar con resumen y salir con confirmación. La lógica (`LiveSession`, `RestTimer`) está en `GymKit` con tests. Se abre desde "Iniciar entrenamiento" en el detalle de la rutina.
+- [x] Edición de rutinas nativa (con datos de ejemplo en memoria): crear, renombrar, días, eliminar, añadir ejercicio desde el catálogo, quitar, subir/bajar y ajustar series, repeticiones y descanso.
+- [x] Calendario de Inicio como la web: tira semanal deslizable (52 semanas atrás, 8 adelante) con título (Esta semana, Semana pasada…), calendario mensual en hoja, detalle del día en hoja y detalle de sesión (también desde el Histórico).
+- [x] Detalle de progreso por rutina, músculo y ejercicio: último, mejor y cambio, gráfica de línea con área y lista de sesiones (datos de ejemplo).
+- [ ] Pendiente de Gym nativo: modo tarjetas de la sesión, aviso de sesión activa y sincronización entre dispositivos (necesitan API).
+- [x] API de Gym implementada en `finance-app` (rama `feat/gym-mobile-api`, aún sin desplegar). Cliente real `GymClient` con login y token en el Keychain (cuentas `gym.credentials` y `gym.session`), reintento tras 401, rutinas, recurrentes, sesiones, progreso y catálogo desde el servidor, y sesión en vivo guardada en el servidor (series con guardado diferido, terminar, descartar y continuar una sesión en curso). Campo de servidor en Ajustes de Gym para apuntar a un preview.
+- [x] Imágenes de ejercicios: GIFs de ExerciseGymGifsDB (miniatura WebP en listas, GIF animado en el detalle) y silueta propia (`MuscleFigureView`, dibujada igual que en la web) como respaldo; en catálogo, detalle, líneas de rutina y sesión en vivo. Requiere que la web enlace los GIFs (`pnpm --filter @gym/app link:gifs`) y la API devuelva `image_urls`.
+- [ ] Pendiente: probar contra el servidor desplegado, quitar "gym beta" del Hub cuando la API esté en producción, sincronización entre dispositivos y descanso/pausa compartidos (polling), aviso de sesión activa en Inicio.
+- [x] Heatmap de actividad en Inicio (rama `feat/gym-heatmap-ios`, igual que la web): cabecera "Actividad" con la racha integrada (llama naranja desaturada), cuadrícula de 53 semanas × 7 días (lunes primero, `Canvas`; por debajo de ~1000 pt de ancho, celdas de 16 pt con separación de 3 pt y scroll horizontal anclado a la semana actual, o a enero en años pasados, con L/X/V/D fijos; a partir de ~1000 pt, año entero sin scroll y a todo el ancho de la columna), etiquetas de mes sin solaparse, leyenda Menos/Más, hoy destacado, días futuros vacíos, selector de años (los pasados de enero a diciembre, cargados con `GET /activity?year=`) y detalle del día al tocar. Los niveles 0-4 vienen del servidor (`level`) y no se recalculan; colores = acento al 30/52/76/100 %. La lógica está en `GymKit/Activity.swift` con tests. Depende de la API de `feat/gym-heatmap-home` (`activity_from`, `activity`, `activity_years` en `/home` y `/activity`); con un servidor antiguo la cuadrícula sale vacía y sin años pasados. Sin compilar en CI.
+- [ ] Heatmap: el detalle de un día se abre con `GET /sessions` (lista completa) filtrando por día, porque `calendar` de `/home` solo trae las sesiones recientes. Si `/sessions` pagina o limita en el servidor, los días antiguos no abrirían detalle: comprobarlo con el servidor real.
+- [x] Progreso de Gym como la web (rama `feat/gym-progreso-ios`, desde `feat/gym-heatmap-ios`; sin compilar en CI, solo `swiftc -parse` y `swift test` de `GymKit`): pestaña **Fuerza** (selector de ejercicio en hoja con miniatura, chips con contador, lupa que se expande, orden "Más entrenados"/A-Z; curva de 1RM con eje temporal real y año en etiquetas si cruza año o supera 365 días; récords por rango de repeticiones) y **mapa de músculos** (silueta frente/espalda con los trazados SVG de la web, intensidad `0,25 + 0,7 · series/máx`; recuadros solo con ancho de gráfico ≥ 560 pt, en estrecho solo color; barras debajo). Todo consume `GET /progress/strength` y `GET /progress/muscle-volume` sin calcular nada en cliente (`GymClient.strength` y `muscleVolume`; el mock simula el servidor).
+- [x] UI general de Gym (misma regla que la web): dato no clicable sin tarjeta y lista plana con separadores finos (solo lo clicable lleva tarjeta); resumen en una línea (`GymStatLine`: sesiones, tiempo `h min`, volumen kg + rango; en detalles ejercicio "Mejor serie / 1RM est.", rutina "Mejor sesión / Volumen medio", entrenamiento fecha, hora, duración y volumen); cabecera con título y pestañas agrupados y más aire entre grupos; en pantalla estrecha el rango es un selector compacto arriba a la derecha ("Año ⌄") que abre una hoja con Semana/2 semanas/Mes/3 meses/Año/Todo (en vista web sigue la barra de rangos en la cabecera).
+- [ ] **Dependencia de la API:** `/progress/strength` y `/progress/muscle-volume` están en la rama web `feat/gym-progreso` (mergeada a `main` de finance-app) pero **no en producción** hasta el release de la web. Hasta entonces, probar contra un preview con "Servidor (pruebas)" en Ajustes de Gym o con `MockGymRepository`; contra producción las pestañas Fuerza y Músculos mostrarán el aviso de carga fallida.
+- [ ] Fuerza y mapa: revisar visualmente en iPad y iPhone (trazados aproximados de la silueta, posición de recuadros, tamaño de texto de "FRENTE/ESPALDA" en estrecho, tocar un punto de la curva para ver su detalle).
 - [ ] Sustituir `MockGymRepository` por el cliente real cuando exista la API; después sesión en vivo, progreso y ejercicios.
 
 ## Paridad con la web de Finance (nov 2026)
@@ -85,10 +100,58 @@ Decisión: una sola app (Hub) con Finance y Gym como módulos Swift; se migra pa
 Hecho en nativo (mismo comportamiento que la web 0.8.3): home con patrimonio (porcentajes, reserva disponible, piso), avisos de presupuesto, recurrentes (lista, marcar pagado, ajustar pago, editar y borrar plantilla), informe mensual, histórico con filtros (rango, tipo, cuenta, categoría, importe, orden), movimientos con tipo Ajuste y recurrentes, categoría obligatoria, cuentas con detalle (saldo del último año e historial), presupuestos con crear, editar, eliminar e histórico, categorías (crear, editar, eliminar, icono), patrimonio y vivienda (editar piso, añadir pago, sumar o no), ajustes.
 
 Pendiente respecto a la web:
-- Calendario de recurrentes (la web lo muestra por defecto en /recurring).
 - Dashboard desplegable de la home (gráficos por categoría y cuenta).
 - Bancos conectados (open banking): se abre la web desde Ajustes.
 - Reordenar cuentas y categorías arrastrando, y color de cuenta.
 - Editar en un movimiento si es recurrente o está ligado al piso.
 - Dividir un movimiento (split).
 - Pagos con "Estimado" visibles como tales en el calendario.
+
+## Identidad visual e iPad (rama `feat/gruvbox-ipad`)
+
+Motivo: la UI de Finance se construyó con piezas de sistema (`Form`, `Picker`, `TabView`, `glassEffect`, tipografía redondeada, colores saturados) y perdió el gruvbox y el minimalismo de la web. El iPad pasa a ser el dispositivo de desarrollo; el iPhone se actualiza cuando haya una versión sólida.
+
+Hecho (sin compilar en CI todavía; solo análisis sintáctico y tests de la lógica en Linux):
+- [x] `Palette` con los tokens de la web (`globals.css`) en oscuro y claro, dinámicos. `FinanceStyle` apunta a ellos (ingreso sage, gasto rose, líquido beige, inversión, piso tan).
+- [x] Liquid Glass nativo (`glassEffect`) en tarjetas, cápsulas y ✓ redondo en iOS 26 o superior, con tinte cálido muy suave, filete fino y radio 30 como las tarjetas de la web; fallback gruvbox casi opaco con filete por debajo (`gruvboxSurface`). Fondo liso `bg0`, `Hairline` en lugar de `Divider`.
+- [x] Tipografía: marca `I&A Finance App` en serif, títulos de página en serif cursiva sage, sin `.rounded`.
+- [x] Navegación: `TabView` nativo (barra de cristal que se minimiza al desplazar en iOS 26; barra lateral adaptable en iPad con iOS 18 o superior). El botón de nuevo movimiento vuelve al encabezado.
+- [x] `FormKit`: selector de tipo en píldora suave, importe de 56 pt sin caja, campos con solo línea inferior, filas con icono, selector en cuadrícula con hoja inferior, pestañas con punto, ✓ redondo, casilla cuadrada.
+- [x] Formulario de nuevo movimiento rehecho según la norma (sin título, sin X, sin `Form`).
+- [x] Login con campos de línea inferior y botón redondo.
+- [x] iPad: `TARGETED_DEVICE_FAMILY` 1,2 y las cuatro orientaciones. Hub 0.4.0.
+- [x] Sello de compilación en el Hub (`v0.4.0 · #número de ejecución · commit`) para saber qué `.ipa` hay instalado; el workflow pasa `CURRENT_PROJECT_VERSION` y `GIT_SHA`. Solo nativo.
+
+Pendiente (misma norma de UI, pantalla a pantalla):
+- [ ] Sustituir `Form`/`List`/`Picker` de sistema en Cuentas, Presupuestos, Categorías, Ajustes, Vivienda y pagos recurrentes por `FormKit`.
+- [ ] `SheetContainer` aún lleva título y "Cerrar": la norma pide arrastrar para cerrar y sin título.
+- [ ] Selector de fecha con calendario propio como la web (hoy hoja con `DatePicker` gráfico).
+- [ ] Recurrentes y Ajustes como destinos propios en la barra lateral del iPad.
+- [x] **Vista adaptable por ancho, primera versión:** se mide el ancho de la ventana y, a partir de 1000 pt (`FinanceLayout.webBreakpoint`), Home pasa a la vista web: columna principal (rango, actividad, resumen, últimos movimientos) y columna lateral de 380 pt (patrimonio, alertas, recurrentes), con hasta 1180 pt de ancho. Por debajo, la vista móvil de siempre. Reacciona al redimensionar (Split View, Stage Manager) y al girar. El ancho se mide dentro de cada página (`adaptiveWidth`), no desde la raíz: medirlo en la raíz del `TabView` no activó la vista web en el iPad. Cada página muestra abajo a la derecha una etiqueta temporal `<ancho> pt · <modo>` para depurar; quitarla cuando esté estable. Cuentas, Histórico, Presupuestos, Recurrentes y Categorías ensanchan su columna centrada a 820 pt. La navegación la adapta el sistema (`TabView` con `sidebarAdaptable`).
+- [x] Vista web de Home igual que la de la web (`page.tsx`, bloque `lg`): fila superior de dos columnas iguales (Patrimonio | Actividad), alertas de presupuesto y recurrentes a todo el ancho, y Resumen como una sola tarjeta con tres columnas e iconos (en móvil también). Hoja de nuevo movimiento a la altura de su contenido.
+- [x] Dashboard plegable como el de la web: evolución del patrimonio, saldo por cuenta con chips, gastos e ingresos acumulados, y columna lateral con patrimonio, top movimientos y top categorías; Últimos movimientos (solo nativo) al final.
+- [x] Barra lateral con Recurrentes y Ajustes como destinos y rangos con las etiquetas de la web, incluido Mes pasado (solo en la barra lateral; en móvil siguen los siete). El tema sigue como botón único: el usuario pidió no tocarlo.
+- [x] Barra lateral propia en vista web (Liquid Glass, gruvbox): navegación, rangos como línea de tiempo vertical (igual que la web), versión, tema y salir. En vista móvil se mantiene la barra nativa.
+- [x] Rendimiento: sesión guardada en el llavero (sin login al arrancar), relogin único ante 401 simultáneos, peticiones GET idénticas fusionadas, datos de Home separados en estáticos y por rango con caché en memoria (cambiar de filtro es instantáneo si ya se vio), barra de progreso, y aviso a `/health/db` al abrir el Hub para despertar Vercel y Neon.
+- [x] Rendimiento, tanda 2: caché de respuestas GET en disco (`DiskResponseStore`, se borra al cerrar sesión) que se reproduce sin red (`ReplayTransport`) para pintar Home al instante al abrir, precarga en segundo plano de Semana, 3 meses, Año y Mes pasado, esqueletos con brillo, entrada escalonada de las tarjetas, cálculos del Dashboard fuera del hilo principal y una etiqueta temporal con los ms de la última carga o "caché".
+- [ ] Rendimiento, siguiente: caché instantánea también en Cuentas, Histórico y Presupuestos; medir en dispositivo con la etiqueta de ms; la clave de caché incluye la fecha de hoy, así que el primer arranque de cada día no encuentra caché.
+- [ ] Vista adaptable, pendiente: rejilla de varias columnas en Cuentas, Histórico y Presupuestos, y el Dashboard de la web (gráfico por categoría, barras mensuales y saldo por cuenta), que nunca existió en nativo. El umbral se ajusta tras probarlo en el iPad.
+- [ ] Versión 0.9.0 de Finance: esperar a tener todas las pantallas migradas y la vista adaptable. La versión que muestra el Hub para Finance es la de `package.json` de la web (hoy 0.8.3); subirla implica un release de la web, así que se hace en las dos a la vez, no antes.
+- [ ] Ancho de contenido en iPad: hoy 640 pt centrado; valorar rejilla de dos columnas.
+- [ ] Gym sigue con su acento naranja; alinear cuando se decida.
+
+- [x] Recurrentes: calendario mensual (con detalle del día) y lista, con el interruptor de la web; widget y lista agrupados en dos niveles con el botón Cadencia/Categoría.
+- [x] Dashboard: donut de gasto por categoría como el de la web y tarjeta Ingresos vs Gastos mensual.
+
+- [x] Fiabilidad de red: reintento de GET ante 5xx y fallos de red (3 intentos con espera creciente) y máximo 4 peticiones simultáneas; Cuentas con esqueleto y reintento propio.
+- [x] Cuentas: detalle y alta/edición con la norma (sin cabecera, selector de la web, importe grande, tipo en cuadrícula). Histórico: buscador que se expande, botón de filtros con insignia, filtros activos como etiquetas y hoja de filtros como la web. Gráficos: animación de dibujado al aparecer.
+
+- [x] Formularios de Presupuesto, Categoría, Editar piso y Pago del piso con la norma (FormSheet, UnderlineField, cuadrículas). Ajustes con la norma y Face ID (`AppLock`: bloqueo al entrar y tras 20 s fuera, escudo de privacidad en el selector de apps, interruptor en Ajustes). Háptica en guardado, selección, filtros y donut. Iconos de trazo fino en toda la app, incluida la barra de pestañas (`ThinSymbol`). Cuentas e Histórico pintan al instante desde caché y van a dos columnas en vista web.
+- [ ] Pendiente: caché instantánea de Presupuestos; vista web multicolumna de Presupuestos.
+- [ ] Pendiente (paridad con la web): reordenar cuentas y categorías arrastrando, color de cuenta, dividir un movimiento (split), movimiento ligado al piso al editar, bancos conectados nativo.
+- [ ] Atajo de añadir movimiento **sin abrir la app**: iOS no permite un formulario propio en widgets ni en la isla dinámica (solo botones). Alternativa viable: App Intent "Añadir gasto" para botón de Acción, Spotlight y Atajos, que pide importe, categoría y cuenta con el diálogo del sistema y lo crea con la sesión guardada. Pendiente de decidir cuenta y categoría por defecto.
+- [ ] Notificaciones locales de recurrentes que vencen (más adelante, a petición del usuario). Atajos de teclado en iPad (aplazados).
+
+- [x] Paridad web (tanda 3): color de cuenta con las paletas Tierra y Arena (colores usados en filas y detalle), reordenar cuentas (dentro de su grupo) y categorías (entre hermanas) con botones subir y bajar, "Piso" al editar un gasto (vincular, cambiar de fase o desvincular, con `null` explícito), y Bancos conectados nativo (listar, sincronizar, enlazar cuentas, desvincular; conectar uno nuevo abre la web porque el retorno OAuth apunta a una página web).
+- Sin paridad posible: **dividir un movimiento (split)**. La API tiene `POST /transactions/{id}/split`, pero la web no tiene ninguna pantalla que lo use.
+- [ ] Reordenar arrastrando (hoy son botones subir y bajar).

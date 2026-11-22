@@ -143,3 +143,40 @@ final class RecurringTests: XCTestCase {
         XCTAssertEqual(new.estimated, true)
     }
 }
+
+final class RecurringGroupingTwoLevelTests: XCTestCase {
+    private func item(_ id: String, _ recurrence: String, _ category: String?, day: Int = 1) -> RecurringItem {
+        RecurringItem(id: id, recurrence: recurrence, accountId: "a", amount: 10, categoryName: category, day: day, dueDate: "2026-11-0\(day)")
+    }
+
+    func testCadenceModeGroupsByCadenceThenCategory() {
+        let groups = RecurringGrouping.twoLevel(
+            [item("1", "yearly", "Seguros"), item("2", "monthly", "Casa"), item("3", "monthly", "Casa"), item("4", "monthly", nil)],
+            mode: .cadence
+        )
+        XCTAssertEqual(groups.map(\.title), ["Cada mes", "Cada año"])
+        XCTAssertEqual(groups[0].groups.map(\.title), ["Casa", "Sin categoría"])
+        XCTAssertEqual(groups[0].groups[0].items.count, 2)
+    }
+
+    func testCategoryModeGroupsByCategoryThenCadence() {
+        let groups = RecurringGrouping.twoLevel(
+            [item("1", "yearly", "Casa"), item("2", "monthly", "Casa"), item("3", "monthly", "Ocio")],
+            mode: .category
+        )
+        XCTAssertEqual(groups.map(\.title), ["Casa", "Ocio"])
+        XCTAssertEqual(groups[0].groups.map(\.title), ["Cada mes", "Cada año"])
+    }
+
+    func testCalendarGridPadsToFullWeeks() {
+        let cells = CalendarGrid.cells(year: 2026, month: 11)
+        XCTAssertEqual(cells.count % 7, 0)
+        XCTAssertEqual(cells.compactMap { $0 }.count, 30)
+        XCTAssertEqual(cells.firstIndex { $0 != nil }, Day(year: 2026, month: 11, day: 1).weekdayMondayFirst)
+    }
+
+    func testByDueDayIndexesItems() {
+        let map = RecurringGrouping.byDueDay([item("1", "monthly", "A", day: 2), item("2", "monthly", "B", day: 2)])
+        XCTAssertEqual(map["2026-11-02"]?.count, 2)
+    }
+}

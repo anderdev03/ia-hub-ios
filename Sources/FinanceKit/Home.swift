@@ -98,6 +98,39 @@ public enum Money {
     }
 }
 
+public struct HomeStatic: Equatable, Sendable {
+    public let today: Day
+    public let accounts: [Account]
+    public let categories: [FinanceCategory]
+    public let weekTransactions: [FinanceTransaction]
+    public let property: PropertyTotals?
+    public let recurring: RecurringResponse?
+    public let budgets: [Budget]
+}
+
+public struct HomeRangeData: Equatable, Sendable {
+    public let range: HomeRange
+    public let totals: Totals
+    public let transactions: [FinanceTransaction]
+}
+
+extension HomeSnapshot {
+    public init(base: HomeStatic, data: HomeRangeData) {
+        self.init(
+            range: data.range,
+            today: base.today,
+            accounts: base.accounts,
+            categories: base.categories,
+            transactions: data.transactions,
+            weekTransactions: base.weekTransactions,
+            totals: data.totals,
+            property: base.property,
+            recurring: base.recurring,
+            budgets: base.budgets
+        )
+    }
+}
+
 extension FinanceClient {
     public func loadHome(
         range: HomeRange,
@@ -106,20 +139,44 @@ extension FinanceClient {
         maxPages: Int = 15
     ) async throws -> HomeSnapshot {
         let today = Day.today(now: now, timeZone: timeZone)
-        let bounds = range.bounds(today: today)
-        let from = bounds.from?.key
-        let to = bounds.to?.key
+        async let base = loadHomeStatic(now: now, timeZone: timeZone)
+        async let data = loadHomeRange(range, today: today, maxPages: maxPages)
+        return HomeSnapshot(base: try await base, data: try await data)
+    }
+
+    public func loadHomeStatic(
+        now: Date = Date(),
+        timeZone: TimeZone = TimeZone(identifier: "Europe/Madrid") ?? .current
+    ) async throws -> HomeStatic {
+        let today = Day.today(now: now, timeZone: timeZone)
         let monday = today.adding(days: -today.weekdayMondayFirst)
         let sunday = monday.adding(days: 6)
 
         async let accounts = self.accounts()
         async let categories = self.categoriesOrEmpty()
-        async let totals = self.cashflow(from: from ?? "2000-01-01", to: to ?? "2100-01-01")
         async let property = self.propertyTotalsOrNil()
         async let week = self.transactions(from: monday.key, to: sunday.key, page: 1)
-        async let first = self.transactions(from: from, to: to, page: 1)
         async let recurring = self.recurringOrNil()
         async let budgets = self.currentBudgetsOrEmpty()
+
+        return HomeStatic(
+            today: today,
+            accounts: try await accounts,
+            categories: await categories,
+            weekTransactions: try await week.items,
+            property: await property,
+            recurring: await recurring,
+            budgets: await budgets
+        )
+    }
+
+    public func loadHomeRange(_ range: HomeRange, today: Day, maxPages: Int = 15) async throws -> HomeRangeData {
+        let bounds = range.bounds(today: today)
+        let from = bounds.from?.key
+        let to = bounds.to?.key
+
+        async let totals = self.cashflow(from: from ?? "2000-01-01", to: to ?? "2100-01-01")
+        async let first = self.transactions(from: from, to: to, page: 1)
 
         let firstPage = try await first
         var all = firstPage.items
@@ -136,33 +193,26 @@ extension FinanceClient {
             for (_, items) in rest { all.append(contentsOf: items) }
         }
 
-        return HomeSnapshot(
-            range: range,
-            today: today,
-            accounts: try await accounts,
-            categories: await categories,
-            transactions: all,
-            weekTransactions: try await week.items,
-            totals: try await totals,
-            property: await property,
-            recurring: await recurring,
-            budgets: await budgets
-        )
+        return HomeRangeData(range: range, totals: try await totals, transactions: all)
     }
 
     func categoriesOrEmpty() async -> [FinanceCategory] {
-        (try? await categories()) ?? []
+        if let first = try? await categories() { return first }
+        return (try? await categories()) ?? []
     }
 
     func recurringOrNil() async -> RecurringResponse? {
-        try? await recurring()
+        if let first = try? await recurring() { return first }
+        return try? await recurring()
     }
 
     func currentBudgetsOrEmpty() async -> [Budget] {
-        (try? await currentBudgets()) ?? []
+        if let first = try? await currentBudgets() { return first }
+        return (try? await currentBudgets()) ?? []
     }
 
     func propertyTotalsOrNil() async -> PropertyTotals? {
-        try? await property().totals
+        if let first = try? await property().totals { return first }
+        return try? await property().totals
     }
 }

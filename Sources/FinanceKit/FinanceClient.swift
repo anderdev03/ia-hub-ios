@@ -7,6 +7,12 @@ public actor FinanceClient {
     private let transport: HTTPTransport
     private var token: String?
     private var credentials: Credentials?
+    private var authObserver: (@Sendable (AuthResponse) -> Void)?
+    private var inflight: [String: Task<HTTPResponse, Error>] = [:]
+    private var relogin: Task<AuthResponse, Error>?
+    private let maxConcurrent = 4
+    private var running = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
 
     public init(baseURL: URL = FinanceClient.production, transport: HTTPTransport = URLSessionTransport()) {
         self.baseURL = baseURL
@@ -14,6 +20,20 @@ public actor FinanceClient {
     }
 
     public var isAuthenticated: Bool { token != nil }
+
+    public func setAuthObserver(_ observer: @escaping @Sendable (AuthResponse) -> Void) {
+        authObserver = observer
+    }
+
+    public func restore(accessToken: String, credentials: Credentials) {
+        token = accessToken
+        self.credentials = credentials
+    }
+
+    public static func warmUp(transport: HTTPTransport = URLSessionTransport()) async {
+        guard let root = URL(string: "/health/db", relativeTo: production)?.absoluteURL else { return }
+        _ = try? await transport.send(HTTPRequest(method: "GET", url: root, headers: ["Accept": "application/json"]))
+    }
 
     public func login(_ creds: Credentials) async throws -> AuthResponse {
         let body = try JSONEncoder().encode(creds)
@@ -29,6 +49,7 @@ public actor FinanceClient {
         let auth: AuthResponse = try Self.decode(response.data)
         token = auth.accessToken
         credentials = creds
+        authObserver?(auth)
         return auth
     }
 
@@ -113,12 +134,29 @@ public actor FinanceClient {
         try await send("PUT", "/accounts/\(id)", body: Self.encode(changes))
     }
 
+    public func reorderAccounts(_ items: [OrderItem]) async throws {
+        try await sendVoid("PUT", "/accounts/reorder", body: Self.encode(items))
+    }
+
+    public func reorderCategories(_ items: [OrderItem]) async throws {
+        try await sendVoid("PUT", "/categories/reorder", body: Self.encode(items))
+    }
+
     public func deleteAccount(id: String) async throws {
         try await sendVoid("DELETE", "/accounts/\(id)")
     }
 
     func get<T: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
-        let response = try await execute("GET", path, query: query, body: nil)
+        let key = path + "?" + query.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&")
+        let response: HTTPResponse
+        if let running = inflight[key] {
+            response = try await running.value
+        } else {
+            let task = Task { try await self.execute("GET", path, query: query, body: nil) }
+            inflight[key] = task
+            defer { inflight[key] = nil }
+            response = try await task.value
+        }
         try Self.check(response)
         return try Self.decode(response.data)
     }
@@ -135,15 +173,68 @@ public actor FinanceClient {
     }
 
     private func execute(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
-        let first = try await perform(method, path, query: query, body: body)
+        let usedToken = token
+        let first = try await performRetryingReads(method, path, query: query, body: body)
         if first.status == 401, let creds = credentials {
-            _ = try await login(creds)
+            if token == usedToken { try await refreshSession(creds) }
             return try await perform(method, path, query: query, body: body)
         }
         return first
     }
 
+    private func performRetryingReads(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
+        guard method == "GET" else { return try await perform(method, path, query: query, body: body) }
+        var delay: UInt64 = 450_000_000
+        var attempt = 0
+        while true {
+            do {
+                let response = try await perform(method, path, query: query, body: body)
+                if response.status >= 500, attempt < 2 {
+                    attempt += 1
+                    try await Task.sleep(nanoseconds: delay)
+                    delay *= 2
+                    continue
+                }
+                return response
+            } catch let error as FinanceError {
+                guard case .network = error, attempt < 2 else { throw error }
+                attempt += 1
+                try await Task.sleep(nanoseconds: delay)
+                delay *= 2
+            }
+        }
+    }
+
+    private func acquire() async {
+        if running < maxConcurrent {
+            running += 1
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        if waiters.isEmpty {
+            running -= 1
+        } else {
+            waiters.removeFirst().resume()
+        }
+    }
+
+    private func refreshSession(_ creds: Credentials) async throws {
+        if let running = relogin {
+            _ = try await running.value
+            return
+        }
+        let task = Task { try await self.login(creds) }
+        relogin = task
+        defer { relogin = nil }
+        _ = try await task.value
+    }
+
     private func perform(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
+        await acquire()
+        defer { release() }
         var headers = ["Accept": "application/json"]
         if body != nil { headers["Content-Type"] = "application/json" }
         if let token { headers["Authorization"] = "Bearer \(token)" }

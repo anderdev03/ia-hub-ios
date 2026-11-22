@@ -2,20 +2,52 @@
 import SwiftUI
 import FinanceKit
 
+struct SheetBackdrop: View {
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Palette.bg1.opacity(0.88)
+        } else {
+            FinanceBackground()
+        }
+    }
+}
+
 struct SheetContainer<Content: View>: View {
     let title: String
+    let headless: Bool
     let content: Content
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, headless: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.headless = headless
         self.content = content()
     }
 
     var body: some View {
+        if headless {
+            ZStack {
+                SheetBackdrop()
+                ScrollView {
+                    content
+                        .padding(.horizontal, 16)
+                        .padding(.top, 30)
+                        .padding(.bottom, 30)
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .foregroundStyle(Palette.textPrimary)
+            .presentationDragIndicator(.visible)
+        } else {
+            titled
+        }
+    }
+
+    private var titled: some View {
         NavigationStack {
             ZStack {
-                FinanceBackground()
+                SheetBackdrop()
                 ScrollView {
                     content
                         .padding(.horizontal, 16)
@@ -27,6 +59,7 @@ struct SheetContainer<Content: View>: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
             }
@@ -41,7 +74,7 @@ struct CaptionLabel: View {
         Text(text.uppercased())
             .font(.caption2.weight(.semibold))
             .tracking(1.2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.textTertiary)
     }
 }
 
@@ -53,14 +86,19 @@ struct MonthBar: View {
 
     var body: some View {
         HStack {
-            Button(action: onBack) { Image(systemName: "chevron.left").frame(width: 36, height: 36) }
-                .buttonStyle(.plain)
+            Button(action: onBack) {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .light)).foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
             Spacer()
             Text(title).font(.subheadline.weight(.semibold))
             Spacer()
-            Button(action: onForward) { Image(systemName: "chevron.right").frame(width: 36, height: 36) }
-                .buttonStyle(.plain)
-                .disabled(!canGoForward)
+            Button(action: onForward) {
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .light)).foregroundStyle(Palette.textSecondary).frame(width: 36, height: 36)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canGoForward)
+            .opacity(canGoForward ? 1 : 0.35)
         }
         .padding(.horizontal, 6)
         .glassCapsule()
@@ -76,14 +114,14 @@ struct SoftChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let systemImage { Image(systemName: systemImage) }
+                if let systemImage { Image(systemName: systemImage).font(.system(size: 11, weight: .light)) }
                 Text(title)
             }
             .font(.caption.weight(selected ? .semibold : .regular))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(Capsule().fill(selected ? Color.primary.opacity(0.14) : Color.primary.opacity(0.06)))
+            .foregroundStyle(selected ? Palette.accent : Palette.textSecondary)
+            .background(Capsule().fill(selected ? Palette.accent.opacity(0.16) : Palette.soft))
         }
         .buttonStyle(.plain)
     }
@@ -106,7 +144,7 @@ struct ProgressBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(Palette.soft)
                 Capsule().fill(tint).frame(width: max(proxy.size.width * min(max(value, 0), 1), value > 0 ? 6 : 0))
             }
         }

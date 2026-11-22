@@ -77,7 +77,7 @@ struct BudgetsView: View {
                     FinanceHeader(title: "Presupuestos", onClose: onClose, onAdd: { showNew = true })
                     Text("Límites mensuales por categoría · \(model.viewLabel)")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.textSecondary)
                     MonthBar(
                         title: MonthKey.shortLabel(model.viewKey),
                         canGoForward: true,
@@ -88,25 +88,24 @@ struct BudgetsView: View {
                     if model.loaded && model.budgets.isEmpty && model.errorMessage == nil {
                         Text("No hay presupuestos para \(model.viewLabel). Define un límite mensual para controlar una categoría.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                             .padding(.top, 10)
                     }
                     if !model.budgets.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(model.budgets.enumerated()), id: \.element.identity) { index, budget in
                                 card(budget)
-                                if index < model.budgets.count - 1 { Divider() }
+                                if index < model.budgets.count - 1 { Hairline() }
                             }
                         }
                         .padding(.horizontal, 14)
-                        .glassCard(radius: 24)
+                        .glassCard()
                     }
                     if !model.history.isEmpty { historyCard }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .pageColumn()
             }
             .refreshable { await model.load(client: store.client) }
         }
@@ -160,8 +159,8 @@ struct BudgetsView: View {
                 Button { editing = budget } label: {
                     HStack(spacing: 8) {
                         Text(budget.categoryName).font(.subheadline.weight(.medium)).lineLimit(1)
-                        if let alias = budget.alias, !alias.isEmpty { badge(alias, color: .secondary) }
-                        if budget.inherited { badge("heredado", color: .secondary) }
+                        if let alias = budget.alias, !alias.isEmpty { badge(alias, color: Palette.textSecondary) }
+                        if budget.inherited { badge("heredado", color: Palette.textSecondary) }
                         badge("\(BudgetRules.percent(budget.progress))%", color: tint)
                         Spacer(minLength: 0)
                     }
@@ -170,7 +169,7 @@ struct BudgetsView: View {
                 .buttonStyle(.plain)
                 if !budget.inherited {
                     Button { pendingDelete = budget } label: {
-                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Image(systemName: "xmark").font(.caption.weight(.light)).foregroundStyle(Palette.textSecondary)
                             .frame(width: 28, height: 28)
                     }
                     .buttonStyle(.plain)
@@ -181,8 +180,8 @@ struct BudgetsView: View {
                 ProgressBar(value: budget.progress, tint: tint)
                 HStack(spacing: 0) {
                     Text(Money.format(budget.spent, hidden: hidden))
-                        .foregroundStyle(level == .over ? FinanceStyle.expense : Color.primary)
-                    Text(" / " + Money.format(budget.amount, hidden: hidden)).foregroundStyle(.secondary)
+                        .foregroundStyle(level == .over ? FinanceStyle.expense : Palette.textPrimary)
+                    Text(" / " + Money.format(budget.amount, hidden: hidden)).foregroundStyle(Palette.textSecondary)
                 }
                 .font(.caption)
                 .monospacedDigit()
@@ -190,7 +189,7 @@ struct BudgetsView: View {
             }
             Text(status(budget, level: level))
                 .font(.caption)
-                .foregroundStyle(level == .ok ? Color.secondary : tint)
+                .foregroundStyle(level == .ok ? Palette.textSecondary : tint)
         }
         .padding(.vertical, 12)
     }
@@ -225,11 +224,11 @@ struct BudgetsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Text("Categoría").font(.caption2.weight(.semibold)).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                        Text("Categoría").font(.caption2.weight(.semibold)).foregroundStyle(Palette.textSecondary).frame(width: 110, alignment: .leading)
                         ForEach(model.history.first?.series ?? []) { point in
                             Text(MonthKey.shortLabel(point.month))
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(point.month == MonthKey.current(today: model.today) ? Color.primary : Color.secondary)
+                                .foregroundStyle(point.month == MonthKey.current(today: model.today) ? Palette.textPrimary : Palette.textSecondary)
                                 .frame(width: 64)
                         }
                     }
@@ -250,9 +249,9 @@ struct BudgetsView: View {
         let color = BudgetStyle.color(point.level)
         return VStack(spacing: 1) {
             Text("\(point.percent)%").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(color)
-            Text(Money.format(point.spent, hidden: hidden)).font(.system(size: 9)).foregroundStyle(.secondary)
+            Text(Money.format(point.spent, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textSecondary)
             if point.amount > 0 {
-                Text("tope " + Money.format(point.amount, hidden: hidden)).font(.system(size: 9)).foregroundStyle(.tertiary)
+                Text("tope " + Money.format(point.amount, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textTertiary)
             }
         }
         .lineLimit(1)
@@ -277,6 +276,7 @@ struct BudgetFormSheet: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var confirmDelete = false
+    @State private var pickingCategory = false
 
     init(store: FinanceStore, periodKey: String, periodLabel: String, editing: Budget?, available: [FinanceCategory]) {
         self.store = store
@@ -297,59 +297,59 @@ struct BudgetFormSheet: View {
     private var amountValid: Bool { Money.parse(amountText) != nil }
     private var canSave: Bool { amountValid && (editing != nil || !categoryId.isEmpty) && !isSaving }
 
+    private var categoryLabel: String? {
+        categoryId.isEmpty ? nil : available.first { $0.id == categoryId }.map { store.categoryLabel($0) }
+    }
+
+    private var note: String? {
+        if editing == nil && available.isEmpty { return "Todas las categorías ya tienen presupuesto para este mes." }
+        if editing?.inherited == true { return "Al guardar crearás un límite propio para \(periodLabel), sin afectar a los meses anteriores." }
+        if editing == nil { return "Se aplicará a \(periodLabel). Los meses posteriores heredarán este límite hasta que lo cambies." }
+        return nil
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("0,00", text: $amountText)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                } header: {
-                    Text(amountHeader)
-                }
-                Section {
-                    TextField("Alias (opcional)", text: $alias)
-                    if editing == nil {
-                        Picker("Categoría", selection: $categoryId) {
-                            if categoryId.isEmpty { Text("Elegir").tag("") }
-                            ForEach(available) { Text(store.categoryLabel($0)).tag($0.id) }
-                        }
-                    }
-                } footer: {
-                    if editing == nil && available.isEmpty {
-                        Text("Todas las categorías ya tienen presupuesto para este mes.")
-                    } else if editing?.inherited == true {
-                        Text("Al guardar crearás un límite propio para \(periodLabel), sin afectar a los meses anteriores.")
-                    } else if editing == nil {
-                        Text("Se aplicará a \(periodLabel). Los meses posteriores heredarán este límite hasta que lo cambies.")
+        FormSheet {
+            VStack(spacing: 2) {
+                AmountField(text: $amountText, tint: Palette.textPrimary)
+                FormCaption(text: amountHeader)
+            }
+            UnderlineField(placeholder: "Alias (opcional)", text: $alias)
+            if editing == nil {
+                VStack(spacing: 0) {
+                    Hairline()
+                    FieldRow(symbol: "tag") {
+                        PickerButton(placeholder: "Categoría", value: categoryLabel) { pickingCategory = true }
                     }
                 }
-                if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
-                }
+                .padding(.horizontal, 12)
+            }
+            if let note { FormCaption(text: note) }
+            FormError(message: errorMessage)
+            HStack(spacing: 16) {
                 if let editing, !editing.inherited {
-                    Section {
-                        Button("Eliminar presupuesto", role: .destructive) { confirmDelete = true }
-                    }
+                    RoundButton(symbol: "trash", label: "Eliminar presupuesto", danger: true) { confirmDelete = true }
                 }
+                RoundButton(symbol: "checkmark", label: "Guardar", disabled: !canSave, saving: isSaving, action: save)
             }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle(editing == nil ? "Nuevo presupuesto" : "Editar presupuesto")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
-                    }
-                    .disabled(!canSave)
-                }
-            }
-            .confirmationDialog("¿Eliminar este presupuesto?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Eliminar", role: .destructive, action: remove)
-                Button("Cancelar", role: .cancel) {}
-            }
+            .padding(.top, 4)
+        }
+        .sheet(isPresented: $pickingCategory) {
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "available",
+                        title: nil,
+                        items: available.map { GridPickerItem(id: $0.id, label: store.categoryLabel($0), icon: .category($0.icon)) }
+                    ),
+                ],
+                selected: categoryId,
+                compact: true
+            ) { categoryId = $0 }
+        }
+        .confirmationDialog("¿Eliminar este presupuesto?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Eliminar", role: .destructive, action: remove)
+            Button("Cancelar", role: .cancel) {}
         }
     }
 

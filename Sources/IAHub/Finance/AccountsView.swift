@@ -31,9 +31,11 @@ struct AccountsView: View {
     @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
+    @Environment(\.financeWide) private var wide
     @State private var showNew = false
     @State private var detail: Account?
     @State private var showArchived = false
+    @State private var reordering = false
 
     private var active: [Account] { store.accounts.filter { !$0.isArchived } }
     private var archived: [Account] { store.accounts.filter(\.isArchived) }
@@ -56,24 +58,47 @@ struct AccountsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     FinanceHeader(title: "Cuentas", onClose: onClose, onAdd: { showNew = true })
-                    Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(.secondary)
-                    if active.isEmpty && store.accounts.isEmpty {
+                    HStack {
+                        Text("Tus cuentas por categoría").font(.footnote).foregroundStyle(Palette.textSecondary)
+                        Spacer()
+                        if !active.isEmpty {
+                            SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
+                                withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
+                            }
+                        }
+                    }
+                    if !store.referenceLoaded {
+                        SkeletonCard(height: 190)
+                        SkeletonCard(height: 120)
+                    } else if active.isEmpty && store.accounts.isEmpty {
                         Text("Todavía no tienes cuentas. Añade la primera con el botón +.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                             .padding(.top, 20)
                     }
-                    ForEach(groups) { group in
-                        groupView(title: group.title, accounts: group.accounts)
+                    if wide {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 18, alignment: .top), GridItem(.flexible(), alignment: .top)],
+                            alignment: .leading,
+                            spacing: 18
+                        ) {
+                            ForEach(groups) { group in
+                                groupView(title: group.title, accounts: group.accounts)
+                            }
+                        }
+                    } else {
+                        ForEach(groups) { group in
+                            groupView(title: group.title, accounts: group.accounts)
+                        }
                     }
                     if !archived.isEmpty {
                         Button { withAnimation(.easeInOut(duration: 0.2)) { showArchived.toggle() } } label: {
                             HStack {
                                 Text("Archivadas (\(archived.count))").font(.footnote.weight(.semibold))
                                 Spacer()
-                                Image(systemName: showArchived ? "chevron.up" : "chevron.down").font(.footnote)
+                                Image(systemName: showArchived ? "chevron.up" : "chevron.down").font(.footnote.weight(.light))
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                         }
                         .buttonStyle(.plain)
                         if showArchived { groupView(title: nil, accounts: archived) }
@@ -81,10 +106,19 @@ struct AccountsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .animation(.easeInOut(duration: 0.25), value: store.accounts.map(\.id))
+                .pageColumn(web: FinanceLayout.webColumn)
             }
             .refreshable { await store.loadReference() }
+        }
+        .task {
+            if !store.referenceLoaded {
+                await store.loadReference()
+                if !store.referenceLoaded {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    await store.loadReference()
+                }
+            }
         }
         .sheet(isPresented: $showNew) { AccountFormView(store: store) }
         .sheet(item: $detail) { account in AccountDetailSheet(store: store, account: account) }
@@ -96,22 +130,29 @@ struct AccountsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let title {
                     HStack {
-                        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Palette.textSecondary)
                         Spacer()
                         Text("\(accounts.count) \(accounts.count == 1 ? "cuenta" : "cuentas")")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                         Text(Money.format(accounts.reduce(0) { $0 + $1.balance }, hidden: hidden))
                             .font(.footnote.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
-                        Button { detail = account } label: { row(account) }
-                            .buttonStyle(.plain)
-                        if index < accounts.count - 1 { Divider().padding(.leading, 56) }
+                        HStack(spacing: 4) {
+                            Button { detail = account } label: { row(account) }
+                                .buttonStyle(.plain)
+                                .disabled(reordering)
+                            if reordering {
+                                moveButton("chevron.up", enabled: index > 0) { move(account, in: accounts, by: -1) }
+                                moveButton("chevron.down", enabled: index < accounts.count - 1) { move(account, in: accounts, by: 1) }
+                            }
+                        }
+                        if index < accounts.count - 1 { Hairline().padding(.leading, 56) }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -120,13 +161,30 @@ struct AccountsView: View {
         }
     }
 
+    private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .light))
+                .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+
+    private func move(_ account: Account, in group: [Account], by delta: Int) {
+        let ids = group.map(\.id)
+        Task { await store.moveAccount(account.id, among: ids, by: delta) }
+    }
+
     private func row(_ account: Account) -> some View {
-        let tint = account.isLiquid ? FinanceStyle.liquid : FinanceStyle.investment
+        let tint = AccountTint.color(account)
         let note = accountNote(account)
         let entity = (account.entity ?? "").isEmpty ? "Sin entidad" : (account.entity ?? "")
         return HStack(spacing: 12) {
             Image(systemName: AccountKinds.icon(account.type))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 14, weight: .light))
                 .frame(width: 32, height: 32)
                 .foregroundStyle(tint)
                 .background(Circle().fill(tint.opacity(0.14)))
@@ -144,14 +202,14 @@ struct AccountsView: View {
                 }
                 Text(entity + " · " + (note?.detail ?? AccountKinds.label(account.type)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
             }
             Spacer()
             Text(Money.format(account.balance, currency: account.currency, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(account.balance < 0 ? FinanceStyle.expense : Color.primary)
+                .foregroundStyle(account.balance < 0 ? FinanceStyle.expense : Palette.textPrimary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -188,14 +246,12 @@ struct AccountDetailSheet: View {
     }
 
     var body: some View {
-        SheetContainer(title: current.name) {
+        SheetContainer(title: current.name, headless: true) {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                Picker("Vista", selection: $tab) {
-                    Text("Resumen").tag(0)
-                    Text("Historial").tag(1)
-                }
-                .pickerStyle(.segmented)
+                SoftSegmented(options: [(key: 0, label: "Resumen"), (key: 1, label: "Historial")], selection: $tab)
+                    .frame(maxWidth: 320)
+                    .frame(maxWidth: .infinity)
                 ErrorLine(message: errorMessage)
                 if tab == 0 { overview } else { historyList }
             }
@@ -217,23 +273,23 @@ struct AccountDetailSheet: View {
     }
 
     private var header: some View {
-        let tint = current.isLiquid ? FinanceStyle.liquid : FinanceStyle.investment
+        let tint = AccountTint.color(current)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: AccountKinds.icon(current.type))
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 18, weight: .light))
                     .frame(width: 44, height: 44)
                     .foregroundStyle(tint)
                     .background(Circle().fill(tint.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(current.name).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(subtitle).font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 Spacer()
             }
             Text(Money.format(current.balance, currency: current.currency, hidden: hidden))
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(current.balance < 0 ? FinanceStyle.expense : Color.primary)
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(current.balance < 0 ? FinanceStyle.expense : Palette.textPrimary)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             HStack(spacing: 8) {
@@ -266,7 +322,7 @@ struct AccountDetailSheet: View {
                         .foregroundStyle(FinanceStyle.liquid)
                         .interpolationMethod(.monotone)
                 }
-                .chartYAxis(hidden ? Visibility.hidden : Visibility.automatic)
+                .subtleChartGrid(showY: !hidden)
                 .frame(height: 200)
                 HStack {
                     flow("Ingresos", series.reduce(0) { $0 + $1.income }, FinanceStyle.income)
@@ -275,7 +331,7 @@ struct AccountDetailSheet: View {
             } else {
                 Text("Sin movimientos en este periodo")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
             }
         }
@@ -286,7 +342,7 @@ struct AccountDetailSheet: View {
 
     private func flow(_ title: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
             Text(Money.format(value, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -300,14 +356,14 @@ struct AccountDetailSheet: View {
         if history.isEmpty {
             Text("Sin transacciones en esta cuenta")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 30)
         } else {
             VStack(spacing: 0) {
                 ForEach(Array(history.enumerated()), id: \.element.id) { index, tx in
                     historyRow(tx)
-                    if index < history.count - 1 { Divider() }
+                    if index < history.count - 1 { Hairline() }
                 }
             }
             .padding(.horizontal, 14)
@@ -325,7 +381,7 @@ struct AccountDetailSheet: View {
                     .lineLimit(1)
                 Text(shortDate(tx.day) + " · " + (category ?? "Sin categoría"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
             }
             Spacer()
@@ -403,6 +459,14 @@ struct AccountFormView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var confirmDelete = false
+    @State private var negative = false
+    @State private var pickingType = false
+    @State private var pickingColor = false
+    @State private var colorHex: String?
+    @State private var contentHeight: CGFloat = 520
+    @FocusState private var focus: AccountField?
+
+    private enum AccountField { case name, entity }
 
     init(store: FinanceStore, editing: Account? = nil) {
         self.store = store
@@ -411,11 +475,13 @@ struct AccountFormView: View {
         _type = State(initialValue: editing?.type ?? "bank")
         _entity = State(initialValue: editing?.entity ?? "")
         _archived = State(initialValue: editing?.isArchived ?? false)
+        _colorHex = State(initialValue: editing?.color)
     }
 
     private var balance: Double? {
         if balanceText.isEmpty { return 0 }
-        return Double(balanceText.replacingOccurrences(of: ",", with: "."))
+        guard let value = Double(balanceText.replacingOccurrences(of: ",", with: ".")) else { return nil }
+        return negative ? -value : value
     }
 
     private var isValid: Bool {
@@ -423,48 +489,128 @@ struct AccountFormView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Nombre de la cuenta", text: $name)
-                    Picker("Tipo", selection: $type) {
-                        ForEach(AccountKinds.all) { Text($0.label).tag($0.id) }
-                    }
-                    TextField("Entidad (opcional)", text: $entity)
-                }
+        ScrollView {
+            VStack(spacing: 20) {
                 if editing == nil {
-                    Section("Saldo inicial") {
-                        TextField("0,00", text: $balanceText).keyboardType(.numbersAndPunctuation)
-                    }
-                } else {
-                    Section {
-                        Toggle("Archivada", isOn: $archived)
-                        Button("Archivar cuenta", role: .destructive) { confirmDelete = true }
+                    VStack(spacing: 2) {
+                        AmountField(
+                            text: $balanceText,
+                            tint: negative ? FinanceStyle.expense : Palette.textPrimary,
+                            negative: $negative
+                        )
+                        Text("Saldo inicial")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.textTertiary)
                     }
                 }
+
+                VStack(spacing: 4) {
+                    TextField(
+                        "Nombre de la cuenta",
+                        text: $name,
+                        prompt: Text("Nombre de la cuenta").foregroundColor(Palette.textTertiary.opacity(0.7))
+                    )
+                    .font(.system(size: 16))
+                    .multilineTextAlignment(.center)
+                    .focused($focus, equals: .name)
+                    .underlined(active: focus == .name)
+
+                    TextField(
+                        "Entidad (opcional)",
+                        text: $entity,
+                        prompt: Text("Entidad (opcional)").foregroundColor(Palette.textTertiary.opacity(0.7))
+                    )
+                    .font(.system(size: 16))
+                    .multilineTextAlignment(.center)
+                    .focused($focus, equals: .entity)
+                    .underlined(active: focus == .entity)
+                }
+
+                VStack(spacing: 0) {
+                    Hairline()
+                    FieldRow(symbol: AccountKinds.icon(type)) {
+                        PickerButton(placeholder: "Tipo", value: AccountKinds.label(type)) { pickingType = true }
+                    }
+                    Hairline()
+                    FieldRow(symbol: "paintpalette") {
+                        PickerButton(placeholder: "Color automático", value: colorHex == nil ? nil : "Color") { pickingColor = true }
+                        if let swatch = Color(hexString: colorHex) {
+                            Circle().fill(swatch).frame(width: 16, height: 16)
+                        }
+                    }
+                    if editing != nil {
+                        Hairline()
+                        FieldRow(symbol: "archivebox") {
+                            Text("Archivada")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Palette.textSecondary)
+                            Spacer(minLength: 0)
+                            SquareCheck(isOn: $archived)
+                        }
+                        .padding(.vertical, 13)
+                    }
+                }
+                .padding(.horizontal, 12)
+
                 if let errorMessage {
-                    Section { Text(errorMessage).font(.footnote).foregroundStyle(FinanceStyle.expense) }
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(FinanceStyle.expense)
+                        .multilineTextAlignment(.center)
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(FinanceBackground())
-            .navigationTitle(editing == nil ? "Nueva cuenta" : "Editar cuenta")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
-                        if isSaving { ProgressView() } else { Text("Guardar").fontWeight(.semibold) }
+
+                HStack(spacing: 16) {
+                    if editing != nil {
+                        RoundButton(symbol: "archivebox", label: "Archivar cuenta", danger: true) { confirmDelete = true }
                     }
-                    .disabled(!isValid || isSaving)
+                    RoundButton(
+                        symbol: "checkmark",
+                        label: editing == nil ? "Crear cuenta" : "Guardar cambios",
+                        disabled: !isValid,
+                        saving: isSaving,
+                        action: save
+                    )
                 }
+                .padding(.top, 4)
             }
-            .confirmationDialog("¿Archivar esta cuenta?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Archivar", role: .destructive, action: remove)
-                Button("Cancelar", role: .cancel) {}
-            } message: {
-                Text("Podrás verla en Archivadas.")
-            }
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 14)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { value in contentHeight = value }
+                }
+            )
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .scrollDismissesKeyboard(.interactively)
+        .presentationDetents([.height(contentHeight + 8)])
+        .presentationDragIndicator(.visible)
+        .sheetSurface()
+        .sheet(isPresented: $pickingType) {
+            GridPickerSheet(
+                sections: [
+                    GridPickerSection(
+                        id: "types",
+                        title: nil,
+                        items: AccountKinds.all.map { GridPickerItem(id: $0.id, label: $0.label, icon: .symbol(AccountKinds.icon($0.id))) }
+                    ),
+                ],
+                selected: type
+            ) { type = $0 }
+        }
+        .sheet(isPresented: $pickingColor) {
+            ColorSheet(selected: colorHex) { colorHex = $0 }
+        }
+        .confirmationDialog("¿Archivar esta cuenta?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Archivar", role: .destructive, action: remove)
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Podrás verla en Archivadas.")
         }
     }
 
@@ -479,11 +625,17 @@ struct AccountFormView: View {
                 if let editing {
                     try await store.client.updateAccount(
                         id: editing.id,
-                        changes: AccountChanges(name: cleanName, type: type, entity: cleanEntity, isArchived: archived)
+                        changes: AccountChanges(
+                            name: cleanName,
+                            type: type,
+                            entity: cleanEntity,
+                            isArchived: archived,
+                            color: colorHex == editing.color ? nil : (colorHex.map { ColorChange.set($0) } ?? .auto)
+                        )
                     )
                 } else {
                     try await store.client.createAccount(
-                        NewAccount(name: cleanName, type: type, entity: cleanEntity.isEmpty ? nil : cleanEntity, balance: balance ?? 0)
+                        NewAccount(name: cleanName, type: type, entity: cleanEntity.isEmpty ? nil : cleanEntity, color: colorHex, balance: balance ?? 0)
                     )
                 }
                 store.didMutate()
