@@ -20,5 +20,6 @@ enum Theme {
 
     static let mono = Font.system(size: 16, design: .monospaced)
     static let monoSmall = Font.system(size: 12, design: .monospaced)
+    static let monoDate = Font.system(size: 13.6, design: .monospaced)
 }
 #endif
