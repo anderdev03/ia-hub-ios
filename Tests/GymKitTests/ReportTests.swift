@@ -96,16 +96,39 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(ReportDelta.label(-67), "-67%")
     }
 
+    func testCurrentMonthComparesAgainstPreviousPace() {
+        let report = GymMonthlyReport(
+            month: "2026-11", previousMonth: "2026-10", sessions: 6, totalSeconds: 21_600, volumeKg: 30_000, trainingDays: 6,
+            previous: GymMonthTotals(sessions: 18, totalSeconds: 64_800, volumeKg: 90_000, trainingDays: 17),
+            records: [], muscles: [ReportMuscle(muscle: "chest", label: "Pecho", category: "pecho", sets: 10, volumeKg: 0, percent: 50, previousSets: 30)],
+            totalSets: 20
+        )
+        let midMonth = Day(key: "2026-11-15")!
+        XCTAssertEqual(report.deltaScale(today: midMonth), 0.5)
+        XCTAssertEqual(report.stats(today: midMonth).map(\ReportStat.delta), [-33, -33, -33])
+        XCTAssertEqual(report.muscles[0].delta(scale: report.deltaScale(today: midMonth)), -33)
+        XCTAssertEqual(report.deltaNote(today: midMonth), "% frente al ritmo del mes anterior")
+        let early = Day(key: "2026-11-06")!
+        XCTAssertNil(report.deltaScale(today: early))
+        XCTAssertEqual(report.stats(today: early).map(\ReportStat.delta), [nil, nil, nil])
+        XCTAssertNil(report.deltaNote(today: early))
+        let lastDay = Day(key: "2026-11-30")!
+        XCTAssertEqual(report.deltaScale(today: lastDay), 1)
+        XCTAssertEqual(report.stats(today: lastDay).map(\ReportStat.delta), [-67, -67, -67])
+        XCTAssertEqual(ReportDelta.scale(month: "2026-10", today: early), 1)
+    }
+
     func testStatsAndTexts() throws {
         let report = try JSONDecoder.snake.decode(GymMonthlyReport.self, from: Data(reportJSON.utf8))
-        let stats = report.stats
+        let stats = report.stats(today: Day(key: "2026-11-22")!)
         XCTAssertEqual(stats.map(\ReportStat.value), ["18", "9 h 20 min", "84.200"])
         XCTAssertEqual(stats.map(\ReportStat.suffix), ["ses.", nil, "kg"])
         XCTAssertEqual(stats.map(\ReportStat.delta), [80, 12, -2])
         XCTAssertEqual(report.daysText, "17 días entrenados · 9 el mes anterior")
         XCTAssertEqual(report.muscles[0].summary, "42 series · 18.400 kg · 18,4 %")
-        XCTAssertEqual(report.muscles[0].delta, 17)
-        XCTAssertNil(report.muscles[1].delta)
+        XCTAssertEqual(report.muscles[0].delta(scale: 1), 17)
+        XCTAssertNil(report.muscles[1].delta(scale: 1))
+        XCTAssertNil(report.deltaNote(today: Day(key: "2026-11-22")!))
         XCTAssertEqual(report.barFraction(report.muscles[1]), 10.0 / 42.0, accuracy: 1e-9)
         XCTAssertFalse(report.isEmpty)
     }

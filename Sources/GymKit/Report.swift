@@ -69,7 +69,9 @@ public struct ReportMuscle: Codable, Identifiable, Equatable, Sendable {
         "\(sets) series · \(MuscleFormat.int(volumeKg)) kg · \(MuscleFormat.percent(percent)) %"
     }
 
-    public var delta: Int? { ReportDelta.pct(current: Double(sets), previous: Double(previousSets)) }
+    public func delta(scale: Double?) -> Int? {
+        ReportDelta.pct(current: Double(sets), previous: Double(previousSets), scale: scale)
+    }
 }
 
 public struct GymMonthlyReport: Codable, Equatable, Sendable {
@@ -125,15 +127,18 @@ public struct GymMonthlyReport: Codable, Equatable, Sendable {
         max(0.02, Double(item.sets) / Double(max(topSets, 1)))
     }
 
-    public var sessionsDelta: Int? { ReportDelta.pct(current: Double(sessions), previous: Double(previous.sessions)) }
-    public var secondsDelta: Int? { ReportDelta.pct(current: Double(totalSeconds), previous: Double(previous.totalSeconds)) }
-    public var volumeDelta: Int? { ReportDelta.pct(current: volumeKg, previous: previous.volumeKg) }
+    public func deltaScale(today: Day) -> Double? { ReportDelta.scale(month: month, today: today) }
 
-    public var stats: [ReportStat] {
-        [
-            ReportStat(value: String(sessions), suffix: "ses.", delta: sessionsDelta),
-            ReportStat(value: ReportFormat.hm(totalSeconds), suffix: nil, delta: secondsDelta),
-            ReportStat(value: MuscleFormat.int(volumeKg), suffix: "kg", delta: volumeDelta),
+    public func deltaNote(today: Day) -> String? {
+        month == today.monthKey && deltaScale(today: today) != nil ? ReportDelta.paceNote : nil
+    }
+
+    public func stats(today: Day) -> [ReportStat] {
+        let scale = deltaScale(today: today)
+        return [
+            ReportStat(value: String(sessions), suffix: "ses.", delta: ReportDelta.pct(current: Double(sessions), previous: Double(previous.sessions), scale: scale)),
+            ReportStat(value: ReportFormat.hm(totalSeconds), suffix: nil, delta: ReportDelta.pct(current: Double(totalSeconds), previous: Double(previous.totalSeconds), scale: scale)),
+            ReportStat(value: MuscleFormat.int(volumeKg), suffix: "kg", delta: ReportDelta.pct(current: volumeKg, previous: previous.volumeKg, scale: scale)),
         ]
     }
 
@@ -151,9 +156,20 @@ public struct ReportStat: Identifiable, Equatable, Sendable {
 }
 
 public enum ReportDelta {
-    public static func pct(current: Double, previous: Double) -> Int? {
-        guard previous != 0 else { return nil }
-        let value = Int(((current - previous) / previous * 100).rounded())
+    public static let minElapsedDays = 7
+    public static let paceNote = "% frente al ritmo del mes anterior"
+
+    public static func scale(month: String, today: Day) -> Double? {
+        guard month == today.monthKey else { return 1 }
+        guard today.day >= minElapsedDays else { return nil }
+        return Double(today.day) / Double(Day.daysInMonth(year: today.year, month: today.month))
+    }
+
+    public static func pct(current: Double, previous: Double, scale: Double? = 1) -> Int? {
+        guard let scale, scale > 0 else { return nil }
+        let expected = previous * scale
+        guard expected != 0 else { return nil }
+        let value = Int(((current - expected) / expected * 100).rounded())
         return value == 0 ? nil : value
     }
 

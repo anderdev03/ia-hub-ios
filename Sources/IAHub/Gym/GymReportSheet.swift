@@ -129,12 +129,18 @@ struct GymReportSheet: View {
     private func summary(_ report: GymMonthlyReport) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 6) {
-                ReportStatLine(stats: report.stats)
+                ReportStatLine(stats: report.stats(today: model.today))
                 Text(report.daysText)
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Palette.textTertiary)
                     .padding(.horizontal, 4)
+                if let note = report.deltaNote(today: model.today) {
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(Palette.textTertiary)
+                        .padding(.horizontal, 4)
+                }
             }
             if !report.records.isEmpty { records(report) }
             if !report.muscles.isEmpty { muscles(report) }
@@ -194,7 +200,7 @@ struct GymReportSheet: View {
                                 .foregroundStyle(Palette.textSecondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
-                            if let delta = item.delta { ReportDeltaText(value: delta) }
+                            if let delta = item.delta(scale: report.deltaScale(today: model.today)) { ReportDeltaText(value: delta) }
                         }
                         .monospacedDigit()
                     }
