@@ -14,8 +14,10 @@ private enum GymKeychain {
 
     static func clear() {
         KeychainStore.clear(account: credentialsAccount)
-        KeychainStore.clear(account: sessionAccount)
+        clearSession()
     }
+
+    static func clearSession() { KeychainStore.clear(account: sessionAccount) }
 }
 
 @MainActor
@@ -40,14 +42,33 @@ final class GymAuthSession: ObservableObject {
     static let responseStore = DiskResponseStore.caches(named: "gym-responses")
 
     private static func makeClient() -> GymClient {
-        UserDefaults.standard.removeObject(forKey: "gym.apiBase")
-        UserDefaults.standard.removeObject(forKey: "gym.bypass")
+        let defaults = UserDefaults.standard
+        if GymSessionMigration.requiresReset({ defaults.object(forKey: $0) }) {
+            GymKeychain.clear()
+            responseStore.clear()
+            GymSessionMigration.legacyServerKeys.forEach { defaults.removeObject(forKey: $0) }
+        }
         return GymClient(transport: OfflineFallbackTransport(store: GymAuthSession.responseStore))
     }
 
     private func rebuildClient() async {
         client = GymAuthSession.makeClient()
+        await observe(client)
+    }
+
+    private func observe(_ client: GymClient) async {
         await client.setAuthObserver { auth in GymKeychain.saveAuth(auth) }
+        await client.setUnauthorizedObserver { [weak self] in
+            Task { @MainActor [weak self] in self?.expire() }
+        }
+    }
+
+    private func expire() {
+        guard case .loggedIn = state else { return }
+        GymKeychain.clearSession()
+        GymAuthSession.responseStore.clear()
+        loginError = "La sesión ha caducado. Vuelve a iniciar sesión."
+        state = .loggedOut
     }
 
     var savedEmail: String { GymKeychain.loadCredentials()?.email ?? "" }
@@ -55,14 +76,24 @@ final class GymAuthSession: ObservableObject {
     func restore() async {
         guard !restored else { return }
         restored = true
-        await client.setAuthObserver { auth in GymKeychain.saveAuth(auth) }
+        await observe(client)
         guard let saved = GymKeychain.loadCredentials() else {
             state = .loggedOut
             return
         }
         if let auth = GymKeychain.loadAuth() {
-            await client.restore(accessToken: auth.accessToken, credentials: saved)
-            state = .loggedIn(auth.user)
+            switch await client.validate(auth, credentials: saved) {
+            case .valid(let fresh):
+                state = .loggedIn(fresh.user)
+            case .offline:
+                await client.restore(accessToken: auth.accessToken, credentials: saved)
+                state = .loggedIn(auth.user)
+            case .rejected:
+                GymKeychain.clear()
+                GymAuthSession.responseStore.clear()
+                loginError = "La sesión ya no es válida. Vuelve a iniciar sesión."
+                state = .loggedOut
+            }
             return
         }
         do {
