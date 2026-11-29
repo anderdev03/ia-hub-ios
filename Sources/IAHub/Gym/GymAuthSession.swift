@@ -40,13 +40,9 @@ final class GymAuthSession: ObservableObject {
     static let responseStore = DiskResponseStore.caches(named: "gym-responses")
 
     private static func makeClient() -> GymClient {
-        let override = UserDefaults.standard.string(forKey: "gym.apiBase") ?? ""
-        let base = URL(string: override.trimmingCharacters(in: .whitespaces)).flatMap { $0.scheme == nil ? nil : $0 } ?? GymClient.production
-        return GymClient(
-            baseURL: base,
-            transport: OfflineFallbackTransport(store: GymAuthSession.responseStore),
-            bypassSecret: UserDefaults.standard.string(forKey: "gym.bypass")
-        )
+        UserDefaults.standard.removeObject(forKey: "gym.apiBase")
+        UserDefaults.standard.removeObject(forKey: "gym.bypass")
+        return GymClient(transport: OfflineFallbackTransport(store: GymAuthSession.responseStore))
     }
 
     private func rebuildClient() async {
@@ -117,9 +113,6 @@ struct GymLoginView: View {
 
     @State private var email = ""
     @State private var password = ""
-    @State private var showServer = false
-    @AppStorage("gym.apiBase") private var apiBase = ""
-    @AppStorage("gym.bypass") private var bypass = ""
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -174,24 +167,6 @@ struct GymLoginView: View {
                     action: submit
                 )
                 VStack(spacing: 12) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { showServer.toggle() }
-                    } label: {
-                        Text(showServer ? "Ocultar servidor de pruebas" : "Servidor de pruebas")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                    if showServer {
-                        VStack(spacing: 6) {
-                            UnderlineField(placeholder: "https://…/api/mobile", text: $apiBase, keyboard: .URL)
-                            UnderlineField(placeholder: "Secreto de bypass de Vercel", text: $bypass)
-                            Text("Vacío usa el servidor de producción.")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Palette.textTertiary)
-                        }
-                        .transition(.opacity)
-                    }
                     Button("Volver al Hub", action: onClose)
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.textTertiary)
@@ -203,7 +178,6 @@ struct GymLoginView: View {
         }
         .onAppear {
             if email.isEmpty { email = session.savedEmail }
-            if !apiBase.isEmpty || !bypass.isEmpty { showServer = true }
         }
     }
 

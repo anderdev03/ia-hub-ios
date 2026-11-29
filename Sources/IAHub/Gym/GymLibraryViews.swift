@@ -491,8 +491,6 @@ struct GymSettingsView: View {
     let onOpenWeb: () -> Void
     let onLogout: () -> Void
     @AppStorage("finance.appearance") private var appearance = "dark"
-    @AppStorage("gym.apiBase") private var apiBase = ""
-    @AppStorage("gym.bypass") private var bypass = ""
     @Environment(\.dismiss) private var dismiss
 
     private let equipment = [
@@ -522,14 +520,6 @@ struct GymSettingsView: View {
                         Text(line).font(.system(size: 13)).foregroundStyle(Palette.textSecondary)
                     }
                 }
-            }
-            VStack(spacing: 8) {
-                CaptionLabel(text: "Servidor (pruebas)")
-                UnderlineField(placeholder: "https://…/api/mobile", text: $apiBase, keyboard: .URL)
-                UnderlineField(placeholder: "Secreto de bypass de Vercel (si el preview está protegido)", text: $bypass)
-                Text("Vacío usa el de producción. Se aplica al reabrir Gym.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Palette.textTertiary)
             }
             HStack(spacing: 22) {
                 Button {
