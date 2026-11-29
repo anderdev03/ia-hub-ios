@@ -193,3 +193,62 @@ extension MockGymRepository {
         return MockStrengthEngine.muscleVolume(all, from: range.from(today: today))
     }
 }
+
+extension MockStrengthEngine {
+    static func report(_ all: [MockSet], month: String) -> GymMonthlyReport {
+        let previousMonth = ReportMonth.shift(month, by: -1)
+        func inMonth(_ key: String) -> (MockSet) -> Bool { { $0.date.hasPrefix("\(key)-") } }
+        func totals(_ key: String) -> GymMonthTotals {
+            let sets = all.filter(inMonth(key))
+            let days = Set(sets.map(\.date))
+            return GymMonthTotals(
+                sessions: days.count,
+                totalSeconds: days.count * 3_600,
+                volumeKg: sets.reduce(0) { $0 + $1.weight * Double($1.reps) }.rounded(),
+                trainingDays: days.count
+            )
+        }
+        let current = totals(month)
+        let prior = all.filter { $0.date < "\(month)-" }
+        let currentSets = all.filter(inMonth(month))
+        var records: [ReportRecord] = []
+        for p in profiles {
+            let before = prior.filter { $0.exerciseId == p.id && $0.weight > 0 }
+            guard !before.isEmpty else { continue }
+            for r in repRanges {
+                func inRange(_ s: MockSet) -> Bool { s.reps >= r.min && s.reps <= r.max }
+                func better(_ a: MockSet, _ b: MockSet) -> Bool { a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps) }
+                guard let best = currentSets.filter({ $0.exerciseId == p.id && $0.weight > 0 && inRange($0) }).reduce(nil, { (acc: MockSet?, s: MockSet) in acc.map { better(s, $0) ? s : $0 } ?? s }) else { continue }
+                if let old = before.filter(inRange).reduce(nil, { (acc: MockSet?, s: MockSet) in acc.map { better(s, $0) ? s : $0 } ?? s }), !better(best, old) { continue }
+                records.append(ReportRecord(exerciseId: p.id, exerciseName: p.name, range: r.key, label: r.label, weight: best.weight, reps: best.reps, e1rm: round1(e1rm(best.weight, best.reps)), date: best.date))
+            }
+        }
+        records.sort { $0.date != $1.date ? $0.date > $1.date : ($0.exerciseName != $1.exerciseName ? $0.exerciseName < $1.exerciseName : $0.range < $1.range) }
+        let previousSets = Dictionary(uniqueKeysWithValues: muscleVolume(all.filter(inMonth(previousMonth)), from: nil).muscles.map { ($0.muscle, $0.sets) })
+        let volume = muscleVolume(currentSets, from: nil)
+        return GymMonthlyReport(
+            month: month,
+            previousMonth: previousMonth,
+            sessions: current.sessions,
+            totalSeconds: current.totalSeconds,
+            volumeKg: current.volumeKg,
+            trainingDays: current.trainingDays,
+            previous: totals(previousMonth),
+            records: records,
+            muscles: volume.muscles.map {
+                ReportMuscle(muscle: $0.muscle, label: $0.label, category: $0.category, sets: $0.sets, volumeKg: $0.volumeKg, percent: $0.percent, previousSets: previousSets[$0.muscle] ?? 0)
+            },
+            totalSets: volume.totalSets
+        )
+    }
+}
+
+extension MockGymRepository {
+    public func monthlyReport(month: String?) async throws -> GymMonthlyReport {
+        let today = Day.today()
+        let key = month ?? ReportMonth.current(today: today)
+        guard ReportMonth.isValid(key), key <= ReportMonth.current(today: today) else { throw FinanceError.http(400, "Mes no válido") }
+        let all = MockStrengthEngine.sets(today: today, offsets: Self.sessionOffsets)
+        return MockStrengthEngine.report(all, month: key)
+    }
+}

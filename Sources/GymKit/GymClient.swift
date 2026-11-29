@@ -198,6 +198,12 @@ public actor GymClient: GymRepository {
         try await get("/progress/muscle-volume", query: fromQuery(range, today))
     }
 
+    public func monthlyReport(month: String?) async throws -> GymMonthlyReport {
+        var query: [URLQueryItem] = []
+        if let month, !month.isEmpty { query.append(URLQueryItem(name: "month", value: month)) }
+        return try await get("/progress/report", query: query)
+    }
+
     public func catalog() async throws -> [CatalogExercise] {
         let rows: [CatalogDTO] = try await get("/exercises")
         return rows.map(GymMapping.catalogItem)
