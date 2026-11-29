@@ -36,8 +36,7 @@ public enum HubCatalog {
 
     public static let apps: [HubApp] = [
         HubApp(name: "Finance", url: URL(string: "https://ia-hub-finance.vercel.app"), native: .finance, version: financeVersion),
-        HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app"), version: gymVersion),
-        HubApp(name: "Gym beta", url: URL(string: "https://ia-hub-gym.vercel.app"), native: .gym, version: gymVersion),
+        HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app"), native: .gym, version: gymVersion),
         HubApp(name: "Habits", url: nil),
     ]
 }
