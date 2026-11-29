@@ -31,7 +31,7 @@ public enum HubCatalog {
     public static let promptPath = " ~ "
     public static let promptSign = "$ "
 
-    public static let financeVersion = "0.8.2"
+    public static let financeVersion = "0.9.0"
     public static let gymVersion = "0.9.0"
 
     public static let apps: [HubApp] = [
