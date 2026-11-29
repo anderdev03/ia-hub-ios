@@ -434,18 +434,21 @@ public enum Cashflow {
     }
 
     public static func formatAmount(_ value: Double) -> String {
-        let cents = abs(value) < 100
-        let scaled = (abs(value) * (cents ? 100 : 1)).rounded()
-        let whole = cents ? Int(scaled) / 100 : Int(scaled)
-        var digits = String(whole)
-        var grouped = ""
+        let cents: Bool = abs(value) < 100
+        let factor: Double = cents ? 100 : 1
+        let scaled: Int = Int((abs(value) * factor).rounded())
+        let whole: Int = cents ? scaled / 100 : scaled
+        var digits: String = String(whole)
+        var groups: [String] = []
         while digits.count > 3 {
-            grouped = "." + digits.suffix(3) + grouped
+            groups.insert(String(digits.suffix(3)), at: 0)
             digits = String(digits.dropLast(3))
         }
-        grouped = digits + grouped
-        if cents { grouped += "," + String(format: "%02d", Int(scaled) % 100) }
-        return (value < 0 ? "-" : "") + grouped + "\u{00A0}€"
+        groups.insert(digits, at: 0)
+        var text: String = groups.joined(separator: ".")
+        if cents { text += "," + String(format: "%02d", scaled % 100) }
+        let sign: String = value < 0 ? "-" : ""
+        return sign + text + "\u{00A0}€"
     }
 
     public static func formatPct(_ pct: Double) -> String {

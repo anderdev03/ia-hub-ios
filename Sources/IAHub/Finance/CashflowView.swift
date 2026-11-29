@@ -42,13 +42,21 @@ private struct ZoomFrame: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
+    private var state: (transform: ZoomTransform, opacity: Double) {
+        guard let transform else { return (ZoomTransform.identity, 1) }
+        if leaving { return ZoomMotion.leaving(progress, to: transform) }
+        return ZoomMotion.entering(progress, from: transform)
+    }
+
     func body(content: Content) -> some View {
-        let frame = transform.map { leaving ? ZoomMotion.leaving(progress, to: $0) : ZoomMotion.entering(progress, from: $0) }
-            ?? (transform: ZoomTransform.identity, opacity: 1)
+        let current = state
+        let scale: CGFloat = CGFloat(current.transform.scale)
+        let x: CGFloat = CGFloat(current.transform.tx)
+        let y: CGFloat = CGFloat(current.transform.ty)
         return content
-            .scaleEffect(frame.transform.scale, anchor: .topLeading)
-            .offset(x: frame.transform.tx, y: frame.transform.ty)
-            .opacity(frame.opacity)
+            .scaleEffect(scale, anchor: .topLeading)
+            .offset(x: x, y: y)
+            .opacity(current.opacity)
     }
 }
 
@@ -142,7 +150,7 @@ struct CashflowExplorer: View {
                 ) { showFilters = true }
             }
             SoftSegmented(
-                options: CashflowSide.allCases.map { (key: $0, label: $0.label) },
+                options: CashflowSide.allCases.map { (side: CashflowSide) -> (key: CashflowSide, label: String) in (key: side, label: side.label) },
                 selection: Binding(
                     get: { settings.view },
                     set: { value in
@@ -228,7 +236,7 @@ struct CashflowExplorer: View {
         return SankeyCanvas(
             report: ghost.report,
             layout: layout,
-            focus: ghost.focusId.map { .node($0) },
+            focus: ghost.focusId.map { CashflowFocus.node($0) },
             hidden: hidden,
             zoomable: true
         )

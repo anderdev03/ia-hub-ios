@@ -31,7 +31,9 @@ public struct SankeyConfig: Equatable, Sendable {
     }
 
     public static func height(for report: CashflowReport) -> Double {
-        max(340, Double(report.deepestColumnSize) * 58 + SankeyInsets.desktop.top + SankeyInsets.desktop.bottom)
+        let rows: Double = Double(report.deepestColumnSize) * 58
+        let margins: Double = SankeyInsets.desktop.top + SankeyInsets.desktop.bottom
+        return max(340, rows + margins)
     }
 }
 
@@ -45,10 +47,14 @@ public struct SankeyCarousel: Equatable, Sendable {
     public static func make(boxWidth: Double, columns: Int, nodeWidth: Double = 10) -> SankeyCarousel? {
         guard boxWidth > 0, boxWidth < breakpoint, columns >= 3 else { return nil }
         let margin = SankeyInsets.mobile
-        let step = max(160, boxWidth - margin.right - gutter)
-        let width = margin.left + Double(columns - 1) * step + nodeWidth + margin.right
-        let offsets = (0..<(columns - 1)).map { j in
-            j == 0 ? 0 : min(margin.left + Double(j) * step - gutter, width - boxWidth)
+        let step: Double = max(160, boxWidth - margin.right - gutter)
+        let span: Double = Double(columns - 1) * step
+        let width: Double = margin.left + span + nodeWidth + margin.right
+        let last: Double = width - boxWidth
+        var offsets: [Double] = [0]
+        for j in 1..<(columns - 1) {
+            let start: Double = margin.left + Double(j) * step - gutter
+            offsets.append(min(start, last))
         }
         return SankeyCarousel(width: width, offsets: offsets)
     }
@@ -101,15 +107,14 @@ public struct SankeyLinkPath: Equatable, Sendable {
     public var controlX: Double { (sourceX + targetX) / 2 }
 
     public func point(at t: Double) -> (x: Double, y: Double) {
-        let u = 1 - t
-        let a = u * u * u
-        let b = 3 * u * u * t
-        let c = 3 * u * t * t
-        let d = t * t * t
-        return (
-            a * sourceX + (b + c) * controlX + d * targetX,
-            (a + b) * sourceY + (c + d) * targetY
-        )
+        let u: Double = 1 - t
+        let a: Double = u * u * u
+        let b: Double = 3 * u * u * t
+        let c: Double = 3 * u * t * t
+        let d: Double = t * t * t
+        let x: Double = a * sourceX + (b + c) * controlX + d * targetX
+        let y: Double = (a + b) * sourceY + (c + d) * targetY
+        return (x, y)
     }
 
     public func centerY(atX x: Double) -> Double? {
@@ -142,20 +147,25 @@ public struct SankeyLayout: Equatable, Sendable {
         if let node = touched.min(by: { abs($0.midY - y) < abs($1.midY - y) }) {
             return .node(node.id)
         }
-        let candidates = links.compactMap { link -> (Int, Double)? in
-            guard let center = link.centerY(atX: x) else { return nil }
-            let distance = abs(center - y)
-            return distance <= max(link.width, 1) / 2 + slop ? (link.index, distance) : nil
+        var best: (index: Int, distance: Double)?
+        for link in links {
+            guard let center = link.centerY(atX: x) else { continue }
+            let distance: Double = abs(center - y)
+            let reach: Double = max(link.width, 1) / 2 + slop
+            guard distance <= reach else { continue }
+            if best == nil || distance < best!.distance { best = (link.index, distance) }
         }
-        return candidates.min { $0.1 < $1.1 }.map { .link($0.0) }
+        return best.map { CashflowFocus.link($0.index) }
     }
 
     public func labelHit(x: Double, y: Double, labelWidth: (SankeyNodeFrame) -> Double) -> String? {
-        nodes.first { frame in
-            let w = labelWidth(frame)
-            let left = frame.labelSide == .leading ? frame.x - 8 - w : frame.maxX + 8
-            return x >= left && x <= left + w && abs(y - frame.midY) <= 20
-        }?.id
+        for frame in nodes {
+            let w: Double = labelWidth(frame)
+            let left: Double = frame.labelSide == .leading ? frame.x - 8 - w : frame.maxX + 8
+            let right: Double = left + w
+            if x >= left && x <= right && abs(y - frame.midY) <= 20 { return frame.id }
+        }
+        return nil
     }
 
     private final class Item {
@@ -191,8 +201,8 @@ public struct SankeyLayout: Equatable, Sendable {
             items[link.target].incoming.append(i)
         }
         for item in items {
-            let inSum = item.incoming.reduce(0) { $0 + links[$1].value }
-            let outSum = item.outgoing.reduce(0) { $0 + links[$1].value }
+            let inSum: Double = item.incoming.reduce(0.0) { (sum: Double, link: Int) -> Double in sum + links[link].value }
+            let outSum: Double = item.outgoing.reduce(0.0) { (sum: Double, link: Int) -> Double in sum + links[link].value }
             item.value = max(inSum, outSum)
         }
 
@@ -207,7 +217,7 @@ public struct SankeyLayout: Equatable, Sendable {
         for item in items where item.incoming.isEmpty { deepen(item, guardDepth: 0) }
         let maxDepth = items.map(\.depth).max() ?? 0
         if maxDepth >= 1 {
-            let childWidth = (innerWidth - config.nodeWidth) / Double(maxDepth)
+            let childWidth: Double = (innerWidth - config.nodeWidth) / Double(maxDepth)
             for item in items {
                 if item.outgoing.isEmpty { item.depth = maxDepth }
                 item.x = Double(item.depth) * childWidth
@@ -218,30 +228,34 @@ public struct SankeyLayout: Equatable, Sendable {
         for item in items { columns[item.depth].append(item) }
         columns = columns.filter { !$0.isEmpty }
 
-        let ratio = columns.map { column -> Double in
-            let sum = column.reduce(0) { $0 + $1.value }
-            return sum > 0 ? (innerHeight - Double(column.count - 1) * config.nodePadding) / sum : .infinity
-        }.min() ?? 0
-        let yRatio = ratio.isFinite ? max(ratio, 0) : 0
+        var ratio: Double = .infinity
+        for column in columns {
+            let sum: Double = column.reduce(0.0) { (total: Double, item: Item) -> Double in total + item.value }
+            guard sum > 0 else { continue }
+            let gaps: Double = Double(column.count - 1) * config.nodePadding
+            ratio = min(ratio, (innerHeight - gaps) / sum)
+        }
+        let yRatio: Double = ratio.isFinite ? max(ratio, 0) : 0
         for column in columns {
             for (i, item) in column.enumerated() {
                 item.y = Double(i)
                 item.dy = item.value * yRatio
             }
         }
-        let linkWidths = links.map { $0.value * yRatio }
+        let linkWidths: [Double] = links.map { (link: (source: Int, target: Int, value: Double)) -> Double in link.value * yRatio }
 
         func resolve() {
             for column in columns {
                 var y0 = 0.0
                 for item in column {
-                    let dy = y0 - item.y
+                    let dy: Double = y0 - item.y
                     if dy > 0 { item.y += dy }
                     y0 = item.y + item.dy + config.nodePadding
                 }
                 y0 = innerHeight + config.nodePadding
                 for item in column.reversed() {
-                    let dy = item.y + item.dy + config.nodePadding - y0
+                    let bottom: Double = item.y + item.dy + config.nodePadding
+                    let dy: Double = bottom - y0
                     if dy > 0 {
                         item.y -= dy
                         y0 = item.y
@@ -257,9 +271,14 @@ public struct SankeyLayout: Equatable, Sendable {
         func relaxRightToLeft(_ alpha: Double) {
             for column in columns.reversed() {
                 for item in column where !item.outgoing.isEmpty {
-                    let sum = item.outgoing.reduce(0) { $0 + links[$1].value }
+                    var sum: Double = 0
+                    var weighted: Double = 0
+                    for link in item.outgoing {
+                        let value: Double = links[link].value
+                        sum += value
+                        weighted += center(items[links[link].target]) * value
+                    }
                     guard sum > 0 else { continue }
-                    let weighted = item.outgoing.reduce(0) { $0 + center(items[links[$1].target]) * links[$1].value }
                     item.y += (weighted / sum - center(item)) * alpha
                 }
             }
@@ -268,9 +287,14 @@ public struct SankeyLayout: Equatable, Sendable {
         func relaxLeftToRight(_ alpha: Double) {
             for column in columns {
                 for item in column where !item.incoming.isEmpty {
-                    let sum = item.incoming.reduce(0) { $0 + links[$1].value }
+                    var sum: Double = 0
+                    var weighted: Double = 0
+                    for link in item.incoming {
+                        let value: Double = links[link].value
+                        sum += value
+                        weighted += center(items[links[link].source]) * value
+                    }
                     guard sum > 0 else { continue }
-                    let weighted = item.incoming.reduce(0) { $0 + center(items[links[$1].source]) * links[$1].value }
                     item.y += (weighted / sum - center(item)) * alpha
                 }
             }
@@ -322,13 +346,15 @@ public struct SankeyLayout: Equatable, Sendable {
         let paths = links.enumerated().map { i, link -> SankeyLinkPath in
             let source = items[link.source]
             let target = items[link.target]
-            let w = linkWidths[i]
+            let w: Double = linkWidths[i]
+            let sy: Double = source.y + sourceOffset[i] + w / 2 + margin.top
+            let ty: Double = target.y + targetOffset[i] + w / 2 + margin.top
             return SankeyLinkPath(
                 index: linkIndexes[i],
                 sourceX: source.x + config.nodeWidth + margin.left,
-                sourceY: source.y + sourceOffset[i] + w / 2 + margin.top,
+                sourceY: sy,
                 targetX: target.x + margin.left,
-                targetY: target.y + targetOffset[i] + w / 2 + margin.top,
+                targetY: ty,
                 width: w
             )
         }
@@ -369,17 +395,25 @@ public struct ZoomTransform: Equatable, Sendable {
     public static let identity = ZoomTransform(tx: 0, ty: 0, scale: 1)
 
     public static func grow(_ b: ZoomBox) -> ZoomTransform {
-        let k = min(6, max(1.8, (b.stageHeight * 0.7) / max(b.h, 8)))
-        return ZoomTransform(tx: b.stageWidth / 2 - k * (b.x + b.w / 2), ty: b.stageHeight / 2 - k * (b.y + b.h / 2), scale: k)
+        let wanted: Double = (b.stageHeight * 0.7) / max(b.h, 8)
+        let k: Double = min(6, max(1.8, wanted))
+        let cx: Double = b.x + b.w / 2
+        let cy: Double = b.y + b.h / 2
+        return ZoomTransform(tx: b.stageWidth / 2 - k * cx, ty: b.stageHeight / 2 - k * cy, scale: k)
     }
 
     public static func shrink(_ b: ZoomBox) -> ZoomTransform {
-        let s = min(0.6, max(0.08, b.h / b.stageHeight))
-        return ZoomTransform(tx: b.x + b.w / 2 - s * b.stageWidth / 2, ty: b.y + b.h / 2 - s * b.stageHeight / 2, scale: s)
+        let s: Double = min(0.6, max(0.08, b.h / b.stageHeight))
+        let cx: Double = b.x + b.w / 2
+        let cy: Double = b.y + b.h / 2
+        return ZoomTransform(tx: cx - s * b.stageWidth / 2, ty: cy - s * b.stageHeight / 2, scale: s)
     }
 
     public func mix(_ other: ZoomTransform, _ t: Double) -> ZoomTransform {
-        ZoomTransform(tx: tx + (other.tx - tx) * t, ty: ty + (other.ty - ty) * t, scale: scale + (other.scale - scale) * t)
+        let x: Double = tx + (other.tx - tx) * t
+        let y: Double = ty + (other.ty - ty) * t
+        let k: Double = scale + (other.scale - scale) * t
+        return ZoomTransform(tx: x, ty: y, scale: k)
     }
 }
 
@@ -390,8 +424,10 @@ public enum ZoomMotion {
         if x <= 0 { return 0 }
         if x >= 1 { return 1 }
         func sample(_ t: Double, _ a: Double, _ b: Double) -> Double {
-            let u = 1 - t
-            return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t
+            let u: Double = 1 - t
+            let first: Double = 3 * u * u * t * a
+            let second: Double = 3 * u * t * t * b
+            return first + second + t * t * t
         }
         var low = 0.0
         var high = 1.0
@@ -411,6 +447,7 @@ public enum ZoomMotion {
     }
 
     public static func entering(_ t: Double, from transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
-        (transform.mix(.identity, ease(t)), easeOut(min(t * duration / 0.3, 1)))
+        let fade: Double = min(t * duration / 0.3, 1)
+        return (transform.mix(.identity, ease(t)), easeOut(fade))
     }
 }

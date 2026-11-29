@@ -105,11 +105,11 @@ struct SankeyCanvas: View {
     var body: some View {
         let activeLinks = Cashflow.focusedLinks(report.links, focus: focus)
         let activeNodes = Cashflow.focusedNodes(report.links, active: activeLinks, focus: focus)
-        let byId = Dictionary(report.nodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byId: [String: CashflowNode] = Dictionary(report.nodes.map { (node: CashflowNode) -> (String, CashflowNode) in (node.id, node) }, uniquingKeysWith: { (first: CashflowNode, _: CashflowNode) -> CashflowNode in first })
         Canvas { context, _ in
             for link in layout.links {
                 let on = activeLinks?.contains(link.index) ?? true
-                let opacity = activeLinks == nil ? 0.32 : (on ? 0.6 : 0.08)
+                let opacity: Double = activeLinks == nil ? 0.32 : (on ? 0.6 : 0.08)
                 let color = CashflowColors.color(Cashflow.linkTone(report.links[link.index], in: report))
                 var path = Path()
                 path.move(to: CGPoint(x: link.sourceX, y: link.sourceY))
@@ -150,31 +150,48 @@ struct SankeyCanvas: View {
     }
 
     private func drawNode(_ node: CashflowNode, frame: SankeyNodeFrame, in context: inout GraphicsContext) {
-        let leading = frame.labelSide == .leading
-        let tx = leading ? frame.x - 8 : frame.maxX + 8
-        let cy = frame.midY
+        let leading: Bool = frame.labelSide == .leading
+        let tx: CGFloat = CGFloat(leading ? frame.x - 8 : frame.maxX + 8)
+        let cy: CGFloat = CGFloat(frame.midY)
         let anchor: UnitPoint = leading ? .trailing : .leading
         let name = context.resolve(nameText(node, tint: nil))
         let detail = context.resolve(detailText(node, tint: nil))
         if !leading && !frame.isSink {
             let limit = CGSize(width: 400, height: 40)
-            let width = max(name.measure(in: limit).width, detail.measure(in: limit).width) + 10
+            let nameWidth: CGFloat = name.measure(in: limit).width
+            let detailWidth: CGFloat = detail.measure(in: limit).width
+            let width: CGFloat = max(nameWidth, detailWidth) + 10
             let pill = CGRect(x: tx - 4, y: cy - 20, width: width, height: 39)
             context.fill(Path(roundedRect: pill, cornerRadius: 6), with: .color(Palette.bg0.opacity(0.82)))
         }
-        let bar = CGRect(x: frame.x, y: frame.y, width: frame.width, height: max(frame.height, 2))
+        let barHeight: Double = max(frame.height, 2)
+        let bar = CGRect(x: frame.x, y: frame.y, width: frame.width, height: barHeight)
         context.fill(Path(roundedRect: bar, cornerRadius: 3), with: .color(CashflowColors.color(node)))
-        let lines = [
-            (name, context.resolve(nameText(node, tint: Palette.bg0)), cy - 8),
-            (detail, context.resolve(detailText(node, tint: Palette.bg0)), cy + 9),
-        ]
-        let ring: [(Double, Double)] = [(-2.5, 0), (2.5, 0), (0, -2.5), (0, 2.5), (-1.8, -1.8), (1.8, -1.8), (-1.8, 1.8), (1.8, 1.8)]
-        for (text, halo, y) in lines {
-            for (dx, dy) in ring {
-                context.draw(halo, at: CGPoint(x: tx + dx, y: y + dy), anchor: anchor)
-            }
-            context.draw(text, at: CGPoint(x: tx, y: y), anchor: anchor)
+        let nameHalo = context.resolve(nameText(node, tint: Palette.bg0))
+        let detailHalo = context.resolve(detailText(node, tint: Palette.bg0))
+        drawLine(name, halo: nameHalo, x: tx, y: cy - 8, anchor: anchor, in: &context)
+        drawLine(detail, halo: detailHalo, x: tx, y: cy + 9, anchor: anchor, in: &context)
+    }
+
+    private static let ring: [CGSize] = [
+        CGSize(width: -2.5, height: 0), CGSize(width: 2.5, height: 0),
+        CGSize(width: 0, height: -2.5), CGSize(width: 0, height: 2.5),
+        CGSize(width: -1.8, height: -1.8), CGSize(width: 1.8, height: -1.8),
+        CGSize(width: -1.8, height: 1.8), CGSize(width: 1.8, height: 1.8),
+    ]
+
+    private func drawLine(
+        _ text: GraphicsContext.ResolvedText,
+        halo: GraphicsContext.ResolvedText,
+        x: CGFloat,
+        y: CGFloat,
+        anchor: UnitPoint,
+        in context: inout GraphicsContext
+    ) {
+        for offset in Self.ring {
+            context.draw(halo, at: CGPoint(x: x + offset.width, y: y + offset.height), anchor: anchor)
         }
+        context.draw(text, at: CGPoint(x: x, y: y), anchor: anchor)
     }
 }
 
@@ -222,7 +239,10 @@ struct CashflowSankeyView: View {
 
     private var accessibilitySummary: String {
         report.nodes
-            .map { "\($0.name), \(hidden ? "oculto" : Cashflow.formatAmount($0.value)), \(Cashflow.formatPct($0.pct))" }
+            .map { (node: CashflowNode) -> String in
+                let amount: String = hidden ? "oculto" : Cashflow.formatAmount(node.value)
+                return node.name + ", " + amount + ", " + Cashflow.formatPct(node.pct)
+            }
             .joined(separator: "; ")
     }
 
@@ -304,13 +324,16 @@ struct CashflowSankeyView: View {
 
     private func labelWidth(_ frame: SankeyNodeFrame) -> Double {
         guard let node = report.node(frame.id) else { return 0 }
-        let amount = hidden ? "••••" : Cashflow.formatAmount(node.value)
-        return max(Double(Cashflow.clip(node.name).count) * 7.8, Double(amount.count) * 7.4 + Double(Cashflow.formatPct(node.pct).count) * 6.2 + 14)
+        let amount: String = hidden ? "••••" : Cashflow.formatAmount(node.value)
+        let nameWidth: Double = Double(Cashflow.clip(node.name).count) * 7.8
+        let amountWidth: Double = Double(amount.count) * 7.4
+        let pctWidth: Double = Double(Cashflow.formatPct(node.pct).count) * 6.2
+        return max(nameWidth, amountWidth + pctWidth + 14)
     }
 
     private func target(at point: CGPoint, layout: SankeyLayout) -> CashflowFocus? {
         if let hit = layout.hit(x: Double(point.x), y: Double(point.y)) { return hit }
-        return layout.labelHit(x: Double(point.x), y: Double(point.y), labelWidth: labelWidth).map { .node($0) }
+        return layout.labelHit(x: Double(point.x), y: Double(point.y), labelWidth: labelWidth).map { CashflowFocus.node($0) }
     }
 
     private func handleTap(_ point: CGPoint, layout: SankeyLayout, carousel: SankeyCarousel?) {
@@ -326,9 +349,10 @@ struct CashflowSankeyView: View {
                 Haptics.tap()
                 tip = nil
                 focus = .node(id)
-                let offset = carousel == nil ? 0 : scroll.x
+                let offset: Double = carousel == nil ? 0 : scroll.x
+                let nodeX: Double = frame.x - offset
                 let box = ZoomBox(
-                    x: frame.x - offset,
+                    x: nodeX,
                     y: frame.y,
                     w: frame.width,
                     h: max(frame.height, 2),
@@ -363,19 +387,26 @@ struct CashflowSankeyView: View {
     }
 
     private func tipView(_ node: CashflowNode, frame: SankeyNodeFrame, carousel: SankeyCarousel?) -> some View {
-        let box = Double(boxWidth)
-        let x = frame.x - (carousel == nil ? 0 : scroll.x)
-        let center = x + frame.width / 2
-        let align: HorizontalAlignment = center > box * 0.62 ? .trailing : center < box * 0.38 ? .leading : .center
-        let below = frame.y < 96
-        let left = align == .trailing ? x - 8 : align == .leading ? x + frame.width + 8 : center
-        let top = below ? frame.maxY + 8 : frame.y - 8
+        let box: Double = Double(boxWidth)
+        let shift: Double = carousel == nil ? 0 : scroll.x
+        let x: Double = frame.x - shift
+        let center: Double = x + frame.width / 2
+        var align: HorizontalAlignment = .center
+        var left: Double = center
+        if center > box * 0.62 {
+            align = .trailing
+            left = x - 8
+        } else if center < box * 0.38 {
+            align = .leading
+            left = x + frame.width + 8
+        }
+        let below: Bool = frame.y < 96
+        let top: Double = below ? frame.maxY + 8 : frame.y - 8
+        let anchor: Double = align == .trailing ? 1 : (align == .center ? 0.5 : 0)
         return CashflowTip(node: node, share: report.share(of: node.id), hidden: hidden, hint: hint(node))
             .fixedSize()
-            .alignmentGuide(.leading) { d in
-                align == .trailing ? d.width : align == .center ? d.width / 2 : 0
-            }
-            .alignmentGuide(.top) { d in below ? 0 : d.height }
+            .alignmentGuide(.leading) { (d: ViewDimensions) -> CGFloat in d.width * anchor }
+            .alignmentGuide(.top) { (d: ViewDimensions) -> CGFloat in below ? 0 : d.height }
             .offset(x: left, y: top)
             .allowsHitTesting(false)
             .transition(.opacity)
