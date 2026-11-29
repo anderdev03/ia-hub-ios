@@ -119,12 +119,19 @@ struct SankeyCanvas: View {
     let focus: CashflowFocus?
     let hidden: Bool
     let zoomable: Bool
+    var transform: ZoomTransform = .identity
+    var shift: Double = 0
 
     var body: some View {
         let activeLinks = Cashflow.focusedLinks(report.links, focus: focus)
         let activeNodes = Cashflow.focusedNodes(report.links, active: activeLinks, focus: focus)
         let byId: [String: CashflowNode] = Dictionary(report.nodes.map { (node: CashflowNode) -> (String, CashflowNode) in (node.id, node) }, uniquingKeysWith: { (first: CashflowNode, _: CashflowNode) -> CashflowNode in first })
         Canvas { context, _ in
+            if transform != .identity || shift != 0 {
+                context.translateBy(x: CGFloat(transform.tx), y: CGFloat(transform.ty))
+                context.scaleBy(x: CGFloat(transform.scale), y: CGFloat(transform.scale))
+                context.translateBy(x: CGFloat(-shift), y: 0)
+            }
             for link in layout.links {
                 let on = activeLinks?.contains(link.index) ?? true
                 let opacity: Double = activeLinks == nil ? 0.32 : (on ? 0.6 : 0.08)

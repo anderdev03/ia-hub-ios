@@ -411,6 +411,12 @@ public struct ZoomTransform: Equatable, Sendable {
         return ZoomTransform(tx: cx - s * b.stageWidth / 2, ty: cy - s * b.stageHeight / 2, scale: s)
     }
 
+    public func then(_ inner: ZoomTransform) -> ZoomTransform {
+        let x: Double = scale * inner.tx + tx
+        let y: Double = scale * inner.ty + ty
+        return ZoomTransform(tx: x, ty: y, scale: scale * inner.scale)
+    }
+
     public func mix(_ other: ZoomTransform, _ t: Double) -> ZoomTransform {
         let x: Double = tx + (other.tx - tx) * t
         let y: Double = ty + (other.ty - ty) * t
@@ -445,6 +451,26 @@ public enum ZoomMotion {
     public static func easeOut(_ t: Double) -> Double { bezier(t, 0, 0, 0.58, 1) }
 
     public static let approachDuration = duration * 2
+
+    public static func smooth(_ t: Double, from start: Double, to end: Double) -> Double {
+        let x: Double = min(max((t - start) / (end - start), 0), 1)
+        return x * x * (3 - 2 * x)
+    }
+
+    public static func cross(
+        _ t: Double,
+        from start: ZoomTransform,
+        exit: ZoomTransform,
+        enter: ZoomTransform
+    ) -> (ghost: ZoomTransform, ghostOpacity: Double, entering: ZoomTransform, enteringOpacity: Double) {
+        let e: Double = ease(t)
+        let ghost: ZoomTransform = start.mix(exit, e)
+        let anchored: ZoomTransform = ghost.then(enter)
+        let entering: ZoomTransform = anchored.mix(.identity, e)
+        let ghostOpacity: Double = 1 - smooth(t, from: 0.2, to: 0.85)
+        let enteringOpacity: Double = smooth(t, from: 0.05, to: 0.6)
+        return (ghost, ghostOpacity, entering, enteringOpacity)
+    }
 
     public static func approachEase(_ t: Double) -> Double { bezier(t, 0.45, 0, 0.55, 1) }
 

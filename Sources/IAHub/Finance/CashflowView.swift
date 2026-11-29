@@ -23,12 +23,12 @@ private struct CashflowPending {
 private enum ZoomPhase {
     case still
     case approach(to: ZoomTransform)
-    case leave(from: ZoomTransform, to: ZoomTransform)
-    case enter(from: ZoomTransform)
+    case cross(from: ZoomTransform, exit: ZoomTransform, enter: ZoomTransform)
 }
 
 private struct CashflowGhost {
     let report: CashflowReport
+    let layout: SankeyLayout
     let scroll: Double
     let focusId: String?
     let phase: ZoomPhase
@@ -39,7 +39,7 @@ private struct CashflowGhost {
     }
 
     func with(_ phase: ZoomPhase) -> CashflowGhost {
-        CashflowGhost(report: report, scroll: scroll, focusId: focusId, phase: phase)
+        CashflowGhost(report: report, layout: layout, scroll: scroll, focusId: focusId, phase: phase)
     }
 }
 
@@ -58,12 +58,9 @@ private struct ZoomFrame: ViewModifier, Animatable {
     }
 
     private var state: (transform: ZoomTransform, opacity: Double) {
-        switch phase {
-        case .still: return (ZoomTransform.identity, 1)
-        case .approach(let target): return (ZoomMotion.approaching(progress, to: target), 1)
-        case .leave(let start, let target): return ZoomMotion.leaving(progress, from: start, to: target)
-        case .enter(let start): return ZoomMotion.entering(progress, from: start)
-        }
+        guard case .cross(let start, let exit, let enter) = phase else { return (ZoomTransform.identity, 1) }
+        let frames = ZoomMotion.cross(progress, from: start, exit: exit, enter: enter)
+        return (frames.entering, frames.enteringOpacity)
     }
 
     func body(content: Content) -> some View {
@@ -75,6 +72,44 @@ private struct ZoomFrame: ViewModifier, Animatable {
             .scaleEffect(scale, anchor: .topLeading)
             .offset(x: x, y: y)
             .opacity(current.opacity)
+    }
+}
+
+private struct GhostLayer: View, Animatable {
+    var progress: Double
+    let ghost: CashflowGhost
+    let hidden: Bool
+    let size: CGSize
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    private var state: (transform: ZoomTransform, opacity: Double) {
+        switch ghost.phase {
+        case .still: return (ZoomTransform.identity, 1)
+        case .approach(let target): return (ZoomMotion.approaching(progress, to: target), 1)
+        case .cross(let start, let exit, let enter):
+            let frames = ZoomMotion.cross(progress, from: start, exit: exit, enter: enter)
+            return (frames.ghost, frames.ghostOpacity)
+        }
+    }
+
+    var body: some View {
+        let current = state
+        return SankeyCanvas(
+            report: ghost.report,
+            layout: ghost.layout,
+            focus: ghost.focusId.map { CashflowFocus.node($0) },
+            hidden: hidden,
+            zoomable: true,
+            transform: current.transform,
+            shift: ghost.scroll
+        )
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+        .opacity(current.opacity)
     }
 }
 
@@ -94,7 +129,7 @@ struct CashflowExplorer: View {
     @State private var showFilters = false
     @State private var pending: CashflowPending?
     @State private var ghost: CashflowGhost?
-    @State private var entering: ZoomTransform?
+    @State private var entering: ZoomPhase = .still
     @State private var progress = 1.0
     @State private var approachProgress = 0.0
     @State private var transition = 0
@@ -226,13 +261,17 @@ struct CashflowExplorer: View {
             WidthProbe { value in if value != stageWidth { stageWidth = value } }
             ZStack(alignment: .topLeading) {
                 if let ghost {
-                    ghostView(ghost)
-                        .modifier(ZoomFrame(progress: ghost.approaching ? approachProgress : progress, phase: ghost.phase))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    GhostLayer(
+                        progress: ghost.approaching ? approachProgress : progress,
+                        ghost: ghost,
+                        hidden: hidden,
+                        size: CGSize(width: stageWidth, height: SankeyConfig.height(for: ghost.report))
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
                 content
-                    .modifier(ZoomFrame(progress: progress, phase: entering.map { ZoomPhase.enter(from: $0) } ?? ZoomPhase.still))
+                    .modifier(ZoomFrame(progress: progress, phase: entering))
                     .opacity(ghost?.approaching == true ? 0 : 1)
             }
             .frame(width: stageWidth > 0 ? stageWidth : nil, alignment: .topLeading)
@@ -241,25 +280,15 @@ struct CashflowExplorer: View {
         }
     }
 
-    private func ghostView(_ ghost: CashflowGhost) -> some View {
-        let height = SankeyConfig.height(for: ghost.report)
-        let carousel = SankeyCarousel.make(boxWidth: Double(stageWidth), columns: ghost.report.columnSizes.count)
-        let layout = SankeyLayout.make(
-            ghost.report,
+    private func ghostLayout(_ report: CashflowReport) -> SankeyLayout {
+        let height = SankeyConfig.height(for: report)
+        let carousel = SankeyCarousel.make(boxWidth: Double(stageWidth), columns: report.columnSizes.count)
+        return SankeyLayout.make(
+            report,
             width: carousel?.width ?? Double(stageWidth),
             height: height,
             config: SankeyConfig(margin: carousel == nil ? .desktop : .mobile)
         )
-        return SankeyCanvas(
-            report: ghost.report,
-            layout: layout,
-            focus: ghost.focusId.map { CashflowFocus.node($0) },
-            hidden: hidden,
-            zoomable: true
-        )
-        .offset(x: -ghost.scroll)
-        .frame(width: stageWidth, height: height, alignment: .topLeading)
-        .clipped()
     }
 
     @ViewBuilder
@@ -348,7 +377,7 @@ struct CashflowExplorer: View {
             quiet.disablesAnimations = true
             withTransaction(quiet) {
                 ghost = nil
-                entering = nil
+                entering = .still
             }
             failed = true
         }
@@ -365,11 +394,12 @@ struct CashflowExplorer: View {
         withTransaction(quiet) {
             ghost = CashflowGhost(
                 report: base?.report ?? old,
+                layout: base?.layout ?? ghostLayout(old),
                 scroll: base?.scroll ?? scroll.x,
                 focusId: move.focusId,
                 phase: .approach(to: move.exit)
             )
-            entering = nil
+            entering = .still
             approachProgress = 0
         }
         DispatchQueue.main.async {
@@ -384,18 +414,18 @@ struct CashflowExplorer: View {
             pending = nil
             withTransaction(quiet) {
                 ghost = nil
-                entering = nil
+                entering = .still
             }
             report = data
             return
         }
         pending = nil
         let elapsed: Double = Date().timeIntervalSince(move.started)
-        let start: ZoomTransform = ZoomMotion.approached(elapsed: elapsed, to: move.exit)
-        let base = ghost ?? CashflowGhost(report: old, scroll: scroll.x, focusId: move.focusId, phase: .still)
+        let start: ZoomTransform = ghost?.approaching == true ? ZoomMotion.approached(elapsed: elapsed, to: move.exit) : .identity
+        let base = ghost ?? CashflowGhost(report: old, layout: ghostLayout(old), scroll: scroll.x, focusId: move.focusId, phase: .still)
         withTransaction(quiet) {
-            ghost = base.with(.leave(from: start, to: move.exit))
-            entering = move.enter
+            ghost = base.with(.cross(from: start, exit: move.exit, enter: move.enter))
+            entering = .cross(from: start, exit: move.exit, enter: move.enter)
             progress = 0
             report = data
         }
@@ -408,7 +438,7 @@ struct CashflowExplorer: View {
             guard transition == current else { return }
             withTransaction(quiet) {
                 ghost = nil
-                entering = nil
+                entering = .still
             }
         }
     }

@@ -331,6 +331,33 @@ final class CashflowTests: XCTestCase {
         XCTAssertEqual(ZoomMotion.entering(0.5, from: shrink).opacity, 1, accuracy: 0.001)
     }
 
+    func testNewLevelIsBornWhereTheNodeIsSeen() {
+        let box = ZoomBox(x: 100, y: 50, w: 10, h: 40, stageWidth: 400, stageHeight: 340)
+        let grow = ZoomTransform.grow(box)
+        let shrink = ZoomTransform.shrink(box)
+        let start = ZoomMotion.approached(elapsed: 0.4, to: grow)
+        let begin = ZoomMotion.cross(0, from: start, exit: grow, enter: shrink)
+        XCTAssertEqual(begin.ghost, start)
+        XCTAssertEqual(begin.ghostOpacity, 1)
+        XCTAssertEqual(begin.enteringOpacity, 0)
+        let seen = start.then(shrink)
+        XCTAssertEqual(begin.entering.scale, seen.scale, accuracy: 0.0001)
+        XCTAssertEqual(begin.entering.tx, seen.tx, accuracy: 0.0001)
+        let center = (x: box.x + box.w / 2, y: box.y + box.h / 2)
+        let stageCenterNow = (x: seen.tx + seen.scale * 200, y: seen.ty + seen.scale * 170)
+        let nodeCenterNow = (x: start.tx + start.scale * center.x, y: start.ty + start.scale * center.y)
+        XCTAssertEqual(stageCenterNow.x, nodeCenterNow.x, accuracy: 0.0001)
+        XCTAssertEqual(stageCenterNow.y, nodeCenterNow.y, accuracy: 0.0001)
+        let end = ZoomMotion.cross(1, from: start, exit: grow, enter: shrink)
+        XCTAssertEqual(end.entering, .identity)
+        XCTAssertEqual(end.ghost, grow)
+        XCTAssertEqual(end.ghostOpacity, 0)
+        XCTAssertEqual(end.enteringOpacity, 1)
+        let middle = ZoomMotion.cross(0.4, from: start, exit: grow, enter: shrink)
+        XCTAssertGreaterThan(middle.ghostOpacity, 0.2)
+        XCTAssertGreaterThan(middle.enteringOpacity, 0.5)
+    }
+
     func testApproachStartsAtOnceAndLeavingContinuesFromIt() {
         let box = ZoomBox(x: 100, y: 50, w: 10, h: 40, stageWidth: 400, stageHeight: 340)
         let grow = ZoomTransform.grow(box)
