@@ -330,4 +330,18 @@ final class CashflowTests: XCTestCase {
         XCTAssertEqual(ZoomMotion.entering(1, from: shrink).transform, .identity)
         XCTAssertEqual(ZoomMotion.entering(0.5, from: shrink).opacity, 1, accuracy: 0.001)
     }
+
+    func testApproachStartsAtOnceAndLeavingContinuesFromIt() {
+        let box = ZoomBox(x: 100, y: 50, w: 10, h: 40, stageWidth: 400, stageHeight: 340)
+        let grow = ZoomTransform.grow(box)
+        XCTAssertEqual(ZoomMotion.approachDuration, 1.36, accuracy: 0.0001)
+        XCTAssertEqual(ZoomMotion.approached(elapsed: 0, to: grow), .identity)
+        XCTAssertEqual(ZoomMotion.approached(elapsed: 5, to: grow), grow)
+        let midway = ZoomMotion.approached(elapsed: 0.68, to: grow)
+        XCTAssertEqual(midway.scale, 1 + (grow.scale - 1) * 0.5, accuracy: 0.01)
+        let start = ZoomMotion.leaving(0, from: midway, to: grow)
+        XCTAssertEqual(start.transform, midway)
+        XCTAssertEqual(start.opacity, 1)
+        XCTAssertEqual(ZoomMotion.leaving(1, from: midway, to: grow).transform, grow)
+    }
 }

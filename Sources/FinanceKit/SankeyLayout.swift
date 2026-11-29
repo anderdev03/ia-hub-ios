@@ -444,8 +444,25 @@ public enum ZoomMotion {
 
     public static func easeOut(_ t: Double) -> Double { bezier(t, 0, 0, 0.58, 1) }
 
+    public static let approachDuration = duration * 2
+
+    public static func approachEase(_ t: Double) -> Double { bezier(t, 0.45, 0, 0.55, 1) }
+
+    public static func approaching(_ t: Double, to transform: ZoomTransform) -> ZoomTransform {
+        ZoomTransform.identity.mix(transform, approachEase(t))
+    }
+
+    public static func approached(elapsed: Double, to transform: ZoomTransform) -> ZoomTransform {
+        approaching(min(max(elapsed / approachDuration, 0), 1), to: transform)
+    }
+
     public static func leaving(_ t: Double, to transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
-        (ZoomTransform.identity.mix(transform, ease(t)), 1 - easeOut(min(t / 0.6, 1)))
+        leaving(t, from: .identity, to: transform)
+    }
+
+    public static func leaving(_ t: Double, from start: ZoomTransform, to transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
+        let fade: Double = min(t / 0.6, 1)
+        return (start.mix(transform, ease(t)), 1 - easeOut(fade))
     }
 
     public static func entering(_ t: Double, from transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
