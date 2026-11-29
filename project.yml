@@ -44,6 +44,6 @@ targets:
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "0.5.0"
         CURRENT_PROJECT_VERSION: "1"
-        GIT_SHA: local
+        GIT_SHA: dev
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
