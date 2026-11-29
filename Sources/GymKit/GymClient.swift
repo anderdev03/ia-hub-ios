@@ -9,6 +9,7 @@ public actor GymClient: GymRepository {
     private var token: String?
     private var credentials: Credentials?
     private var authObserver: (@Sendable (GymAuth) -> Void)?
+    private var unauthorizedObserver: (@Sendable () -> Void)?
     private var relogin: Task<GymAuth, Error>?
     private var routineNames: [String: String] = [:]
     private let decoder: JSONDecoder = {
@@ -26,6 +27,22 @@ public actor GymClient: GymRepository {
 
     public func setAuthObserver(_ observer: @escaping @Sendable (GymAuth) -> Void) {
         authObserver = observer
+    }
+
+    public func setUnauthorizedObserver(_ observer: @escaping @Sendable () -> Void) {
+        unauthorizedObserver = observer
+    }
+
+    public func validate(_ stored: GymAuth, credentials: Credentials) async -> GymSessionValidation {
+        let result: Result<GymAuth, Error>
+        do {
+            result = .success(try await login(credentials))
+        } catch {
+            result = .failure(error)
+        }
+        let validation = GymSessionValidation(stored: stored, result: result)
+        if case .rejected = validation { logout() }
+        return validation
     }
 
     public func restore(accessToken: String, credentials: Credentials) {
@@ -303,13 +320,21 @@ public actor GymClient: GymRepository {
 
     private func perform(method: String, path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
         guard token != nil else { throw FinanceError.unauthorized("") }
-        var response = try await transport.send(request(method, path, query, body))
-        if response.status == 401, credentials != nil {
-            _ = try await reauthenticate()
-            response = try await transport.send(request(method, path, query, body))
+        do {
+            var response = try await transport.send(request(method, path, query, body))
+            if response.status == 401, credentials != nil {
+                _ = try await reauthenticate()
+                response = try await transport.send(request(method, path, query, body))
+            }
+            try check(response)
+            return response
+        } catch FinanceError.unauthorized(let message) {
+            if token != nil {
+                logout()
+                unauthorizedObserver?()
+            }
+            throw FinanceError.unauthorized(message)
         }
-        try check(response)
-        return response
     }
 
     private func request(_ method: String, _ path: String, _ query: [URLQueryItem], _ body: Data?) -> HTTPRequest {
