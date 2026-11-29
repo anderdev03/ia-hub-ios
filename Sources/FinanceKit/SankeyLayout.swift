@@ -140,13 +140,15 @@ public struct SankeyLayout: Equatable, Sendable {
         nodes.first { $0.id == id }
     }
 
-    public func hit(x: Double, y: Double, slop: Double = 8) -> CashflowFocus? {
-        let touched = nodes.filter {
-            x >= $0.x - slop && x <= $0.maxX + slop && y >= $0.y - slop && y <= $0.maxY + slop
+    public func hit(x: Double, y: Double, slop: Double = 8, labelWidth: ((SankeyNodeFrame) -> Double)? = nil) -> CashflowFocus? {
+        var closest: SankeyNodeFrame?
+        for frame in nodes {
+            let inside: Bool = x >= frame.x - slop && x <= frame.maxX + slop && y >= frame.y - slop && y <= frame.maxY + slop
+            guard inside else { continue }
+            if closest == nil || abs(frame.midY - y) < abs(closest!.midY - y) { closest = frame }
         }
-        if let node = touched.min(by: { abs($0.midY - y) < abs($1.midY - y) }) {
-            return .node(node.id)
-        }
+        if let closest { return .node(closest.id) }
+        if let labelWidth, let id = labelHit(x: x, y: y, labelWidth: labelWidth) { return .node(id) }
         var best: (index: Int, distance: Double)?
         for link in links {
             guard let center = link.centerY(atX: x) else { continue }

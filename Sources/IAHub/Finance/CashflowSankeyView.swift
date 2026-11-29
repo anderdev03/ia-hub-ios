@@ -347,8 +347,7 @@ struct CashflowSankeyView: View {
     }
 
     private func target(at point: CGPoint, layout: SankeyLayout) -> CashflowFocus? {
-        if let hit = layout.hit(x: Double(point.x), y: Double(point.y)) { return hit }
-        return layout.labelHit(x: Double(point.x), y: Double(point.y), labelWidth: labelWidth).map { CashflowFocus.node($0) }
+        layout.hit(x: Double(point.x), y: Double(point.y), slop: 10, labelWidth: labelWidth)
     }
 
     private func handleTap(_ point: CGPoint, layout: SankeyLayout, carousel: SankeyCarousel?) {

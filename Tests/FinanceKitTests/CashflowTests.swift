@@ -288,6 +288,17 @@ final class CashflowTests: XCTestCase {
         XCTAssertEqual(layout.labelHit(x: income.maxX + 20, y: income.midY) { _ in 60 }, "income")
     }
 
+    func testLabelWinsOverLinksLeavingItsNode() {
+        let report = CashflowReport.preview
+        let layout = SankeyLayout.make(report, width: 760, height: 340)
+        let casa = layout.node("group:casa")!
+        let x = casa.maxX + 30
+        let y = casa.midY
+        if case .link = layout.hit(x: x, y: y) {} else { XCTFail("sin etiquetas debería tocarse un tramo") }
+        XCTAssertEqual(layout.hit(x: x, y: y) { _ in 80 }, .node("group:casa"))
+        XCTAssertEqual(layout.hit(x: casa.maxX + 200, y: y) { _ in 80 }.map { $0 == .node("group:casa") }, false)
+    }
+
     func testCarouselMatchesWeb() {
         XCTAssertNil(SankeyCarousel.make(boxWidth: 700, columns: 4))
         XCTAssertNil(SankeyCarousel.make(boxWidth: 375, columns: 2))
