@@ -89,22 +89,20 @@ struct FinanceTabs: View {
     private var wide: Bool { width >= FinanceLayout.webBreakpoint }
 
     var body: some View {
-        Group {
-            if width == 0 {
-                FinanceBackground()
-            } else if wide {
-                wideLayout
-            } else {
-                tabs
+        GeometryReader { proxy in
+            Group {
+                if width == 0 {
+                    FinanceBackground()
+                } else if wide {
+                    wideLayout
+                } else {
+                    tabs
+                }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .onAppear { width = proxy.size.width }
+            .onChange(of: proxy.size.width) { value in width = value }
         }
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { width = proxy.size.width }
-                    .onChange(of: proxy.size.width) { value in width = value }
-            }
-        )
         .environment(\.financeWide, wide)
         .tint(Palette.accent)
         .onChange(of: selection) { value in visited.insert(value) }

@@ -558,8 +558,27 @@ struct CashflowScreen: View {
         range == .month ? .month(month) : CashflowPeriod.from(range: range, today: today)
     }
 
-    @ViewBuilder
     var body: some View {
+        container
+            .onChange(of: store.homeRange) { value in
+                if onClose != nil { select(value) }
+            }
+    }
+
+    private func select(_ value: HomeRange) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            if value == .lastMonth {
+                month = MonthKey.shift(currentMonth, by: -1)
+                range = .month
+            } else {
+                if value == .month { month = currentMonth }
+                range = value
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var container: some View {
         if onClose != nil {
             ZStack {
                 FinanceBackground()
@@ -579,7 +598,7 @@ struct CashflowScreen: View {
     private var page: some View {
         VStack(alignment: .leading, spacing: 22) {
             header
-            rangeBar
+            if onClose == nil { rangeBar }
             periodBar
             summary
             VStack(spacing: 12) {
@@ -634,10 +653,7 @@ struct CashflowScreen: View {
             ForEach(HomeRange.mobileCases) { item in
                 Button {
                     Haptics.selection()
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        if item == .month { month = currentMonth }
-                        range = item
-                    }
+                    select(item)
                 } label: {
                     DotTab(title: item.label, selected: item == range, loading: loading && item == range)
                 }
