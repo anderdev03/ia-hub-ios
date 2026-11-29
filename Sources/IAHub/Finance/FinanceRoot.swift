@@ -108,6 +108,9 @@ struct FinanceTabs: View {
         .environment(\.financeWide, wide)
         .tint(Palette.accent)
         .onChange(of: selection) { value in visited.insert(value) }
+        .onChange(of: store.historyRequest) { value in
+            if value != nil { selection = 2 }
+        }
         .task {
             await store.primeFromCache()
             await store.loadReference()

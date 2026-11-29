@@ -11,6 +11,7 @@ private struct HomeLoadKey: Hashable {
 private enum HomeSheet: Identifiable {
     case newTransaction
     case report
+    case cashflow(HomeRange)
     case settings
     case property
     case payment(RecurringItem)
@@ -19,6 +20,7 @@ private enum HomeSheet: Identifiable {
         switch self {
         case .newTransaction: return "new"
         case .report: return "report"
+        case .cashflow: return "cashflow"
         case .settings: return "settings"
         case .property: return "property"
         case .payment(let item): return "payment-" + item.id
@@ -97,6 +99,11 @@ struct HomeView: View {
                 TransactionFormView(store: store)
             case .report:
                 ReportView(store: store)
+            case .cashflow(let range):
+                CashflowScreen(store: store, range: range) { movements in
+                    sheet = nil
+                    store.openHistory(movements)
+                }
             case .settings:
                 SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
             case .property:
@@ -185,6 +192,13 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
         if showDashboard {
+            CashflowCard(
+                store: store,
+                range: store.homeRange,
+                onDetail: { sheet = .cashflow(store.homeRange) },
+                onOpenMovements: { store.openHistory($0) }
+            )
+            .transition(.opacity.combined(with: .move(edge: .top)))
             DashboardSection(snapshot: snapshot, hidden: hidden)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }

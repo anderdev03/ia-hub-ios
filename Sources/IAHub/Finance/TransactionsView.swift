@@ -104,6 +104,8 @@ struct TransactionsView: View {
             }
             .refreshable { await model.load(client: store.client) }
         }
+        .onAppear { consumeRequest() }
+        .onChange(of: store.historyRequest) { _ in consumeRequest() }
         .task(id: TransactionsKey(filters: model.filters, revision: store.revision)) {
             await model.load(client: store.client)
         }
@@ -117,6 +119,12 @@ struct TransactionsView: View {
                 count: model.sections.reduce(0) { $0 + $1.items.count }
             )
         }
+    }
+
+    private func consumeRequest() {
+        guard let request = store.historyRequest else { return }
+        model.filters = request
+        store.historyRequest = nil
     }
 
     private var controls: some View {

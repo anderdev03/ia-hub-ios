@@ -1,0 +1,679 @@
+#if canImport(SwiftUI) && canImport(UIKit)
+import SwiftUI
+import FinanceKit
+
+enum CashflowMode: Hashable {
+    case sankey
+    case bars
+}
+
+private struct CashflowCrumb: Equatable {
+    let key: String
+    let name: String
+    let box: ZoomBox
+}
+
+private struct CashflowPending {
+    let exit: ZoomTransform
+    let enter: ZoomTransform
+    let focusId: String?
+}
+
+private struct CashflowGhost {
+    let report: CashflowReport
+    let scroll: Double
+    let width: Double
+    let exit: ZoomTransform
+    let focusId: String?
+}
+
+private struct CashflowLoadKey: Equatable {
+    let query: CashflowQuery
+    let revision: Int
+}
+
+private struct ZoomFrame: ViewModifier, Animatable {
+    var progress: Double
+    let leaving: Bool
+    let transform: ZoomTransform?
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let frame = transform.map { leaving ? ZoomMotion.leaving(progress, to: $0) : ZoomMotion.entering(progress, from: $0) }
+            ?? (transform: ZoomTransform.identity, opacity: 1)
+        return content
+            .scaleEffect(frame.transform.scale, anchor: .topLeading)
+            .offset(x: frame.transform.tx, y: frame.transform.ty)
+            .opacity(frame.opacity)
+    }
+}
+
+struct CashflowExplorer: View {
+    @ObservedObject var store: FinanceStore
+    let period: CashflowPeriod
+    var mode: CashflowMode = .sankey
+    var onReport: ((CashflowReport?, Bool) -> Void)?
+    var onOpenMovements: ((CashflowMovements) -> Void)?
+
+    @AppStorage("finance.cashflow") private var settingsRaw = ""
+    @AppStorage("finance.hidden") private var hidden = false
+    @State private var trail: [CashflowCrumb] = []
+    @State private var report: CashflowReport?
+    @State private var loading = true
+    @State private var failed = false
+    @State private var showFilters = false
+    @State private var pending: CashflowPending?
+    @State private var ghost: CashflowGhost?
+    @State private var entering: ZoomTransform?
+    @State private var progress = 1.0
+    @State private var transition = 0
+    @State private var scroll = CashflowScrollBox()
+    @State private var stageWidth: CGFloat = 0
+
+    private var settings: CashflowSettings { CashflowSettings.decode(settingsRaw) }
+
+    private var activeAccountIds: [String] { store.activeAccounts.map(\.id) }
+
+    private var query: CashflowQuery {
+        CashflowQuery(
+            period: period,
+            settings: settings,
+            accounts: settings.includedAccounts(active: activeAccountIds),
+            focus: trail.last?.key
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            controls
+            if !trail.isEmpty { breadcrumb }
+            stage
+        }
+        .task(id: CashflowLoadKey(query: query, revision: store.revision)) { await load(query) }
+        .onChange(of: period) { _ in trail = [] }
+        .sheet(isPresented: $showFilters) {
+            CashflowFiltersSheet(store: store, settings: settings) { update($0) }
+        }
+    }
+
+    private func update(_ next: CashflowSettings) {
+        settingsRaw = next.encoded
+        trail = []
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Menu {
+                    Picker("Agrupar por", selection: Binding(
+                        get: { settings.groupBy },
+                        set: { value in
+                            var next = settings
+                            next.groupBy = value
+                            update(next)
+                        }
+                    )) {
+                        ForEach(CashflowGroupBy.allCases) { option in
+                            Text(option.label).tag(option)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(settings.groupBy.label)
+                            .font(.system(size: 12, weight: .medium))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .medium))
+                    }
+                    .foregroundStyle(Palette.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Palette.soft))
+                }
+                .accessibilityLabel("Agrupar por")
+                Spacer(minLength: 8)
+                SoftChip(
+                    title: settings.filterCount > 0 ? "Filtros · \(settings.filterCount)" : "Filtros",
+                    systemImage: "slider.horizontal.3",
+                    selected: settings.filterCount > 0
+                ) { showFilters = true }
+            }
+            SoftSegmented(
+                options: CashflowSide.allCases.map { (key: $0, label: $0.label) },
+                selection: Binding(
+                    get: { settings.view },
+                    set: { value in
+                        var next = settings
+                        next.view = value
+                        update(next)
+                    }
+                )
+            )
+            .frame(maxWidth: 260)
+        }
+    }
+
+    private var breadcrumb: some View {
+        HStack(spacing: 4) {
+            Button {
+                zoomOut(trail.count - 1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Palette.soft))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Volver")
+            Button("Todo") { zoomOut(0) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.textSecondary)
+                .padding(.horizontal, 4)
+            ForEach(trail.indices, id: \.self) { index in
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Palette.textTertiary)
+                if index == trail.count - 1 {
+                    Text(trail[index].name)
+                        .fontWeight(.medium)
+                        .padding(.horizontal, 4)
+                } else {
+                    Button(trail[index].name) { zoomOut(index + 1) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Palette.textSecondary)
+                        .padding(.horizontal, 4)
+                }
+            }
+        }
+        .font(.caption)
+        .lineLimit(1)
+        .transition(.opacity)
+    }
+
+    private var stage: some View {
+        ZStack(alignment: .topLeading) {
+            if let ghost {
+                ghostView(ghost)
+                    .modifier(ZoomFrame(progress: progress, leaving: true, transform: ghost.exit))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            content
+                .modifier(ZoomFrame(progress: progress, leaving: false, transform: entering))
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { stageWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { value in stageWidth = value }
+            }
+        )
+        .clipped()
+    }
+
+    private func ghostView(_ ghost: CashflowGhost) -> some View {
+        let height = SankeyConfig.height(for: ghost.report)
+        let carousel = SankeyCarousel.make(boxWidth: Double(stageWidth), columns: ghost.report.columnSizes.count)
+        let layout = SankeyLayout.make(
+            ghost.report,
+            width: carousel?.width ?? Double(stageWidth),
+            height: height,
+            config: SankeyConfig(margin: carousel == nil ? .desktop : .mobile)
+        )
+        return SankeyCanvas(
+            report: ghost.report,
+            layout: layout,
+            focus: ghost.focusId.map { .node($0) },
+            hidden: hidden,
+            zoomable: true
+        )
+        .offset(x: -ghost.scroll)
+        .frame(width: stageWidth, height: height, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if failed {
+            Text("No se pudo cargar el flujo")
+                .font(.subheadline)
+                .foregroundStyle(FinanceStyle.expense)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+        } else if let report {
+            if report.nodes.isEmpty {
+                Text("Sin movimientos en este periodo con estos filtros.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 60)
+            } else {
+                Group {
+                    if mode == .bars {
+                        CashflowBarsView(report: report, hidden: hidden)
+                            .frame(maxWidth: 560)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        CashflowSankeyView(
+                            report: report,
+                            hidden: hidden,
+                            scroll: scroll,
+                            onZoom: { node, box in zoomIn(node, box: box) },
+                            onOpen: { node in open(node) }
+                        )
+                        .id(report)
+                    }
+                }
+                .opacity(loading && ghost == nil && pending == nil ? 0.6 : 1)
+                .animation(.easeInOut(duration: 0.2), value: loading)
+            }
+        } else {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Palette.soft)
+                .frame(height: 320)
+                .modifier(ShimmerModifier())
+        }
+    }
+
+    private func zoomIn(_ node: CashflowNode, box: ZoomBox) {
+        guard let zoom = node.zoom else { return }
+        pending = CashflowPending(exit: .grow(box), enter: .shrink(box), focusId: node.id)
+        withAnimation(.easeInOut(duration: 0.2)) {
+            trail.append(CashflowCrumb(key: zoom, name: node.name, box: box))
+        }
+    }
+
+    private func zoomOut(_ depth: Int) {
+        guard depth < trail.count, depth >= 0 else { return }
+        Haptics.selection()
+        let box = trail[depth].box
+        pending = CashflowPending(exit: .shrink(box), enter: .grow(box), focusId: nil)
+        withAnimation(.easeInOut(duration: 0.2)) {
+            trail = Array(trail.prefix(depth))
+        }
+    }
+
+    private func open(_ node: CashflowNode) {
+        guard let movements = CashflowMovements.make(node: node, period: period, focus: trail.last?.key) else { return }
+        onOpenMovements?(movements)
+    }
+
+    private func load(_ query: CashflowQuery) async {
+        loading = true
+        failed = false
+        onReport?(report, true)
+        do {
+            let data = try await store.client.cashflowReport(query)
+            if Task.isCancelled { return }
+            apply(data)
+        } catch {
+            if Task.isCancelled { return }
+            pending = nil
+            failed = true
+        }
+        loading = false
+        onReport?(report, false)
+    }
+
+    private func apply(_ data: CashflowReport) {
+        guard let move = pending, let old = report, mode == .sankey, stageWidth > 0, !old.nodes.isEmpty else {
+            pending = nil
+            report = data
+            return
+        }
+        pending = nil
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            ghost = CashflowGhost(report: old, scroll: scroll.x, width: Double(stageWidth), exit: move.exit, focusId: move.focusId)
+            entering = move.enter
+            progress = 0
+            report = data
+        }
+        transition += 1
+        let current = transition
+        DispatchQueue.main.async {
+            withAnimation(.linear(duration: ZoomMotion.duration)) { progress = 1 }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + ZoomMotion.duration + 0.06) {
+            guard transition == current else { return }
+            withTransaction(quiet) {
+                ghost = nil
+                entering = nil
+            }
+        }
+    }
+}
+
+struct CashflowBarsView: View {
+    let report: CashflowReport
+    let hidden: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 12) {
+                CaptionLabel(text: "Entradas")
+                ForEach(report.sources) { row($0) }
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                CaptionLabel(text: "Salidas")
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(report.groups) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            row(group)
+                            ForEach(report.children(of: group.id)) { row($0, sub: true) }
+                        }
+                    }
+                    if let savings = report.savingsNode { row(savings) }
+                }
+            }
+        }
+    }
+
+    private func row(_ node: CashflowNode, sub: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(node.name)
+                    .font(sub ? .caption : .subheadline)
+                    .foregroundStyle(sub ? Palette.textSecondary : Palette.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(Money.format(node.value, hidden: hidden))
+                    .font(sub ? .caption : .subheadline)
+                    .monospacedDigit()
+                Text(Cashflow.formatPct(node.pct))
+                    .font(.system(size: 10))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.textTertiary)
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.soft)
+                    Capsule()
+                        .fill(CashflowColors.color(node))
+                        .opacity(sub ? 0.7 : 1)
+                        .frame(width: proxy.size.width * min(max(node.pct, 0), 100) / 100)
+                }
+            }
+            .frame(height: sub ? 4 : 6)
+        }
+        .padding(.leading, sub ? 16 : 0)
+    }
+}
+
+struct CashflowFiltersSheet: View {
+    @ObservedObject var store: FinanceStore
+    let settings: CashflowSettings
+    let onChange: (CashflowSettings) -> Void
+
+    @State private var draft: CashflowSettings
+
+    init(store: FinanceStore, settings: CashflowSettings, onChange: @escaping (CashflowSettings) -> Void) {
+        self.store = store
+        self.settings = settings
+        self.onChange = onChange
+        _draft = State(initialValue: settings)
+    }
+
+    private var roots: [FinanceCategory] { store.categories.filter { $0.parentCategoryId == nil } }
+
+    private func apply(_ next: CashflowSettings) {
+        Haptics.selection()
+        draft = next
+        onChange(next)
+    }
+
+    var body: some View {
+        FormSheet {
+            VStack(alignment: .leading, spacing: 22) {
+                section("Vivienda") {
+                    SoftChip(title: "Excluir movimientos de la vivienda", selected: draft.excludeProperty) {
+                        var next = draft
+                        next.excludeProperty.toggle()
+                        apply(next)
+                    }
+                }
+                section("Categorías") {
+                    GymFlow(hSpacing: 6, vSpacing: 6) {
+                        ForEach(roots) { category in
+                            SoftChip(title: category.name, selected: !draft.exclude.contains(category.id)) {
+                                apply(draft.togglingCategory(category.id))
+                            }
+                        }
+                    }
+                }
+                if store.activeAccounts.count > 1 {
+                    section("Cuentas") {
+                        GymFlow(hSpacing: 6, vSpacing: 6) {
+                            ForEach(store.activeAccounts) { account in
+                                SoftChip(title: account.name, selected: !draft.hiddenAccounts.contains(account.id)) {
+                                    apply(draft.togglingAccount(account.id, active: store.activeAccounts.map(\.id)))
+                                }
+                            }
+                        }
+                    }
+                }
+                if draft.filterCount > 0 {
+                    Button("Quitar filtros") { apply(draft.cleared) }
+                        .font(.caption)
+                        .foregroundStyle(Palette.accent)
+                        .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CaptionLabel(text: title)
+            content()
+        }
+    }
+}
+
+struct CashflowCard: View {
+    @ObservedObject var store: FinanceStore
+    let range: HomeRange
+    let onDetail: () -> Void
+    let onOpenMovements: (CashflowMovements) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Flujo del dinero").font(.subheadline.weight(.medium))
+                    Text(range.summaryLabel).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                }
+                Spacer(minLength: 8)
+                Button(action: onDetail) {
+                    HStack(spacing: 3) {
+                        Text("Ver detalle")
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium))
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Palette.textSecondary)
+                }
+                .buttonStyle(.plain)
+            }
+            CashflowExplorer(
+                store: store,
+                period: CashflowPeriod.from(range: range, today: Day.today()),
+                onOpenMovements: onOpenMovements
+            )
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+}
+
+struct CashflowScreen: View {
+    @ObservedObject var store: FinanceStore
+    let onOpenMovements: (CashflowMovements) -> Void
+
+    @AppStorage("finance.hidden") private var hidden = false
+    @State private var range: HomeRange
+    @State private var month: String
+    @State private var mode: CashflowMode = .sankey
+    @State private var report: CashflowReport?
+    @State private var loading = true
+
+    private let today = Day.today()
+
+    init(store: FinanceStore, range: HomeRange, onOpenMovements: @escaping (CashflowMovements) -> Void) {
+        self.store = store
+        self.onOpenMovements = onOpenMovements
+        let current = MonthKey.current(today: Day.today())
+        if range == .lastMonth {
+            _range = State(initialValue: .month)
+            _month = State(initialValue: MonthKey.shift(current, by: -1))
+        } else {
+            _range = State(initialValue: range)
+            _month = State(initialValue: current)
+        }
+    }
+
+    private var currentMonth: String { MonthKey.current(today: today) }
+
+    private var period: CashflowPeriod {
+        range == .month ? .month(month) : CashflowPeriod.from(range: range, today: today)
+    }
+
+    var body: some View {
+        SheetContainer(title: "Flujo del dinero", headless: true) {
+            VStack(alignment: .leading, spacing: 22) {
+                header
+                rangeBar
+                periodBar
+                summary
+                VStack(spacing: 12) {
+                    CashflowExplorer(
+                        store: store,
+                        period: period,
+                        mode: mode,
+                        onReport: { value, busy in
+                            report = value
+                            loading = busy
+                        },
+                        onOpenMovements: onOpenMovements
+                    )
+                    if mode == .sankey {
+                        Text("Toca un grupo o una cuenta para hacer zoom · mantén pulsado para ver el detalle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Palette.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Flujo del dinero").pageTitleStyle()
+                Text("De dónde viene y a dónde va cada euro")
+                    .font(.caption)
+                    .foregroundStyle(Palette.textTertiary)
+            }
+            Spacer(minLength: 8)
+            SoftSegmented(options: [(key: CashflowMode.sankey, label: "Flujo"), (key: CashflowMode.bars, label: "Barras")], selection: $mode)
+                .frame(width: 128)
+        }
+    }
+
+    private var rangeBar: some View {
+        HStack(spacing: 0) {
+            ForEach(HomeRange.mobileCases) { item in
+                Button {
+                    Haptics.selection()
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        if item == .month { month = currentMonth }
+                        range = item
+                    }
+                } label: {
+                    DotTab(title: item.label, selected: item == range, loading: loading && item == range)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var periodBar: some View {
+        if range == .month {
+            MonthBar(
+                title: MonthKey.label(month),
+                canGoForward: month < currentMonth,
+                onBack: { month = MonthKey.shift(month, by: -1) },
+                onForward: { month = MonthKey.shift(month, by: 1) }
+            )
+        } else {
+            let bounds = range.bounds(today: today)
+            Text(Cashflow.spanLabel(from: bounds.from, to: bounds.to))
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .frame(height: 36)
+        }
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if let report {
+            HStack(alignment: .top, spacing: 12) {
+                total("Ingresos", report.income, color: Palette.textPrimary)
+                total("Gastos", report.expense, color: Palette.textPrimary)
+                VStack(alignment: .leading, spacing: 4) {
+                    CaptionLabel(text: report.savings < 0 ? "Déficit" : "Ahorro")
+                    amount(abs(report.savings), color: report.savings < 0 ? FinanceStyle.expense : Palette.textPrimary)
+                    if let rate = report.savingsRate {
+                        Text("\(Cashflow.formatPct(abs(rate))) de los ingresos")
+                            .font(.system(size: 10))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .opacity(loading ? 0.6 : 1)
+            .animation(.easeInOut(duration: 0.2), value: loading)
+        } else {
+            HStack(spacing: 12) {
+                ForEach(0..<3, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4).fill(Palette.soft).frame(width: 56, height: 10)
+                        RoundedRectangle(cornerRadius: 6).fill(Palette.soft).frame(width: 84, height: 20)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .modifier(ShimmerModifier())
+        }
+    }
+
+    private func total(_ title: String, _ value: Double, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CaptionLabel(text: title)
+            amount(value, color: color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func amount(_ value: Double, color: Color) -> some View {
+        Text(Money.format(value, hidden: hidden))
+            .font(.system(size: 17, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+}
+#endif

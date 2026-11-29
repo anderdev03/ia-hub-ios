@@ -12,12 +12,17 @@ final class FinanceStore: ObservableObject {
     @Published var homeRange: HomeRange = .month
     @Published var homeLoading = false
     @Published private(set) var referenceLoaded = false
+    @Published var historyRequest: HistoryFilters?
 
     init(client: FinanceClient) {
         self.client = client
     }
 
     var activeAccounts: [Account] { accounts.filter { !$0.isArchived } }
+
+    func openHistory(_ movements: CashflowMovements) {
+        historyRequest = movements.historyFilters
+    }
 
     func primeFromCache() async {
         guard !referenceLoaded else { return }
