@@ -522,6 +522,7 @@ struct CashflowCard: View {
 struct CashflowScreen: View {
     @ObservedObject var store: FinanceStore
     let onOpenMovements: (CashflowMovements) -> Void
+    let onClose: (() -> Void)?
 
     @AppStorage("finance.hidden") private var hidden = false
     @State private var range: HomeRange
@@ -532,9 +533,15 @@ struct CashflowScreen: View {
 
     private let today = Day.today()
 
-    init(store: FinanceStore, range: HomeRange, onOpenMovements: @escaping (CashflowMovements) -> Void) {
+    init(
+        store: FinanceStore,
+        range: HomeRange,
+        onClose: (() -> Void)? = nil,
+        onOpenMovements: @escaping (CashflowMovements) -> Void
+    ) {
         self.store = store
         self.onOpenMovements = onOpenMovements
+        self.onClose = onClose
         let current = MonthKey.current(today: Day.today())
         if range == .lastMonth {
             _range = State(initialValue: .month)
@@ -551,31 +558,47 @@ struct CashflowScreen: View {
         range == .month ? .month(month) : CashflowPeriod.from(range: range, today: today)
     }
 
+    @ViewBuilder
     var body: some View {
-        SheetContainer(title: "Flujo del dinero", headless: true) {
-            VStack(alignment: .leading, spacing: 22) {
-                header
-                rangeBar
-                periodBar
-                summary
-                VStack(spacing: 12) {
-                    CashflowExplorer(
-                        store: store,
-                        period: period,
-                        mode: mode,
-                        onReport: { value, busy in
-                            report = value
-                            loading = busy
-                        },
-                        onOpenMovements: onOpenMovements
-                    )
-                    if mode == .sankey {
-                        Text("Toca un grupo o una cuenta para hacer zoom · mantén pulsado para ver el detalle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Palette.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
+        if onClose != nil {
+            ZStack {
+                FinanceBackground()
+                ScrollView {
+                    page
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: 1020)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            SheetContainer(title: "Flujo del dinero", headless: true) { page }
+        }
+    }
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            header
+            rangeBar
+            periodBar
+            summary
+            VStack(spacing: 12) {
+                CashflowExplorer(
+                    store: store,
+                    period: period,
+                    mode: mode,
+                    onReport: { value, busy in
+                        report = value
+                        loading = busy
+                    },
+                    onOpenMovements: onOpenMovements
+                )
+                if mode == .sankey {
+                    Text("Toca un grupo o una cuenta para hacer zoom · mantén pulsado para ver el detalle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -583,6 +606,17 @@ struct CashflowScreen: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .light))
+                        .foregroundStyle(Palette.textSecondary)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Palette.soft))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Volver a la Home")
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Flujo del dinero").pageTitleStyle()
                 Text("De dónde viene y a dónde va cada euro")

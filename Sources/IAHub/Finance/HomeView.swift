@@ -33,6 +33,7 @@ struct HomeView: View {
     @StateObject private var model: HomeViewModel
     @AppStorage("finance.hidden") private var hidden = false
     @State private var sheet: HomeSheet?
+    @State private var cashflowPage: HomeRange?
     @State private var showRecurring = false
     @State private var payingId: String?
     @State private var actionError: String?
@@ -86,6 +87,23 @@ struct HomeView: View {
                 .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
             }
             .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
+        }
+        .overlay {
+            if wide, let range = cashflowPage {
+                CashflowScreen(
+                    store: store,
+                    range: range,
+                    onClose: { withAnimation(.easeInOut(duration: 0.2)) { cashflowPage = nil } },
+                    onOpenMovements: { movements in
+                        cashflowPage = nil
+                        store.openHistory(movements)
+                    }
+                )
+                .transition(.opacity)
+            }
+        }
+        .onChange(of: wide) { value in
+            if !value { cashflowPage = nil }
         }
         .overlay(alignment: .bottomTrailing) { timingLabel }
         .onChange(of: model.isLoading) { value in store.homeLoading = value }
@@ -174,6 +192,14 @@ struct HomeView: View {
         }
     }
 
+    private func openCashflow() {
+        if wide {
+            withAnimation(.easeInOut(duration: 0.2)) { cashflowPage = store.homeRange }
+        } else {
+            sheet = .cashflow(store.homeRange)
+        }
+    }
+
     @ViewBuilder
     private func dashboardBlock(_ snapshot: HomeSnapshot) -> some View {
         Button {
@@ -195,7 +221,7 @@ struct HomeView: View {
             CashflowCard(
                 store: store,
                 range: store.homeRange,
-                onDetail: { sheet = .cashflow(store.homeRange) },
+                onDetail: { openCashflow() },
                 onOpenMovements: { store.openHistory($0) }
             )
             .transition(.opacity.combined(with: .move(edge: .top)))
