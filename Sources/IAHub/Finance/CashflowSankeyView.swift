@@ -21,6 +21,24 @@ enum CashflowColors {
     }
 }
 
+struct WidthProbe: View {
+    let onChange: (CGFloat) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 0)
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { onChange(geo.size.width) }
+                        .onChange(of: geo.size.width) { value in onChange(value) }
+                }
+            )
+            .accessibilityHidden(true)
+    }
+}
+
 final class CashflowScrollBox: @unchecked Sendable {
     var x: Double = 0
 }
@@ -213,24 +231,19 @@ struct CashflowSankeyView: View {
     var body: some View {
         let height = SankeyConfig.height(for: report)
         let carousel = SankeyCarousel.make(boxWidth: Double(boxWidth), columns: report.columnSizes.count)
-        ScrollViewReader { proxy in
-            VStack(spacing: 12) {
-                if boxWidth > 0 {
-                    stage(height: height, carousel: carousel)
-                } else {
-                    Color.clear.frame(height: height)
+        VStack(spacing: 0) {
+            WidthProbe { value in if value != boxWidth { boxWidth = value } }
+            ScrollViewReader { proxy in
+                VStack(spacing: 12) {
+                    if boxWidth > 0 {
+                        stage(height: height, carousel: carousel)
+                    } else {
+                        Color.clear.frame(height: height)
+                    }
+                    if let carousel { dots(carousel, proxy: proxy) }
                 }
-                if let carousel { dots(carousel, proxy: proxy) }
             }
         }
-        .frame(maxWidth: .infinity)
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { boxWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { value in boxWidth = value }
-            }
-        )
         .onAppear { if let highlight { focus = .node(highlight) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Flujo del dinero")
@@ -271,13 +284,15 @@ struct CashflowSankeyView: View {
                 }
             } else {
                 plot(layout, carousel: nil)
+                    .frame(width: boxWidth, height: height, alignment: .topLeading)
+                    .clipped()
                     .onAppear { scroll.x = 0 }
             }
             if let tip, let frame = layout.node(tip.id) {
                 tipView(tip, frame: frame, carousel: carousel)
             }
         }
-        .frame(height: height)
+        .frame(width: boxWidth, height: height, alignment: .topLeading)
     }
 
     private func plot(_ layout: SankeyLayout, carousel: SankeyCarousel?) -> some View {

@@ -203,25 +203,22 @@ struct CashflowExplorer: View {
     }
 
     private var stage: some View {
-        ZStack(alignment: .topLeading) {
-            if let ghost {
-                ghostView(ghost)
-                    .modifier(ZoomFrame(progress: progress, leaving: true, transform: ghost.exit))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+        VStack(spacing: 0) {
+            WidthProbe { value in if value != stageWidth { stageWidth = value } }
+            ZStack(alignment: .topLeading) {
+                if let ghost {
+                    ghostView(ghost)
+                        .modifier(ZoomFrame(progress: progress, leaving: true, transform: ghost.exit))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                content
+                    .modifier(ZoomFrame(progress: progress, leaving: false, transform: entering))
             }
-            content
-                .modifier(ZoomFrame(progress: progress, leaving: false, transform: entering))
+            .frame(width: stageWidth > 0 ? stageWidth : nil, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .clipped()
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { stageWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { value in stageWidth = value }
-            }
-        )
-        .clipped()
     }
 
     private func ghostView(_ ghost: CashflowGhost) -> some View {
