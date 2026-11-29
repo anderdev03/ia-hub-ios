@@ -12,38 +12,60 @@ public struct SankeyInsets: Equatable, Sendable {
         self.bottom = bottom
         self.left = left
     }
+
+    public static let desktop = SankeyInsets(top: 12, right: 150, bottom: 12, left: 120)
+    public static let mobile = SankeyInsets(top: 12, right: 140, bottom: 12, left: 110)
 }
 
 public struct SankeyConfig: Equatable, Sendable {
     public var margin: SankeyInsets
     public var nodeWidth: Double
     public var nodePadding: Double
-    public var minNodeHeight: Double
-    public var minWidth: Double
-    public var minHeight: Double
-    public var rowHeight: Double
+    public var iterations: Int
 
-    public init(
-        margin: SankeyInsets = SankeyInsets(top: 12, right: 150, bottom: 12, left: 120),
-        nodeWidth: Double = 10,
-        nodePadding: Double = 22,
-        minNodeHeight: Double = 2,
-        minWidth: Double = 760,
-        minHeight: Double = 320,
-        rowHeight: Double = 44
-    ) {
+    public init(margin: SankeyInsets = .desktop, nodeWidth: Double = 10, nodePadding: Double = 34, iterations: Int = 48) {
         self.margin = margin
         self.nodeWidth = nodeWidth
         self.nodePadding = nodePadding
-        self.minNodeHeight = minNodeHeight
-        self.minWidth = minWidth
-        self.minHeight = minHeight
-        self.rowHeight = rowHeight
+        self.iterations = iterations
     }
 
-    public func size(for report: CashflowReport, availableWidth: Double) -> (width: Double, height: Double) {
-        let height = max(minHeight, Double(report.deepestColumnSize) * rowHeight + margin.top + margin.bottom)
-        return (max(minWidth, availableWidth), height)
+    public static func height(for report: CashflowReport) -> Double {
+        max(340, Double(report.deepestColumnSize) * 58 + SankeyInsets.desktop.top + SankeyInsets.desktop.bottom)
+    }
+}
+
+public struct SankeyCarousel: Equatable, Sendable {
+    public let width: Double
+    public let offsets: [Double]
+
+    public static let breakpoint = 640.0
+    static let gutter = 20.0
+
+    public static func make(boxWidth: Double, columns: Int, nodeWidth: Double = 10) -> SankeyCarousel? {
+        guard boxWidth > 0, boxWidth < breakpoint, columns >= 3 else { return nil }
+        let margin = SankeyInsets.mobile
+        let step = max(160, boxWidth - margin.right - gutter)
+        let width = margin.left + Double(columns - 1) * step + nodeWidth + margin.right
+        let offsets = (0..<(columns - 1)).map { j in
+            j == 0 ? 0 : min(margin.left + Double(j) * step - gutter, width - boxWidth)
+        }
+        return SankeyCarousel(width: width, offsets: offsets)
+    }
+
+    public func nearest(to scroll: Double) -> Int {
+        var best = 0
+        for (index, offset) in offsets.enumerated() where abs(offset - scroll) < abs(offsets[best] - scroll) {
+            best = index
+        }
+        return best
+    }
+
+    public func target(from scroll: Double, predicted: Double) -> Double {
+        let current = nearest(to: scroll)
+        let wanted = nearest(to: predicted)
+        let index = wanted == current ? current : current + (wanted > current ? 1 : -1)
+        return offsets[max(0, min(index, offsets.count - 1))]
     }
 }
 
@@ -60,7 +82,9 @@ public struct SankeyNodeFrame: Equatable, Sendable {
     public let width: Double
     public let height: Double
     public let labelSide: SankeyLabelSide
+    public let isSink: Bool
 
+    public var midX: Double { x + width / 2 }
     public var midY: Double { y + height / 2 }
     public var maxX: Double { x + width }
     public var maxY: Double { y + height }
@@ -103,6 +127,7 @@ public struct SankeyLinkPath: Equatable, Sendable {
 public struct SankeyLayout: Equatable, Sendable {
     public let width: Double
     public let height: Double
+    public let columns: Int
     public let nodes: [SankeyNodeFrame]
     public let links: [SankeyLinkPath]
 
@@ -110,10 +135,11 @@ public struct SankeyLayout: Equatable, Sendable {
         nodes.first { $0.id == id }
     }
 
-    public func hit(x: Double, y: Double, slop: Double = 6) -> CashflowFocus? {
-        if let node = nodes.first(where: {
+    public func hit(x: Double, y: Double, slop: Double = 8) -> CashflowFocus? {
+        let touched = nodes.filter {
             x >= $0.x - slop && x <= $0.maxX + slop && y >= $0.y - slop && y <= $0.maxY + slop
-        }) {
+        }
+        if let node = touched.min(by: { abs($0.midY - y) < abs($1.midY - y) }) {
             return .node(node.id)
         }
         let candidates = links.compactMap { link -> (Int, Double)? in
@@ -124,154 +150,267 @@ public struct SankeyLayout: Equatable, Sendable {
         return candidates.min { $0.1 < $1.1 }.map { .link($0.0) }
     }
 
+    public func labelHit(x: Double, y: Double, labelWidth: (SankeyNodeFrame) -> Double) -> String? {
+        nodes.first { frame in
+            let w = labelWidth(frame)
+            let left = frame.labelSide == .leading ? frame.x - 8 - w : frame.maxX + 8
+            return x >= left && x <= left + w && abs(y - frame.midY) <= 20
+        }?.id
+    }
+
+    private final class Item {
+        let index: Int
+        var depth = 0
+        var x = 0.0
+        var y = 0.0
+        var dy = 0.0
+        var value = 0.0
+        var incoming: [Int] = []
+        var outgoing: [Int] = []
+
+        init(index: Int) { self.index = index }
+    }
+
     public static func make(_ report: CashflowReport, width: Double, height: Double, config: SankeyConfig = SankeyConfig()) -> SankeyLayout {
-        guard !report.nodes.isEmpty else {
-            return SankeyLayout(width: width, height: height, nodes: [], links: [])
-        }
         let margin = config.margin
-        let top = margin.top
-        let bottom = height - margin.bottom
-        let innerHeight = max(bottom - top, 1)
-        let usedColumns = Array(Set(report.nodes.map(\.kind.column))).sorted()
-        let columnIndex = Dictionary(uniqueKeysWithValues: usedColumns.enumerated().map { ($1, $0) })
-        let columnCount = usedColumns.count
-        let order = Dictionary(uniqueKeysWithValues: report.nodes.enumerated().map { ($1.id, $0) })
-
-        var columns = Array(repeating: [CashflowNode](), count: columnCount)
-        for node in report.nodes {
-            columns[columnIndex[node.kind.column] ?? 0].append(node)
+        let innerWidth = max(width - margin.left - margin.right, 1)
+        let innerHeight = max(height - margin.top - margin.bottom, 1)
+        let index = Dictionary(report.nodes.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let links = report.links.compactMap { link -> (source: Int, target: Int, value: Double)? in
+            guard let s = index[link.source], let t = index[link.target] else { return nil }
+            return (s, t, link.value)
+        }
+        let linkIndexes = report.links.indices.filter { index[report.links[$0].source] != nil && index[report.links[$0].target] != nil }
+        guard !report.nodes.isEmpty else {
+            return SankeyLayout(width: width, height: height, columns: 0, nodes: [], links: [])
         }
 
-        let scale = columns.compactMap { column -> Double? in
-            let total = column.reduce(0) { $0 + max($1.value, 0) }
-            guard total > 0 else { return nil }
-            return max(innerHeight - Double(column.count - 1) * config.nodePadding, 1) / total
+        let items = report.nodes.indices.map { Item(index: $0) }
+        for (i, link) in links.enumerated() {
+            items[link.source].outgoing.append(i)
+            items[link.target].incoming.append(i)
+        }
+        for item in items {
+            let inSum = item.incoming.reduce(0) { $0 + links[$1].value }
+            let outSum = item.outgoing.reduce(0) { $0 + links[$1].value }
+            item.value = max(inSum, outSum)
+        }
+
+        func deepen(_ item: Item, guardDepth: Int) {
+            guard guardDepth < 64 else { return }
+            for link in item.outgoing {
+                let target = items[links[link].target]
+                target.depth = max(item.depth + 1, target.depth)
+                deepen(target, guardDepth: guardDepth + 1)
+            }
+        }
+        for item in items where item.incoming.isEmpty { deepen(item, guardDepth: 0) }
+        let maxDepth = items.map(\.depth).max() ?? 0
+        if maxDepth >= 1 {
+            let childWidth = (innerWidth - config.nodeWidth) / Double(maxDepth)
+            for item in items {
+                if item.outgoing.isEmpty { item.depth = maxDepth }
+                item.x = Double(item.depth) * childWidth
+            }
+        }
+
+        var columns: [[Item]] = Array(repeating: [], count: maxDepth + 1)
+        for item in items { columns[item.depth].append(item) }
+        columns = columns.filter { !$0.isEmpty }
+
+        let ratio = columns.map { column -> Double in
+            let sum = column.reduce(0) { $0 + $1.value }
+            return sum > 0 ? (innerHeight - Double(column.count - 1) * config.nodePadding) / sum : .infinity
         }.min() ?? 0
-
-        let step = columnCount > 1 ? (width - margin.left - margin.right - config.nodeWidth) / Double(columnCount - 1) : 0
-        var y: [String: Double] = [:]
-        var h: [String: Double] = [:]
-        var x: [String: Double] = [:]
-
-        for (index, column) in columns.enumerated() {
-            let heights = column.map { max(max($0.value, 0) * scale, config.minNodeHeight) }
-            let total = heights.reduce(0, +) + Double(max(column.count - 1, 0)) * config.nodePadding
-            var cursor = top + max((innerHeight - total) / 2, 0)
-            for (node, nodeHeight) in zip(column, heights) {
-                y[node.id] = cursor
-                h[node.id] = nodeHeight
-                x[node.id] = margin.left + Double(index) * step
-                cursor += nodeHeight + config.nodePadding
+        let yRatio = ratio.isFinite ? max(ratio, 0) : 0
+        for column in columns {
+            for (i, item) in column.enumerated() {
+                item.y = Double(i)
+                item.dy = item.value * yRatio
             }
         }
+        let linkWidths = links.map { $0.value * yRatio }
 
-        func linkWidth(_ link: CashflowLink) -> Double { max(link.value, 0) * scale }
-
-        func outgoingOffsets() -> [Int: Double] {
-            var offsets: [Int: Double] = [:]
-            for node in report.nodes {
-                var cursor = y[node.id] ?? 0
-                let outgoing = report.links.indices
-                    .filter { report.links[$0].source == node.id }
-                    .sorted { (y[report.links[$0].target] ?? 0, order[report.links[$0].target] ?? 0) < (y[report.links[$1].target] ?? 0, order[report.links[$1].target] ?? 0) }
-                for index in outgoing {
-                    let w = linkWidth(report.links[index])
-                    offsets[index] = cursor + w / 2
-                    cursor += w
+        func resolve() {
+            for column in columns {
+                var y0 = 0.0
+                for item in column {
+                    let dy = y0 - item.y
+                    if dy > 0 { item.y += dy }
+                    y0 = item.y + item.dy + config.nodePadding
+                }
+                y0 = innerHeight + config.nodePadding
+                for item in column.reversed() {
+                    let dy = item.y + item.dy + config.nodePadding - y0
+                    if dy > 0 {
+                        item.y -= dy
+                        y0 = item.y
+                    } else {
+                        break
+                    }
                 }
             }
-            return offsets
         }
 
-        func incomingOffsets() -> [Int: Double] {
-            var offsets: [Int: Double] = [:]
-            for node in report.nodes {
-                var cursor = y[node.id] ?? 0
-                let incoming = report.links.indices
-                    .filter { report.links[$0].target == node.id }
-                    .sorted { (y[report.links[$0].source] ?? 0, order[report.links[$0].source] ?? 0) < (y[report.links[$1].source] ?? 0, order[report.links[$1].source] ?? 0) }
-                for index in incoming {
-                    let w = linkWidth(report.links[index])
-                    offsets[index] = cursor + w / 2
-                    cursor += w
+        func center(_ item: Item) -> Double { item.y + item.dy / 2 }
+
+        func relaxRightToLeft(_ alpha: Double) {
+            for column in columns.reversed() {
+                for item in column where !item.outgoing.isEmpty {
+                    let sum = item.outgoing.reduce(0) { $0 + links[$1].value }
+                    guard sum > 0 else { continue }
+                    let weighted = item.outgoing.reduce(0) { $0 + center(items[links[$1].target]) * links[$1].value }
+                    item.y += (weighted / sum - center(item)) * alpha
                 }
             }
-            return offsets
         }
 
-        func resolve(_ column: [CashflowNode]) {
-            var cursor = top
-            for node in column {
-                let start = max(y[node.id] ?? top, cursor)
-                y[node.id] = start
-                cursor = start + (h[node.id] ?? 0) + config.nodePadding
-            }
-            var limit = bottom
-            for node in column.reversed() {
-                let nodeHeight = h[node.id] ?? 0
-                let start = min(y[node.id] ?? top, limit - nodeHeight)
-                y[node.id] = start
-                limit = start - config.nodePadding
-            }
-            cursor = top
-            for node in column {
-                let start = max(y[node.id] ?? top, cursor)
-                y[node.id] = start
-                cursor = start + (h[node.id] ?? 0) + config.nodePadding
+        func relaxLeftToRight(_ alpha: Double) {
+            for column in columns {
+                for item in column where !item.incoming.isEmpty {
+                    let sum = item.incoming.reduce(0) { $0 + links[$1].value }
+                    guard sum > 0 else { continue }
+                    let weighted = item.incoming.reduce(0) { $0 + center(items[links[$1].source]) * links[$1].value }
+                    item.y += (weighted / sum - center(item)) * alpha
+                }
             }
         }
 
-        func relax(_ column: [CashflowNode], toward offsets: [Int: Double], incoming: Bool) {
-            for node in column {
-                let related = report.links.indices.filter { (incoming ? report.links[$0].target : report.links[$0].source) == node.id }
-                let weight = related.reduce(0) { $0 + linkWidth(report.links[$1]) }
-                guard weight > 0 else { continue }
-                let center = related.reduce(0) { $0 + (offsets[$1] ?? 0) * linkWidth(report.links[$1]) } / weight
-                y[node.id] = center - (h[node.id] ?? 0) / 2
-            }
-            resolve(column)
+        resolve()
+        var alpha = 1.0
+        for _ in 0..<max(config.iterations, 0) {
+            alpha *= 0.99
+            relaxRightToLeft(alpha)
+            resolve()
+            relaxLeftToRight(alpha)
+            resolve()
         }
 
-        if columnCount > 2 {
-            for index in 2..<columnCount {
-                relax(columns[index], toward: outgoingOffsets(), incoming: true)
+        var sourceOffset = Array(repeating: 0.0, count: links.count)
+        var targetOffset = Array(repeating: 0.0, count: links.count)
+        for item in items {
+            let outgoing = item.outgoing.sorted { items[links[$0].target].y < items[links[$1].target].y }
+            var sy = 0.0
+            for link in outgoing {
+                sourceOffset[link] = sy
+                sy += linkWidths[link]
+            }
+            let incoming = item.incoming.sorted { items[links[$0].source].y < items[links[$1].source].y }
+            var ty = 0.0
+            for link in incoming {
+                targetOffset[link] = ty
+                ty += linkWidths[link]
             }
         }
-        if columnCount > 1, let first = columns.first, first.contains(where: { $0.kind == .source || $0.kind == .deficit }) {
-            relax(first, toward: incomingOffsets(), incoming: false)
-        }
 
-        let sources = Set(report.links.map(\.source))
-        let targets = Set(report.links.map(\.target))
-        let frames = report.nodes.map { node in
-            let root = !targets.contains(node.id)
-            let sink = !sources.contains(node.id)
+        let frames = report.nodes.indices.map { i -> SankeyNodeFrame in
+            let item = items[i]
+            let root = item.incoming.isEmpty
+            let sink = item.outgoing.isEmpty
             return SankeyNodeFrame(
-                id: node.id,
-                column: columnIndex[node.kind.column] ?? 0,
-                x: x[node.id] ?? 0,
-                y: y[node.id] ?? 0,
+                id: report.nodes[i].id,
+                column: item.depth,
+                x: item.x + margin.left,
+                y: item.y + margin.top,
                 width: config.nodeWidth,
-                height: h[node.id] ?? 0,
-                labelSide: root && !sink ? .leading : .trailing
+                height: item.dy,
+                labelSide: root && !sink ? .leading : .trailing,
+                isSink: sink
             )
         }
 
-        let out = outgoingOffsets()
-        let into = incomingOffsets()
-        let paths = report.links.indices.compactMap { index -> SankeyLinkPath? in
-            let link = report.links[index]
-            guard let sx = x[link.source], let tx = x[link.target], let sy = out[index], let ty = into[index] else { return nil }
+        let paths = links.enumerated().map { i, link -> SankeyLinkPath in
+            let source = items[link.source]
+            let target = items[link.target]
+            let w = linkWidths[i]
             return SankeyLinkPath(
-                index: index,
-                sourceX: sx + config.nodeWidth,
-                sourceY: sy,
-                targetX: tx,
-                targetY: ty,
-                width: linkWidth(link)
+                index: linkIndexes[i],
+                sourceX: source.x + config.nodeWidth + margin.left,
+                sourceY: source.y + sourceOffset[i] + w / 2 + margin.top,
+                targetX: target.x + margin.left,
+                targetY: target.y + targetOffset[i] + w / 2 + margin.top,
+                width: w
             )
         }
 
-        return SankeyLayout(width: width, height: height, nodes: frames, links: paths)
+        return SankeyLayout(width: width, height: height, columns: maxDepth + 1, nodes: frames, links: paths)
+    }
+}
+
+public struct ZoomBox: Equatable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var w: Double
+    public var h: Double
+    public var stageWidth: Double
+    public var stageHeight: Double
+
+    public init(x: Double, y: Double, w: Double, h: Double, stageWidth: Double, stageHeight: Double) {
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.stageWidth = stageWidth
+        self.stageHeight = stageHeight
+    }
+}
+
+public struct ZoomTransform: Equatable, Sendable {
+    public var tx: Double
+    public var ty: Double
+    public var scale: Double
+
+    public init(tx: Double, ty: Double, scale: Double) {
+        self.tx = tx
+        self.ty = ty
+        self.scale = scale
+    }
+
+    public static let identity = ZoomTransform(tx: 0, ty: 0, scale: 1)
+
+    public static func grow(_ b: ZoomBox) -> ZoomTransform {
+        let k = min(6, max(1.8, (b.stageHeight * 0.7) / max(b.h, 8)))
+        return ZoomTransform(tx: b.stageWidth / 2 - k * (b.x + b.w / 2), ty: b.stageHeight / 2 - k * (b.y + b.h / 2), scale: k)
+    }
+
+    public static func shrink(_ b: ZoomBox) -> ZoomTransform {
+        let s = min(0.6, max(0.08, b.h / b.stageHeight))
+        return ZoomTransform(tx: b.x + b.w / 2 - s * b.stageWidth / 2, ty: b.y + b.h / 2 - s * b.stageHeight / 2, scale: s)
+    }
+
+    public func mix(_ other: ZoomTransform, _ t: Double) -> ZoomTransform {
+        ZoomTransform(tx: tx + (other.tx - tx) * t, ty: ty + (other.ty - ty) * t, scale: scale + (other.scale - scale) * t)
+    }
+}
+
+public enum ZoomMotion {
+    public static let duration = 0.68
+
+    public static func bezier(_ x: Double, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> Double {
+        if x <= 0 { return 0 }
+        if x >= 1 { return 1 }
+        func sample(_ t: Double, _ a: Double, _ b: Double) -> Double {
+            let u = 1 - t
+            return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t
+        }
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<40 {
+            let mid = (low + high) / 2
+            if sample(mid, x1, x2) < x { low = mid } else { high = mid }
+        }
+        return sample((low + high) / 2, y1, y2)
+    }
+
+    public static func ease(_ t: Double) -> Double { bezier(t, 0.32, 0.72, 0, 1) }
+
+    public static func easeOut(_ t: Double) -> Double { bezier(t, 0, 0, 0.58, 1) }
+
+    public static func leaving(_ t: Double, to transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
+        (ZoomTransform.identity.mix(transform, ease(t)), 1 - easeOut(min(t / 0.6, 1)))
+    }
+
+    public static func entering(_ t: Double, from transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
+        (transform.mix(.identity, ease(t)), easeOut(min(t * duration / 0.3, 1)))
     }
 }

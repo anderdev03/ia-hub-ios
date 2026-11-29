@@ -7,18 +7,18 @@ public enum CashflowNodeKind: String, Decodable, Sendable {
     case group
     case category
     case savings
+    case account
+    case expense
+    case focus
+    case unknown
 
-    public var column: Int {
-        switch self {
-        case .source, .deficit: return 0
-        case .income: return 1
-        case .group, .savings: return 2
-        case .category: return 3
-        }
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = CashflowNodeKind(rawValue: raw) ?? .unknown
     }
 }
 
-public struct CashflowNode: Decodable, Identifiable, Equatable, Sendable {
+public struct CashflowNode: Decodable, Identifiable, Equatable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let kind: CashflowNodeKind
@@ -26,8 +26,20 @@ public struct CashflowNode: Decodable, Identifiable, Equatable, Sendable {
     public let pct: Double
     public let categoryId: String?
     public let colorIndex: Int?
+    public let color: String?
+    public let zoom: String?
 
-    public init(id: String, name: String, kind: CashflowNodeKind, value: Double, pct: Double, categoryId: String? = nil, colorIndex: Int? = nil) {
+    public init(
+        id: String,
+        name: String,
+        kind: CashflowNodeKind,
+        value: Double,
+        pct: Double,
+        categoryId: String? = nil,
+        colorIndex: Int? = nil,
+        color: String? = nil,
+        zoom: String? = nil
+    ) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -35,10 +47,14 @@ public struct CashflowNode: Decodable, Identifiable, Equatable, Sendable {
         self.pct = pct
         self.categoryId = categoryId
         self.colorIndex = colorIndex
+        self.color = color
+        self.zoom = zoom
     }
+
+    public var canOpen: Bool { zoom == nil && categoryId != nil }
 }
 
-public struct CashflowLink: Decodable, Equatable, Sendable {
+public struct CashflowLink: Decodable, Equatable, Hashable, Sendable {
     public let source: String
     public let target: String
     public let value: Double
@@ -50,16 +66,32 @@ public struct CashflowLink: Decodable, Equatable, Sendable {
     }
 }
 
-public struct CashflowReport: Decodable, Equatable, Sendable {
-    public let month: String
+public struct CashflowReport: Decodable, Equatable, Hashable, Sendable {
+    public let month: String?
+    public let dateFrom: String?
+    public let dateTo: String?
+    public let total: Double
     public let income: Double
     public let expense: Double
     public let savings: Double
     public let nodes: [CashflowNode]
     public let links: [CashflowLink]
 
-    public init(month: String, income: Double, expense: Double, savings: Double, nodes: [CashflowNode], links: [CashflowLink]) {
+    public init(
+        month: String? = nil,
+        dateFrom: String? = nil,
+        dateTo: String? = nil,
+        total: Double,
+        income: Double,
+        expense: Double,
+        savings: Double,
+        nodes: [CashflowNode],
+        links: [CashflowLink]
+    ) {
         self.month = month
+        self.dateFrom = dateFrom
+        self.dateTo = dateTo
+        self.total = total
         self.income = income
         self.expense = expense
         self.savings = savings
@@ -67,8 +99,29 @@ public struct CashflowReport: Decodable, Equatable, Sendable {
         self.links = links
     }
 
+    enum CodingKeys: String, CodingKey {
+        case month, dateFrom, dateTo, total, income, expense, savings, nodes, links
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        month = try c.decodeIfPresent(String.self, forKey: .month)
+        dateFrom = try c.decodeIfPresent(String.self, forKey: .dateFrom)
+        dateTo = try c.decodeIfPresent(String.self, forKey: .dateTo)
+        income = try c.decode(Double.self, forKey: .income)
+        expense = try c.decode(Double.self, forKey: .expense)
+        savings = try c.decode(Double.self, forKey: .savings)
+        total = try c.decodeIfPresent(Double.self, forKey: .total) ?? max(income, expense)
+        nodes = try c.decode([CashflowNode].self, forKey: .nodes)
+        links = try c.decode([CashflowLink].self, forKey: .links)
+    }
+
     public var savingsRate: Double? {
         income > 0 ? savings / income * 100 : nil
+    }
+
+    public func node(_ id: String) -> CashflowNode? {
+        nodes.first { $0.id == id }
     }
 
     public var sources: [CashflowNode] {
@@ -84,19 +137,273 @@ public struct CashflowReport: Decodable, Equatable, Sendable {
     }
 
     public func children(of id: String) -> [CashflowNode] {
-        links.filter { $0.source == id }.compactMap { link in nodes.first { $0.id == link.target } }
+        links.filter { $0.source == id }.compactMap { link in node(link.target) }
+    }
+
+    public func parent(of id: String) -> CashflowNode? {
+        links.last { $0.target == id }.flatMap { node($0.source) }
+    }
+
+    public func share(of id: String) -> (pct: Double, parent: String)? {
+        guard let child = node(id), let parent = parent(of: id),
+              [.group, .category, .account, .source].contains(parent.kind), parent.value > 0
+        else { return nil }
+        return (child.value / parent.value * 100, parent.name)
+    }
+
+    public var depths: [String: Int] {
+        var depth: [String: Int] = [:]
+        let targets = Set(links.map(\.target))
+        for node in nodes where !targets.contains(node.id) { depth[node.id] = 0 }
+        var changed = true
+        var guardCount = 0
+        while changed && guardCount < 10 {
+            changed = false
+            guardCount += 1
+            for link in links {
+                if let d = depth[link.source], (depth[link.target] ?? -1) < d + 1 {
+                    depth[link.target] = d + 1
+                    changed = true
+                }
+            }
+        }
+        return depth
+    }
+
+    public var columnSizes: [Int] {
+        let depth = depths
+        let count = (depth.values.max() ?? -1) + 1
+        var columns = Array(repeating: 0, count: max(count, 0))
+        for d in depth.values { columns[d] += 1 }
+        return columns
     }
 
     public var deepestColumnSize: Int {
-        let count = { (kinds: [CashflowNodeKind]) in nodes.filter { kinds.contains($0.kind) }.count }
-        return max(count([.source, .deficit]), count([.group, .savings]), count([.category]))
+        max(1, columnSizes.max() ?? 0)
+    }
+}
+
+public enum CashflowGroupBy: String, Codable, CaseIterable, Identifiable, Sendable {
+    case category
+    case group
+    case account
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .category: return "Grupo y categoría"
+        case .group: return "Solo grupos"
+        case .account: return "Por cuenta"
+        }
+    }
+}
+
+public enum CashflowSide: String, Codable, CaseIterable, Identifiable, Sendable {
+    case all
+    case expense
+    case income
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .all: return "Todo"
+        case .expense: return "Gastos"
+        case .income: return "Ingresos"
+        }
+    }
+}
+
+public struct CashflowSettings: Codable, Equatable, Hashable, Sendable {
+    public var groupBy: CashflowGroupBy
+    public var view: CashflowSide
+    public var exclude: [String]
+    public var hiddenAccounts: [String]
+    public var excludeProperty: Bool
+
+    public init(
+        groupBy: CashflowGroupBy = .category,
+        view: CashflowSide = .all,
+        exclude: [String] = [],
+        hiddenAccounts: [String] = [],
+        excludeProperty: Bool = false
+    ) {
+        self.groupBy = groupBy
+        self.view = view
+        self.exclude = exclude
+        self.hiddenAccounts = hiddenAccounts
+        self.excludeProperty = excludeProperty
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case groupBy, view, exclude, hiddenAccounts, excludeProperty
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        groupBy = (try? c.decode(CashflowGroupBy.self, forKey: .groupBy)) ?? .category
+        view = (try? c.decode(CashflowSide.self, forKey: .view)) ?? .all
+        exclude = (try? c.decode([String].self, forKey: .exclude)) ?? []
+        hiddenAccounts = (try? c.decode([String].self, forKey: .hiddenAccounts)) ?? []
+        excludeProperty = (try? c.decode(Bool.self, forKey: .excludeProperty)) ?? false
+    }
+
+    public static func decode(_ raw: String) -> CashflowSettings {
+        guard !raw.isEmpty, let value = try? JSONDecoder().decode(CashflowSettings.self, from: Data(raw.utf8)) else {
+            return CashflowSettings()
+        }
+        return value
+    }
+
+    public var encoded: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
+    public var filterCount: Int {
+        exclude.count + hiddenAccounts.count + (excludeProperty ? 1 : 0)
+    }
+
+    public func includedAccounts(active: [String]) -> [String] {
+        hiddenAccounts.isEmpty ? [] : active.filter { !hiddenAccounts.contains($0) }
+    }
+
+    public func togglingAccount(_ id: String, active: [String]) -> CashflowSettings {
+        var next = self
+        next.hiddenAccounts = Self.toggle(hiddenAccounts, id)
+        if next.hiddenAccounts.count >= active.count { return self }
+        return next
+    }
+
+    public func togglingCategory(_ id: String) -> CashflowSettings {
+        var next = self
+        next.exclude = Self.toggle(exclude, id)
+        return next
+    }
+
+    public var cleared: CashflowSettings {
+        var next = self
+        next.exclude = []
+        next.hiddenAccounts = []
+        next.excludeProperty = false
+        return next
+    }
+
+    static func toggle(_ list: [String], _ id: String) -> [String] {
+        list.contains(id) ? list.filter { $0 != id } : list + [id]
+    }
+}
+
+public enum CashflowPeriod: Equatable, Hashable, Sendable {
+    case month(String)
+    case span(from: Day, to: Day)
+    case all
+
+    public static func from(range: HomeRange, today: Day) -> CashflowPeriod {
+        let bounds = range.bounds(today: today)
+        if let from = bounds.from, let to = bounds.to { return .span(from: from, to: to) }
+        return .all
+    }
+
+    public var queryItems: [URLQueryItem] {
+        switch self {
+        case .month(let key): return [URLQueryItem(name: "month", value: key)]
+        case .span(let from, let to):
+            return [URLQueryItem(name: "date_from", value: from.key), URLQueryItem(name: "date_to", value: to.key)]
+        case .all: return [URLQueryItem(name: "all_time", value: "true")]
+        }
+    }
+
+    public var bounds: (from: Day, to: Day)? {
+        switch self {
+        case .month(let key):
+            guard let parts = MonthKey.parts(key) else { return nil }
+            return (
+                Day(year: parts.year, month: parts.month, day: 1),
+                Day(year: parts.year, month: parts.month, day: Day.daysInMonth(year: parts.year, month: parts.month))
+            )
+        case .span(let from, let to): return (from, to)
+        case .all: return nil
+        }
+    }
+}
+
+public struct CashflowQuery: Equatable, Hashable, Sendable {
+    public var period: CashflowPeriod
+    public var settings: CashflowSettings
+    public var accounts: [String]
+    public var focus: String?
+
+    public init(period: CashflowPeriod, settings: CashflowSettings, accounts: [String] = [], focus: String? = nil) {
+        self.period = period
+        self.settings = settings
+        self.accounts = accounts
+        self.focus = focus
+    }
+
+    public var queryItems: [URLQueryItem] {
+        var items = period.queryItems
+        if settings.groupBy != .category { items.append(URLQueryItem(name: "group_by", value: settings.groupBy.rawValue)) }
+        if settings.view != .all { items.append(URLQueryItem(name: "view", value: settings.view.rawValue)) }
+        if let focus { items.append(URLQueryItem(name: "focus", value: focus)) }
+        if !settings.exclude.isEmpty { items.append(URLQueryItem(name: "exclude", value: settings.exclude.joined(separator: ","))) }
+        if !accounts.isEmpty { items.append(URLQueryItem(name: "accounts", value: accounts.joined(separator: ","))) }
+        if settings.excludeProperty { items.append(URLQueryItem(name: "exclude_property", value: "true")) }
+        return items
+    }
+
+    public func zooming(_ focus: String?) -> CashflowQuery {
+        var next = self
+        next.focus = focus
+        return next
+    }
+}
+
+public struct CashflowMovements: Equatable, Sendable {
+    public let categoryId: String
+    public let from: Day?
+    public let to: Day?
+    public let accountId: String?
+
+    public init(categoryId: String, from: Day?, to: Day?, accountId: String?) {
+        self.categoryId = categoryId
+        self.from = from
+        self.to = to
+        self.accountId = accountId
+    }
+
+    public static func make(node: CashflowNode, period: CashflowPeriod, focus: String?) -> CashflowMovements? {
+        guard let categoryId = node.categoryId, node.zoom == nil else { return nil }
+        let bounds = period.bounds
+        var accountId: String?
+        if let focus, focus.hasPrefix("account:") { accountId = String(focus.dropFirst("account:".count)) }
+        return CashflowMovements(categoryId: categoryId, from: bounds?.from, to: bounds?.to, accountId: accountId)
+    }
+
+    public var historyFilters: HistoryFilters {
+        var filters = HistoryFilters()
+        if let from, let to {
+            filters.range = .custom
+            filters.customFrom = from
+            filters.customTo = to
+        } else {
+            filters.range = .all
+        }
+        filters.categoryId = categoryId
+        filters.accountId = accountId ?? ""
+        return filters
     }
 }
 
 public enum CashflowTone: Equatable, Sendable {
+    case custom(String)
     case income
+    case expense
     case deficit
     case savings
+    case neutral
     case chart(Int)
 }
 
@@ -107,19 +414,38 @@ public enum CashflowFocus: Equatable, Hashable, Sendable {
 
 public enum Cashflow {
     public static func tone(_ node: CashflowNode) -> CashflowTone {
+        if let color = node.color, !color.isEmpty { return .custom(color) }
         switch node.kind {
         case .deficit: return .deficit
         case .savings: return .savings
         case .source, .income: return .income
-        case .group, .category: return .chart((node.colorIndex ?? 0) % 8)
+        case .expense: return .expense
+        case .focus, .account: return .neutral
+        case .group, .category, .unknown: return .chart((node.colorIndex ?? 0) % 8)
         }
     }
 
-    public static func linkTone(_ link: CashflowLink, in report: CashflowReport) -> CashflowTone? {
-        let target = report.nodes.first { $0.id == link.target }
-        let source = report.nodes.first { $0.id == link.source }
-        let end = (target.map { $0.kind != .income } ?? false) ? target : source
-        return end.map(tone)
+    public static func linkTone(_ link: CashflowLink, in report: CashflowReport) -> CashflowTone {
+        let hubs: Set<CashflowNodeKind> = [.income, .expense, .focus]
+        let target = report.node(link.target)
+        let source = report.node(link.source)
+        let end = (target.map { !hubs.contains($0.kind) } ?? false) ? target : source
+        return end.map(tone) ?? .deficit
+    }
+
+    public static func formatAmount(_ value: Double) -> String {
+        let cents = abs(value) < 100
+        let scaled = (abs(value) * (cents ? 100 : 1)).rounded()
+        let whole = cents ? Int(scaled) / 100 : Int(scaled)
+        var digits = String(whole)
+        var grouped = ""
+        while digits.count > 3 {
+            grouped = "." + digits.suffix(3) + grouped
+            digits = String(digits.dropLast(3))
+        }
+        grouped = digits + grouped
+        if cents { grouped += "," + String(format: "%02d", Int(scaled) % 100) }
+        return (value < 0 ? "-" : "") + grouped + "\u{00A0}€"
     }
 
     public static func formatPct(_ pct: Double) -> String {
@@ -163,6 +489,19 @@ public enum Cashflow {
         return current == tapped ? nil : tapped
     }
 
+    public static func clip(_ name: String, max: Int = 22) -> String {
+        name.count > max ? String(name.prefix(max - 1)) + "…" : name
+    }
+
+    public static func spanLabel(from: Day?, to: Day?) -> String {
+        guard let from, let to else { return "Todo el histórico" }
+        func format(_ day: Day, year: Bool) -> String {
+            "\(day.day) \(Day.shortMonthNames[day.month - 1])" + (year ? " \(day.year)" : "")
+        }
+        if from == to { return format(from, year: true) }
+        return "\(format(from, year: from.year != to.year)) – \(format(to, year: true))"
+    }
+
     private static func walk(_ links: [CashflowLink], from start: String, forward: Bool, into out: inout Set<Int>) {
         var stack = [start]
         var seen = Set<String>()
@@ -177,15 +516,15 @@ public enum Cashflow {
 }
 
 extension FinanceClient {
-    public func cashflow(month: String?) async throws -> CashflowReport {
-        let query = month.map { [URLQueryItem(name: "month", value: $0)] } ?? []
-        return try await get("/reports/cashflow", query: query)
+    public func cashflowReport(_ query: CashflowQuery) async throws -> CashflowReport {
+        try await get("/reports/cashflow", query: query.queryItems)
     }
 }
 
 extension CashflowReport {
     public static let preview = CashflowReport(
         month: "2026-11",
+        total: 3200,
         income: 3200,
         expense: 2450,
         savings: 750,
@@ -193,11 +532,11 @@ extension CashflowReport {
             CashflowNode(id: "src:nomina", name: "Nómina", kind: .source, value: 2900, pct: 90.63, categoryId: "nomina"),
             CashflowNode(id: "src:extra", name: "Extras", kind: .source, value: 300, pct: 9.38, categoryId: "extra"),
             CashflowNode(id: "income", name: "Ingresos", kind: .income, value: 3200, pct: 100),
-            CashflowNode(id: "group:casa", name: "Casa", kind: .group, value: 1200, pct: 37.5, categoryId: "casa", colorIndex: 0),
+            CashflowNode(id: "group:casa", name: "Casa", kind: .group, value: 1200, pct: 37.5, categoryId: "casa", colorIndex: 0, zoom: "cat:casa"),
             CashflowNode(id: "cat:alquiler", name: "Alquiler", kind: .category, value: 900, pct: 28.13, categoryId: "alquiler", colorIndex: 0),
             CashflowNode(id: "cat:luz", name: "Luz", kind: .category, value: 180, pct: 5.63, categoryId: "luz", colorIndex: 0),
-            CashflowNode(id: "cat:casa:other", name: "Otros", kind: .category, value: 120, pct: 3.75, colorIndex: 0),
-            CashflowNode(id: "group:comida", name: "Comida", kind: .group, value: 750, pct: 23.44, categoryId: "comida", colorIndex: 1),
+            CashflowNode(id: "cat:casa:other", name: "Otros casa", kind: .category, value: 120, pct: 3.75, colorIndex: 0),
+            CashflowNode(id: "group:comida", name: "Comida", kind: .group, value: 750, pct: 23.44, categoryId: "comida", colorIndex: 1, zoom: "cat:comida"),
             CashflowNode(id: "cat:super", name: "Supermercado", kind: .category, value: 520, pct: 16.25, categoryId: "super", colorIndex: 1),
             CashflowNode(id: "cat:restaurantes", name: "Restaurantes", kind: .category, value: 230, pct: 7.19, categoryId: "restaurantes", colorIndex: 1),
             CashflowNode(id: "group:ocio", name: "Ocio", kind: .group, value: 500, pct: 15.63, categoryId: "ocio", colorIndex: 2),
