@@ -365,68 +365,61 @@ public struct SankeyLayout: Equatable, Sendable {
     }
 }
 
-public struct ZoomBox: Equatable, Sendable {
+public struct MorphRect: Equatable, Sendable {
     public var x: Double
     public var y: Double
     public var w: Double
     public var h: Double
-    public var stageWidth: Double
-    public var stageHeight: Double
 
-    public init(x: Double, y: Double, w: Double, h: Double, stageWidth: Double, stageHeight: Double) {
+    public init(x: Double, y: Double, w: Double, h: Double) {
         self.x = x
         self.y = y
         self.w = w
         self.h = h
-        self.stageWidth = stageWidth
-        self.stageHeight = stageHeight
+    }
+
+    public init(_ frame: SankeyNodeFrame, shift: Double = 0) {
+        self.init(x: frame.x - shift, y: frame.y, w: frame.width, h: max(frame.height, 2))
+    }
+
+    public var maxX: Double { x + w }
+
+    public func mix(_ other: MorphRect, _ t: Double) -> MorphRect {
+        let nx: Double = x + (other.x - x) * t
+        let ny: Double = y + (other.y - y) * t
+        let nw: Double = w + (other.w - w) * t
+        let nh: Double = h + (other.h - h) * t
+        return MorphRect(x: nx, y: ny, w: nw, h: nh)
     }
 }
 
-public struct ZoomTransform: Equatable, Sendable {
-    public var tx: Double
-    public var ty: Double
-    public var scale: Double
-
-    public init(tx: Double, ty: Double, scale: Double) {
-        self.tx = tx
-        self.ty = ty
-        self.scale = scale
-    }
-
-    public static let identity = ZoomTransform(tx: 0, ty: 0, scale: 1)
-
-    public static func grow(_ b: ZoomBox) -> ZoomTransform {
-        let wanted: Double = (b.stageHeight * 0.7) / max(b.h, 8)
-        let k: Double = min(6, max(1.8, wanted))
-        let cx: Double = b.x + b.w / 2
-        let cy: Double = b.y + b.h / 2
-        return ZoomTransform(tx: b.stageWidth / 2 - k * cx, ty: b.stageHeight / 2 - k * cy, scale: k)
-    }
-
-    public static func shrink(_ b: ZoomBox) -> ZoomTransform {
-        let s: Double = min(0.6, max(0.08, b.h / b.stageHeight))
-        let cx: Double = b.x + b.w / 2
-        let cy: Double = b.y + b.h / 2
-        return ZoomTransform(tx: cx - s * b.stageWidth / 2, ty: cy - s * b.stageHeight / 2, scale: s)
-    }
-
-    public func then(_ inner: ZoomTransform) -> ZoomTransform {
-        let x: Double = scale * inner.tx + tx
-        let y: Double = scale * inner.ty + ty
-        return ZoomTransform(tx: x, ty: y, scale: scale * inner.scale)
-    }
-
-    public func mix(_ other: ZoomTransform, _ t: Double) -> ZoomTransform {
-        let x: Double = tx + (other.tx - tx) * t
-        let y: Double = ty + (other.ty - ty) * t
-        let k: Double = scale + (other.scale - scale) * t
-        return ZoomTransform(tx: x, ty: y, scale: k)
-    }
+public enum MorphDirection: Equatable, Sendable {
+    case into
+    case outOf
 }
 
-public enum ZoomMotion {
-    public static let duration = 0.68
+public struct MorphFrame: Equatable, Sendable {
+    public let oldOpacity: Double
+    public let oldReach: Double
+    public let bar: MorphRect
+    public let barOpacity: Double
+    public let barBlend: Double
+    public let newOpacity: Double
+    public let newReach: Double
+}
+
+public enum ZoomMorph {
+    public static let preDuration = 0.3
+    public static let duration = 0.72
+
+    public static func smooth(_ t: Double, from start: Double, to end: Double) -> Double {
+        let x: Double = min(max((t - start) / (end - start), 0), 1)
+        return x * x * (3 - 2 * x)
+    }
+
+    public static func ease(_ t: Double) -> Double {
+        bezier(min(max(t, 0), 1), 0.32, 0.72, 0, 1)
+    }
 
     public static func bezier(_ x: Double, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> Double {
         if x <= 0 { return 0 }
@@ -446,53 +439,55 @@ public enum ZoomMotion {
         return sample((low + high) / 2, y1, y2)
     }
 
-    public static func ease(_ t: Double) -> Double { bezier(t, 0.32, 0.72, 0, 1) }
-
-    public static func easeOut(_ t: Double) -> Double { bezier(t, 0, 0, 0.58, 1) }
-
-    public static let approachDuration = duration * 2
-
-    public static func smooth(_ t: Double, from start: Double, to end: Double) -> Double {
-        let x: Double = min(max((t - start) / (end - start), 0), 1)
-        return x * x * (3 - 2 * x)
+    public static func preProgress(elapsed: Double) -> Double {
+        min(max(elapsed / preDuration, 0), 1)
     }
 
-    public static func cross(
-        _ t: Double,
-        from start: ZoomTransform,
-        exit: ZoomTransform,
-        enter: ZoomTransform
-    ) -> (ghost: ZoomTransform, ghostOpacity: Double, entering: ZoomTransform, enteringOpacity: Double) {
-        let e: Double = ease(t)
-        let ghost: ZoomTransform = start.mix(exit, e)
-        let anchored: ZoomTransform = ghost.then(enter)
-        let entering: ZoomTransform = anchored.mix(.identity, e)
-        let ghostOpacity: Double = 1 - smooth(t, from: 0.2, to: 0.85)
-        let enteringOpacity: Double = smooth(t, from: 0.05, to: 0.6)
-        return (ghost, ghostOpacity, entering, enteringOpacity)
+    public static func pre(_ p: Double, direction: MorphDirection, anchor: MorphRect) -> MorphFrame {
+        let s: Double = smooth(p, from: 0, to: 1)
+        switch direction {
+        case .into:
+            return MorphFrame(oldOpacity: 1 - s, oldReach: 1, bar: anchor, barOpacity: 1, barBlend: 0, newOpacity: 0, newReach: 0)
+        case .outOf:
+            return MorphFrame(oldOpacity: 1 - 0.5 * s, oldReach: 1 - s, bar: anchor, barOpacity: 1, barBlend: 0, newOpacity: 0, newReach: 1)
+        }
     }
 
-    public static func approachEase(_ t: Double) -> Double { bezier(t, 0.45, 0, 0.55, 1) }
-
-    public static func approaching(_ t: Double, to transform: ZoomTransform) -> ZoomTransform {
-        ZoomTransform.identity.mix(transform, approachEase(t))
-    }
-
-    public static func approached(elapsed: Double, to transform: ZoomTransform) -> ZoomTransform {
-        approaching(min(max(elapsed / approachDuration, 0), 1), to: transform)
-    }
-
-    public static func leaving(_ t: Double, to transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
-        leaving(t, from: .identity, to: transform)
-    }
-
-    public static func leaving(_ t: Double, from start: ZoomTransform, to transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
-        let fade: Double = min(t / 0.6, 1)
-        return (start.mix(transform, ease(t)), 1 - easeOut(fade))
-    }
-
-    public static func entering(_ t: Double, from transform: ZoomTransform) -> (transform: ZoomTransform, opacity: Double) {
-        let fade: Double = min(t * duration / 0.3, 1)
-        return (transform.mix(.identity, ease(t)), easeOut(fade))
+    public static func frame(_ t: Double, pre p: Double, direction: MorphDirection, from a: MorphRect, to b: MorphRect?) -> MorphFrame {
+        let before: MorphFrame = pre(p, direction: direction, anchor: a)
+        switch direction {
+        case .into:
+            let oldOpacity: Double = before.oldOpacity * (1 - smooth(t, from: 0, to: 0.25))
+            guard let b else {
+                return MorphFrame(oldOpacity: oldOpacity, oldReach: 1, bar: a, barOpacity: oldOpacity, barBlend: 0, newOpacity: smooth(t, from: 0.2, to: 0.8), newReach: 1)
+            }
+            let bar: MorphRect = a.mix(b, ease(t / 0.6))
+            return MorphFrame(
+                oldOpacity: oldOpacity,
+                oldReach: 1,
+                bar: bar,
+                barOpacity: 1,
+                barBlend: smooth(t, from: 0.15, to: 0.6),
+                newOpacity: smooth(t, from: 0.3, to: 0.75),
+                newReach: ease((t - 0.3) / 0.7)
+            )
+        case .outOf:
+            let fade: Double = 1 - smooth(t, from: 0, to: 0.35)
+            let oldOpacity: Double = before.oldOpacity * fade
+            let oldReach: Double = before.oldReach * (1 - smooth(t, from: 0, to: 0.3))
+            guard let b else {
+                return MorphFrame(oldOpacity: oldOpacity, oldReach: oldReach, bar: a, barOpacity: oldOpacity, barBlend: 0, newOpacity: smooth(t, from: 0.2, to: 0.8), newReach: 1)
+            }
+            let bar: MorphRect = a.mix(b, ease((t - 0.1) / 0.55))
+            return MorphFrame(
+                oldOpacity: oldOpacity,
+                oldReach: oldReach,
+                bar: bar,
+                barOpacity: 1,
+                barBlend: smooth(t, from: 0.2, to: 0.6),
+                newOpacity: smooth(t, from: 0.35, to: 0.9),
+                newReach: 1
+            )
+        }
     }
 }

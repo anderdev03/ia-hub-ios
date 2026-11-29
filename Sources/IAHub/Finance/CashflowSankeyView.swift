@@ -119,40 +119,53 @@ struct SankeyCanvas: View {
     let focus: CashflowFocus?
     let hidden: Bool
     let zoomable: Bool
-    var transform: ZoomTransform = .identity
-    var shift: Double = 0
 
     var body: some View {
-        let activeLinks = Cashflow.focusedLinks(report.links, focus: focus)
-        let activeNodes = Cashflow.focusedNodes(report.links, active: activeLinks, focus: focus)
-        let byId: [String: CashflowNode] = Dictionary(report.nodes.map { (node: CashflowNode) -> (String, CashflowNode) in (node.id, node) }, uniquingKeysWith: { (first: CashflowNode, _: CashflowNode) -> CashflowNode in first })
+        let painter = SankeyPainter(report: report, layout: layout, focus: focus, hidden: hidden, zoomable: zoomable)
         Canvas { context, _ in
-            if transform != .identity || shift != 0 {
-                context.translateBy(x: CGFloat(transform.tx), y: CGFloat(transform.ty))
-                context.scaleBy(x: CGFloat(transform.scale), y: CGFloat(transform.scale))
-                context.translateBy(x: CGFloat(-shift), y: 0)
-            }
-            for link in layout.links {
-                let on = activeLinks?.contains(link.index) ?? true
-                let opacity: Double = activeLinks == nil ? 0.32 : (on ? 0.6 : 0.08)
-                let color = CashflowColors.color(Cashflow.linkTone(report.links[link.index], in: report))
-                var path = Path()
-                path.move(to: CGPoint(x: link.sourceX, y: link.sourceY))
-                path.addCurve(
-                    to: CGPoint(x: link.targetX, y: link.targetY),
-                    control1: CGPoint(x: link.controlX, y: link.sourceY),
-                    control2: CGPoint(x: link.controlX, y: link.targetY)
-                )
-                context.stroke(path, with: .color(color.opacity(opacity)), lineWidth: max(link.width, 1))
-            }
-            for frame in layout.nodes {
-                guard let node = byId[frame.id] else { continue }
-                var layer = context
-                layer.opacity = (activeNodes?.contains(node.id) ?? true) ? 1 : 0.35
-                drawNode(node, frame: frame, in: &layer)
-            }
+            painter.draw(in: &context)
         }
         .frame(width: layout.width, height: layout.height)
+    }
+}
+
+struct SankeyPainter {
+    let report: CashflowReport
+    let layout: SankeyLayout
+    let focus: CashflowFocus?
+    let hidden: Bool
+    let zoomable: Bool
+
+    func draw(in context: inout GraphicsContext, skipBar: String? = nil, cutoff: Double? = nil, opacity: Double = 1) {
+        guard opacity > 0.001 else { return }
+        let activeLinks = Cashflow.focusedLinks(report.links, focus: focus)
+        let activeNodes = Cashflow.focusedNodes(report.links, active: activeLinks, focus: focus)
+        var canvas = context
+        canvas.opacity = context.opacity * opacity
+        if let cutoff {
+            let visible = CGRect(x: -10_000, y: -10_000, width: CGFloat(cutoff) + 10_000, height: 20_000)
+            canvas.clip(to: Path(visible))
+        }
+        for link in layout.links {
+            let on = activeLinks?.contains(link.index) ?? true
+            let alpha: Double = activeLinks == nil ? 0.32 : (on ? 0.6 : 0.08)
+            let color = CashflowColors.color(Cashflow.linkTone(report.links[link.index], in: report))
+            var path = Path()
+            path.move(to: CGPoint(x: link.sourceX, y: link.sourceY))
+            path.addCurve(
+                to: CGPoint(x: link.targetX, y: link.targetY),
+                control1: CGPoint(x: link.controlX, y: link.sourceY),
+                control2: CGPoint(x: link.controlX, y: link.targetY)
+            )
+            canvas.stroke(path, with: .color(color.opacity(alpha)), lineWidth: max(link.width, 1))
+        }
+        for frame in layout.nodes {
+            guard let node = report.node(frame.id) else { continue }
+            var layer = canvas
+            let dim: Double = (activeNodes?.contains(node.id) ?? true) ? 1 : 0.35
+            layer.opacity = canvas.opacity * dim
+            drawNode(node, frame: frame, bar: node.id != skipBar, in: &layer)
+        }
     }
 
     private func nameText(_ node: CashflowNode, tint: Color?) -> Text {
@@ -174,7 +187,7 @@ struct SankeyCanvas: View {
             .foregroundColor(tint ?? Palette.textTertiary)
     }
 
-    private func drawNode(_ node: CashflowNode, frame: SankeyNodeFrame, in context: inout GraphicsContext) {
+    private func drawNode(_ node: CashflowNode, frame: SankeyNodeFrame, bar showBar: Bool, in context: inout GraphicsContext) {
         let leading: Bool = frame.labelSide == .leading
         let tx: CGFloat = CGFloat(leading ? frame.x - 8 : frame.maxX + 8)
         let cy: CGFloat = CGFloat(frame.midY)
@@ -189,9 +202,11 @@ struct SankeyCanvas: View {
             let pill = CGRect(x: tx - 4, y: cy - 20, width: width, height: 39)
             context.fill(Path(roundedRect: pill, cornerRadius: 6), with: .color(Palette.bg0.opacity(0.82)))
         }
-        let barHeight: Double = max(frame.height, 2)
-        let bar = CGRect(x: frame.x, y: frame.y, width: frame.width, height: barHeight)
-        context.fill(Path(roundedRect: bar, cornerRadius: 3), with: .color(CashflowColors.color(node)))
+        if showBar {
+            let barHeight: Double = max(frame.height, 2)
+            let bar = CGRect(x: frame.x, y: frame.y, width: frame.width, height: barHeight)
+            context.fill(Path(roundedRect: bar, cornerRadius: 3), with: .color(CashflowColors.color(node)))
+        }
         let nameHalo = context.resolve(nameText(node, tint: Palette.bg0))
         let detailHalo = context.resolve(detailText(node, tint: Palette.bg0))
         drawLine(name, halo: nameHalo, x: tx, y: cy - 8, anchor: anchor, in: &context)
@@ -225,7 +240,7 @@ struct CashflowSankeyView: View {
     let hidden: Bool
     var highlight: String?
     var scroll = CashflowScrollBox()
-    var onZoom: ((CashflowNode, ZoomBox) -> Void)?
+    var onZoom: ((CashflowNode, MorphRect) -> Void)?
     var onOpen: ((CashflowNode) -> Void)?
 
     @State private var boxWidth: CGFloat = 0
@@ -371,16 +386,7 @@ struct CashflowSankeyView: View {
                 tip = nil
                 focus = .node(id)
                 let offset: Double = carousel == nil ? 0 : scroll.x
-                let nodeX: Double = frame.x - offset
-                let box = ZoomBox(
-                    x: nodeX,
-                    y: frame.y,
-                    w: frame.width,
-                    h: max(frame.height, 2),
-                    stageWidth: Double(boxWidth),
-                    stageHeight: layout.height
-                )
-                onZoom(node, box)
+                onZoom(node, MorphRect(frame, shift: offset))
                 return
             }
             if node.canOpen, let onOpen {

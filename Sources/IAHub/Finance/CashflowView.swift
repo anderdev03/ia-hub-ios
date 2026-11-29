@@ -10,37 +10,28 @@ enum CashflowMode: Hashable {
 private struct CashflowCrumb: Equatable {
     let key: String
     let name: String
-    let box: ZoomBox
+    let nodeId: String
 }
 
 private struct CashflowPending {
-    let exit: ZoomTransform
-    let enter: ZoomTransform
-    let focusId: String?
+    let direction: MorphDirection
+    let targetId: String?
     let started: Date
 }
 
-private enum ZoomPhase {
-    case still
-    case approach(to: ZoomTransform)
-    case cross(from: ZoomTransform, exit: ZoomTransform, enter: ZoomTransform)
-}
-
-private struct CashflowGhost {
-    let report: CashflowReport
-    let layout: SankeyLayout
-    let scroll: Double
-    let focusId: String?
-    let phase: ZoomPhase
-
-    var approaching: Bool {
-        if case .approach = phase { return true }
-        return false
-    }
-
-    func with(_ phase: ZoomPhase) -> CashflowGhost {
-        CashflowGhost(report: report, layout: layout, scroll: scroll, focusId: focusId, phase: phase)
-    }
+private struct CashflowMorph {
+    let direction: MorphDirection
+    let old: CashflowReport
+    let oldLayout: SankeyLayout
+    let shift: Double
+    let anchorId: String
+    let anchor: MorphRect
+    let oldFocus: CashflowFocus?
+    var new: CashflowReport?
+    var newLayout: SankeyLayout?
+    var targetId: String?
+    var target: MorphRect?
+    var pre: Double = 0
 }
 
 private struct CashflowLoadKey: Equatable {
@@ -48,36 +39,9 @@ private struct CashflowLoadKey: Equatable {
     let revision: Int
 }
 
-private struct ZoomFrame: ViewModifier, Animatable {
+private struct MorphLayer: View, Animatable {
     var progress: Double
-    let phase: ZoomPhase
-
-    nonisolated var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    private var state: (transform: ZoomTransform, opacity: Double) {
-        guard case .cross(let start, let exit, let enter) = phase else { return (ZoomTransform.identity, 1) }
-        let frames = ZoomMotion.cross(progress, from: start, exit: exit, enter: enter)
-        return (frames.entering, frames.enteringOpacity)
-    }
-
-    func body(content: Content) -> some View {
-        let current = state
-        let scale: CGFloat = CGFloat(current.transform.scale)
-        let x: CGFloat = CGFloat(current.transform.tx)
-        let y: CGFloat = CGFloat(current.transform.ty)
-        return content
-            .scaleEffect(scale, anchor: .topLeading)
-            .offset(x: x, y: y)
-            .opacity(current.opacity)
-    }
-}
-
-private struct GhostLayer: View, Animatable {
-    var progress: Double
-    let ghost: CashflowGhost
+    let morph: CashflowMorph
     let hidden: Bool
     let size: CGSize
 
@@ -86,30 +50,42 @@ private struct GhostLayer: View, Animatable {
         set { progress = newValue }
     }
 
-    private var state: (transform: ZoomTransform, opacity: Double) {
-        switch ghost.phase {
-        case .still: return (ZoomTransform.identity, 1)
-        case .approach(let target): return (ZoomMotion.approaching(progress, to: target), 1)
-        case .cross(let start, let exit, let enter):
-            let frames = ZoomMotion.cross(progress, from: start, exit: exit, enter: enter)
-            return (frames.ghost, frames.ghostOpacity)
-        }
+    private var frame: MorphFrame {
+        guard morph.new != nil else { return ZoomMorph.pre(progress, direction: morph.direction, anchor: morph.anchor) }
+        return ZoomMorph.frame(progress, pre: morph.pre, direction: morph.direction, from: morph.anchor, to: morph.target)
     }
 
     var body: some View {
-        let current = state
-        return SankeyCanvas(
-            report: ghost.report,
-            layout: ghost.layout,
-            focus: ghost.focusId.map { CashflowFocus.node($0) },
-            hidden: hidden,
-            zoomable: true,
-            transform: current.transform,
-            shift: ghost.scroll
-        )
+        let current = frame
+        let oldPainter = SankeyPainter(report: morph.old, layout: morph.oldLayout, focus: morph.oldFocus, hidden: hidden, zoomable: true)
+        let newPainter: SankeyPainter? = morph.new.flatMap { report in
+            morph.newLayout.map { SankeyPainter(report: report, layout: $0, focus: nil, hidden: hidden, zoomable: true) }
+        }
+        let oldColor: Color = morph.old.node(morph.anchorId).map { CashflowColors.color($0) } ?? Palette.textTertiary
+        let newColor: Color = morph.targetId.flatMap { morph.new?.node($0) }.map { CashflowColors.color($0) } ?? oldColor
+        return Canvas { context, _ in
+            var old = context
+            old.translateBy(x: CGFloat(-morph.shift), y: 0)
+            let anchorEnd: Double = morph.anchor.maxX + morph.shift
+            let oldCut: Double = anchorEnd + (morph.oldLayout.width - anchorEnd) * current.oldReach
+            oldPainter.draw(in: &old, skipBar: morph.anchorId, cutoff: current.oldReach < 1 ? oldCut : nil, opacity: current.oldOpacity)
+            if let newPainter, let layout = morph.newLayout {
+                var fresh = context
+                var cut: Double?
+                if let target = morph.target, current.newReach < 1 {
+                    cut = target.maxX + (layout.width - target.maxX) * current.newReach
+                }
+                newPainter.draw(in: &fresh, skipBar: morph.target == nil ? nil : morph.targetId, cutoff: cut, opacity: current.newOpacity)
+            }
+            let rect = CGRect(x: current.bar.x, y: current.bar.y, width: current.bar.w, height: current.bar.h)
+            let shape = Path(roundedRect: rect, cornerRadius: 3)
+            let oldAlpha: Double = (1 - current.barBlend) * current.barOpacity
+            let newAlpha: Double = current.barBlend * current.barOpacity
+            if oldAlpha > 0.001 { context.fill(shape, with: .color(oldColor.opacity(oldAlpha))) }
+            if newAlpha > 0.001 { context.fill(shape, with: .color(newColor.opacity(newAlpha))) }
+        }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
-        .opacity(current.opacity)
     }
 }
 
@@ -128,10 +104,8 @@ struct CashflowExplorer: View {
     @State private var failed = false
     @State private var showFilters = false
     @State private var pending: CashflowPending?
-    @State private var ghost: CashflowGhost?
-    @State private var entering: ZoomPhase = .still
-    @State private var progress = 1.0
-    @State private var approachProgress = 0.0
+    @State private var morph: CashflowMorph?
+    @State private var progress = 0.0
     @State private var transition = 0
     @State private var scroll = CashflowScrollBox()
     @State private var stageWidth: CGFloat = 0
@@ -260,19 +234,18 @@ struct CashflowExplorer: View {
         VStack(spacing: 0) {
             WidthProbe { value in if value != stageWidth { stageWidth = value } }
             ZStack(alignment: .topLeading) {
-                if let ghost {
-                    GhostLayer(
-                        progress: ghost.approaching ? approachProgress : progress,
-                        ghost: ghost,
+                content
+                    .opacity(morph == nil ? 1 : 0)
+                if let morph {
+                    MorphLayer(
+                        progress: progress,
+                        morph: morph,
                         hidden: hidden,
-                        size: CGSize(width: stageWidth, height: SankeyConfig.height(for: ghost.report))
+                        size: CGSize(width: stageWidth, height: SankeyConfig.height(for: morph.new ?? morph.old))
                     )
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
-                content
-                    .modifier(ZoomFrame(progress: progress, phase: entering))
-                    .opacity(ghost?.approaching == true ? 0 : 1)
             }
             .frame(width: stageWidth > 0 ? stageWidth : nil, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -280,7 +253,7 @@ struct CashflowExplorer: View {
         }
     }
 
-    private func ghostLayout(_ report: CashflowReport) -> SankeyLayout {
+    private func levelLayout(_ report: CashflowReport) -> SankeyLayout {
         let height = SankeyConfig.height(for: report)
         let carousel = SankeyCarousel.make(boxWidth: Double(stageWidth), columns: report.columnSizes.count)
         return SankeyLayout.make(
@@ -318,13 +291,13 @@ struct CashflowExplorer: View {
                             report: report,
                             hidden: hidden,
                             scroll: scroll,
-                            onZoom: { node, box in zoomIn(node, box: box) },
+                            onZoom: { node, rect in zoomIn(node, rect: rect) },
                             onOpen: { node in open(node) }
                         )
                         .id(report)
                     }
                 }
-                .opacity(loading && ghost == nil && pending == nil ? 0.6 : 1)
+                .opacity(loading && morph == nil && pending == nil ? 0.6 : 1)
                 .animation(.easeInOut(duration: 0.2), value: loading)
             }
         } else {
@@ -335,23 +308,26 @@ struct CashflowExplorer: View {
         }
     }
 
-    private func zoomIn(_ node: CashflowNode, box: ZoomBox) {
+    private func zoomIn(_ node: CashflowNode, rect: MorphRect) {
         guard let zoom = node.zoom else { return }
-        let move = CashflowPending(exit: .grow(box), enter: .shrink(box), focusId: node.id, started: Date())
-        pending = move
-        approach(move)
+        pending = CashflowPending(direction: .into, targetId: nil, started: Date())
+        startMorph(.into, anchorId: node.id, anchor: rect, focus: .node(node.id))
         withAnimation(.easeInOut(duration: 0.2)) {
-            trail.append(CashflowCrumb(key: zoom, name: node.name, box: box))
+            trail.append(CashflowCrumb(key: zoom, name: node.name, nodeId: node.id))
         }
     }
 
     private func zoomOut(_ depth: Int) {
         guard depth < trail.count, depth >= 0 else { return }
         Haptics.selection()
-        let box = trail[depth].box
-        let move = CashflowPending(exit: .shrink(box), enter: .grow(box), focusId: nil, started: Date())
-        pending = move
-        approach(move)
+        let back = trail[depth]
+        pending = CashflowPending(direction: .outOf, targetId: back.nodeId, started: Date())
+        if let current = report, let focus = current.nodes.first(where: { $0.kind == .focus }) {
+            let layout = levelLayout(current)
+            if let frame = layout.node(focus.id) {
+                startMorph(.outOf, anchorId: focus.id, anchor: MorphRect(frame, shift: currentShift(current)), focus: nil)
+            }
+        }
         withAnimation(.easeInOut(duration: 0.2)) {
             trail = Array(trail.prefix(depth))
         }
@@ -375,71 +351,71 @@ struct CashflowExplorer: View {
             pending = nil
             var quiet = Transaction()
             quiet.disablesAnimations = true
-            withTransaction(quiet) {
-                ghost = nil
-                entering = .still
-            }
+            withTransaction(quiet) { morph = nil }
             failed = true
         }
         loading = false
         onReport?(report, false)
     }
 
-    private func approach(_ move: CashflowPending) {
+    private func currentShift(_ report: CashflowReport) -> Double {
+        SankeyCarousel.make(boxWidth: Double(stageWidth), columns: report.columnSizes.count) == nil ? 0 : scroll.x
+    }
+
+    private func startMorph(_ direction: MorphDirection, anchorId: String, anchor: MorphRect, focus: CashflowFocus?) {
         guard mode == .sankey, let old = report, !old.nodes.isEmpty, stageWidth > 0 else { return }
-        let base: CashflowGhost? = ghost?.approaching == true ? ghost : nil
         transition += 1
         var quiet = Transaction()
         quiet.disablesAnimations = true
         withTransaction(quiet) {
-            ghost = CashflowGhost(
-                report: base?.report ?? old,
-                layout: base?.layout ?? ghostLayout(old),
-                scroll: base?.scroll ?? scroll.x,
-                focusId: move.focusId,
-                phase: .approach(to: move.exit)
+            morph = CashflowMorph(
+                direction: direction,
+                old: old,
+                oldLayout: levelLayout(old),
+                shift: currentShift(old),
+                anchorId: anchorId,
+                anchor: anchor,
+                oldFocus: focus
             )
-            entering = .still
-            approachProgress = 0
+            progress = 0
         }
         DispatchQueue.main.async {
-            withAnimation(.linear(duration: ZoomMotion.approachDuration)) { approachProgress = 1 }
+            withAnimation(.linear(duration: ZoomMorph.preDuration)) { progress = 1 }
         }
     }
 
     private func apply(_ data: CashflowReport) {
         var quiet = Transaction()
         quiet.disablesAnimations = true
-        guard let move = pending, let old = report, mode == .sankey, stageWidth > 0, !old.nodes.isEmpty else {
+        guard let move = pending, var next = morph, mode == .sankey, stageWidth > 0, !data.nodes.isEmpty else {
             pending = nil
-            withTransaction(quiet) {
-                ghost = nil
-                entering = .still
-            }
+            withTransaction(quiet) { morph = nil }
             report = data
             return
         }
         pending = nil
-        let elapsed: Double = Date().timeIntervalSince(move.started)
-        let start: ZoomTransform = ghost?.approaching == true ? ZoomMotion.approached(elapsed: elapsed, to: move.exit) : .identity
-        let base = ghost ?? CashflowGhost(report: old, layout: ghostLayout(old), scroll: scroll.x, focusId: move.focusId, phase: .still)
+        let layout = levelLayout(data)
+        let targetId: String? = move.direction == .into
+            ? data.nodes.first(where: { $0.kind == .focus })?.id
+            : move.targetId.flatMap { id in data.node(id) == nil ? nil : id }
+        next.new = data
+        next.newLayout = layout
+        next.targetId = targetId
+        next.target = targetId.flatMap { layout.node($0) }.map { MorphRect($0) }
+        next.pre = ZoomMorph.preProgress(elapsed: Date().timeIntervalSince(move.started))
         withTransaction(quiet) {
-            ghost = base.with(.cross(from: start, exit: move.exit, enter: move.enter))
-            entering = .cross(from: start, exit: move.exit, enter: move.enter)
+            morph = next
             progress = 0
             report = data
         }
         transition += 1
         let current = transition
         DispatchQueue.main.async {
-            withAnimation(.linear(duration: ZoomMotion.duration)) { progress = 1 }
+            withAnimation(.linear(duration: ZoomMorph.duration)) { progress = 1 }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + ZoomMotion.duration + 0.06) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + ZoomMorph.duration + 0.05) {
             guard transition == current else { return }
-            withTransaction(quiet) {
-                ghost = nil
-                entering = .still
-            }
+            withTransaction(quiet) { morph = nil }
         }
     }
 }
