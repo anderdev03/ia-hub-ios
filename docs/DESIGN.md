@@ -8,7 +8,7 @@ Fuente: `finance-app/apps/hub/src/app/globals.css` y `terminal.tsx` (solo lectur
 |---|---|---|
 | bg | `#202021` | fondo |
 | fg | `#EBDBB2` | texto principal, ítem activo |
-| dim | `#7C6F64` | chevron inactivo, "pronto", ruta del prompt |
+| dim | `#7C6F64` | chevron inactivo, apps no disponibles, ruta del prompt, fecha, versión y commit |
 | muted | `#A89984` | ítems inactivos, signo `$` |
 | tan | `#CFC3AB` | cursor, chevron activo |
 | sage | `#87AF87` | usuario del prompt (`ia-hub`) |
@@ -17,17 +17,17 @@ Siempre modo oscuro.
 
 ## Tipografía
 
-Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt, "pronto" 12 pt.
+Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt, fecha 13,6 pt, versión y commit 12 pt.
 
 ## Comportamiento
 
-- Prompt: `ia-hub` (sage) + ` ~ ` (dim) + `$ ` (muted) + texto tecleado `hey there, andia` (fg) + cursor.
-- Texto tecleado: se revela carácter a carácter en 0,9 s (`steps(n)`). Con "reducir movimiento" aparece entero.
+- Cabecera: `ia-hub` (sage) + ` ~ ` (dim) + `$` (muted) + cursor; a la derecha, versión y commit del Hub (`v0.5.0` y sha corto inyectado por `build-ipa` como `IAHubCommit`; en local, `dev`). Debajo, la fecha en dim, formato largo es-ES en Europe/Madrid ("domingo, 29 de noviembre de 2026"). Sin saludo.
 - Cursor: bloque tan de 0,6 em de ancho y 1,15 em de alto, parpadeo de 1,1 s (50 % encendido). Con "reducir movimiento" fijo.
-- Menú: lista vertical; cada ítem es `>` + nombre en minúsculas. Activo: texto fg, chevron tan desplazado 3 px a la derecha; transición de 120 ms. Inactivo: texto muted, chevron dim.
-- Ítem sin URL (`habits`): atenuado, con la etiqueta "pronto", no seleccionable.
+- Entrada: título y fecha quietos desde el primer frame; solo la lista entra con fade y 4 pt hacia arriba, 360 ms ease-out, 70 ms de escalonado por ítem más 80 ms iniciales. Con "reducir movimiento" aparece sin animar.
+- Menú: lista vertical; cada ítem es `>` + nombre en minúsculas + a la derecha versión (6 ch, alineada a la derecha) y commit (7 ch) en 12 pt dim, como en `HubCatalog`. Activo: texto fg, chevron tan desplazado 3 px a la derecha y versión en muted; transición de 120 ms. Inactivo: texto muted, chevron dim.
+- Apps sin URL (`habits`, `reads`, v0.0.1): todo en dim y no seleccionables, sin etiqueta.
 - Web: flechas y j/k navegan, Enter abre. En iOS: tocar abre la app (no hay hover). Con teclado externo en iPad se puede añadir la navegación con `MenuNavigator` más adelante.
-- Layout: contenido centrado en pantalla, `padding` de 2 rem.
+- Layout: caja de 26 rem (416 pt) como máximo, centrada en pantalla, `padding` de 2 rem.
 
 ## Pendiente de afinar (cuando haya dispositivo)
 
