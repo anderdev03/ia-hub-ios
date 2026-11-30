@@ -32,7 +32,7 @@ private struct MetaColumns: View {
 struct TerminalView: View {
     @ObservedObject var hub: GymAuthSession
     private let apps = HubCatalog.apps
-    private let hub = BuildMeta.hub(info: Bundle.main.infoDictionary ?? [:])
+    private let hubMeta = BuildMeta.hub(info: Bundle.main.infoDictionary ?? [:])
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navigator = MenuNavigator(apps: HubCatalog.apps)
     @State private var presented: PresentedApp?
@@ -86,7 +86,7 @@ struct TerminalView: View {
                 Text(HubCatalog.promptSign).foregroundColor(Theme.muted)
                 BlinkingCursor()
                 Spacer(minLength: 12)
-                MetaColumns(meta: hub)
+                MetaColumns(meta: hubMeta)
             }
             .font(Theme.mono)
             .lineLimit(1)
