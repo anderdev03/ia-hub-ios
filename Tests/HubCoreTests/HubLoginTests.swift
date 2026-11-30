@@ -25,4 +25,11 @@ final class HubLoginTests: XCTestCase {
     func testPromptFallsBackToHub() {
         XCTAssertEqual(HubLogin.promptUser(name: nil, email: ""), "ia-hub@ia-hub")
     }
+
+    func testFailureTextsMatchTheWeb() {
+        XCTAssertEqual(HubLogin.failure(status: 401), "Login incorrect")
+        XCTAssertEqual(HubLogin.failure(status: 400), "Login incorrect")
+        XCTAssertEqual(HubLogin.failure(status: 503), "gym: error 503")
+        XCTAssertEqual(HubLogin.failure(status: nil), "gym: connection refused")
+    }
 }

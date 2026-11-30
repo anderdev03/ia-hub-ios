@@ -13,6 +13,11 @@ public enum HubLogin {
         return value.contains("@") ? value : value + "@gmail.com"
     }
 
+    public static func failure(status: Int?) -> String {
+        guard let status else { return "gym: connection refused" }
+        return status == 400 || status == 401 ? incorrect : "gym: error \(status)"
+    }
+
     public static func promptUser(name: String?, email: String) -> String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let local = email.split(separator: "@", omittingEmptySubsequences: false).first.map(String.init) ?? ""
