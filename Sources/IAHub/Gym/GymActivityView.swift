@@ -2,6 +2,7 @@
 import SwiftUI
 import FinanceKit
 import GymKit
+import HubDesign
 
 @MainActor
 final class GymActivityModel: ObservableObject {
@@ -54,7 +55,7 @@ struct ActivityHeatmap: View {
     private let labelsHeight: CGFloat = 14
     private let columnSpacing: CGFloat = 6
     private let compactCell: CGFloat = 16
-    private let wideBreakpoint: CGFloat = 1000
+    private let wideBreakpoint = Tokens.Breakpoint.lg
 
     init(repository: GymRepository, home: GymHome, today: Day, onOpenDay: @escaping (String) -> Void) {
         _model = StateObject(wrappedValue: GymActivityModel(repository: repository, currentYear: today.year))

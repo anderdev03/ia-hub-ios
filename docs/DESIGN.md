@@ -9,7 +9,6 @@ Pendiente de pasar a tokens (no coinciden con ningún token o no se han tocado a
 - Radios sin token en FormKit: 6 y 16.
 - `Palette.configureChrome` y el fondo de `WebScreen` siguen con `UIColor` en hex (mismos valores que `textTertiary`, `accent` y `bg0`).
 - El resto de vistas aún usa `.system(size:)` y `cornerRadius` sueltos.
-- Breakpoint: el token es 1024 y iOS usa 1000 pt. Sin cambiar hasta que lo decida el usuario.
 
 Fuente: `finance-app/apps/hub/src/app/globals.css` y `terminal.tsx` (solo lectura).
 

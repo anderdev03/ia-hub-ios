@@ -1,8 +1,9 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 
 enum FinanceLayout {
-    static let webBreakpoint: CGFloat = 1000
+    static let webBreakpoint = Tokens.Breakpoint.lg
     static let mobileColumn: CGFloat = 640
     static let listColumn: CGFloat = 820
     static let webColumn: CGFloat = 1180
