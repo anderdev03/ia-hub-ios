@@ -7,7 +7,7 @@ Regla de fondo: **misma identidad y mismo comportamiento, pero la app nativa apr
 | Qué | Detalle |
 |---|---|
 | Comportamiento y reglas | Validaciones, textos, flujos, campos obligatorios (categoría en gastos e ingresos, solo categorías hoja, concepto vacío = nombre de la categoría), cálculos y formatos de importe. Un cambio funcional va a las dos a la vez. |
-| Identidad visual | Paleta gruvbox de `globals.css` (fondo `#202021`, acento tan `#CFC3AB`, ingreso sage, gasto rose), claro y oscuro. Implementada en `Palette.swift`. |
+| Identidad visual | Paleta gruvbox de `globals.css` (fondo `#202021`, acento tan `#CFC3AB`, ingreso sage, gasto rose), claro y oscuro. Implementada en `Palette.swift` desde `HubDesign` (tokens generados de `design/tokens.json`). |
 | Tipografía | Marca "I&A Finance App" en serif, títulos de página en serif cursiva y sage, SF para el resto, cifras tabulares. |
 | Norma de UI | Formulario de nuevo movimiento como referencia: importe grande sin caja, campos con solo línea inferior, sin títulos ni X de cerrar, selectores en cuadrícula con icono, ✓ redondo para guardar, pestañas con punto bajo el texto, aire y márgenes laterales. Piezas en `FormKit.swift`. |
 | Versiones | El Hub muestra la versión de cada web (`HubCatalog`). |

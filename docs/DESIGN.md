@@ -1,5 +1,16 @@
 # Diseño del Hub (tokens a respetar)
 
+## Fuente única: HubDesign
+
+Los tokens salen de `finance-app/design/tokens.json` (`pnpm tokens`) y viven en el módulo `Sources/HubDesign` (`Tokens.swift` y `TokensSupport.swift`, generados: no se editan a mano). Para traerlos tras un cambio: `scripts/sync-tokens.sh` (lee `../finance-app-main/design/build/ios` o `TOKENS_SRC`). `Palette`, `Theme`, los colores de gráfica y `GymStyle` apuntan a `Tokens.*`.
+
+Pendiente de pasar a tokens (no coinciden con ningún token o no se han tocado aún):
+- Tamaños sin token en GymLiveView, FormKit y GymLibraryViews: 10, 11, 14, 16, 17, 20, 24, 30 y 56 pt. Fuentes del Hub (`Theme`): 16 y 13,6 pt.
+- Radios sin token en FormKit: 6 y 16.
+- `Palette.configureChrome` y el fondo de `WebScreen` siguen con `UIColor` en hex (mismos valores que `textTertiary`, `accent` y `bg0`).
+- El resto de vistas aún usa `.system(size:)` y `cornerRadius` sueltos.
+- Breakpoint: el token es 1024 y iOS usa 1000 pt. Sin cambiar hasta que lo decida el usuario.
+
 Fuente: `finance-app/apps/hub/src/app/globals.css` y `terminal.tsx` (solo lectura).
 
 ## Colores
@@ -37,7 +48,7 @@ Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt, fe
 
 ## Finance (tokens de la web, `apps/finance/web/src/styles/globals.css`)
 
-Implementados en `Sources/IAHub/Finance/Palette.swift`, dinámicos claro/oscuro.
+Implementados en `Sources/IAHub/Finance/Palette.swift` a partir de `Tokens.Colors`, dinámicos claro/oscuro.
 
 | Token | Oscuro | Claro | Uso |
 |---|---|---|---|
