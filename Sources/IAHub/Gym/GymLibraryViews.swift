@@ -489,7 +489,7 @@ struct ExerciseDetailSheet: View {
 struct GymSettingsView: View {
     let webURL: URL
     let onOpenWeb: () -> Void
-    let onLogout: () -> Void
+    let onClose: () -> Void
     @AppStorage("finance.appearance") private var appearance = "dark"
     @Environment(\.dismiss) private var dismiss
 
@@ -534,11 +534,11 @@ struct GymSettingsView: View {
                 .buttonStyle(.plain)
                 Button {
                     dismiss()
-                    onLogout()
+                    onClose()
                 } label: {
-                    Text("Cerrar sesión")
+                    Text("Volver al Hub")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Palette.rose)
+                        .foregroundStyle(Palette.accent)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)

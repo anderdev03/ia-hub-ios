@@ -20,43 +20,34 @@ private let gymSymbols = ["house", "list.bullet.rectangle", "clock", "chart.line
 
 struct GymRoot: View {
     let webURL: URL
+    @ObservedObject var session: GymAuthSession
     let onClose: () -> Void
 
-    @StateObject private var session = GymAuthSession()
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     var body: some View {
         Group {
             switch session.state {
             case .checking:
-                ZStack {
-                    FinanceBackground()
-                    ProgressView().tint(Palette.accent)
-                }
+                HubLoader(name: "gym")
             case .loggedOut:
-                GymLoginView(session: session, onClose: onClose)
+                HubLoader(name: "gym")
+                    .onAppear(perform: onClose)
             case .loggedIn(let user):
-                GymTabs(
-                    webURL: webURL,
-                    repository: session.client,
-                    onClose: onClose,
-                    onLogout: { Task { await session.logout() } }
-                )
-                .environment(\.gymUserName, user.name)
-                .id(user.id)
+                GymTabs(webURL: webURL, repository: session.client, onClose: onClose)
+                    .environment(\.gymUserName, user.name)
+                    .id(user.id)
             }
         }
         .foregroundStyle(Palette.textPrimary)
         .tint(Palette.accent)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
-        .task { await session.restore() }
     }
 }
 
 struct GymTabs: View {
     let webURL: URL
     let onClose: () -> Void
-    let onLogout: () -> Void
 
     private let repository: GymRepository
     @StateObject private var store: GymStore
@@ -67,10 +58,9 @@ struct GymTabs: View {
     @State private var showWeb = false
     @AppStorage("finance.appearance") private var appearance = "dark"
 
-    init(webURL: URL, repository: GymRepository, onClose: @escaping () -> Void, onLogout: @escaping () -> Void) {
+    init(webURL: URL, repository: GymRepository, onClose: @escaping () -> Void) {
         self.webURL = webURL
         self.onClose = onClose
-        self.onLogout = onLogout
         self.repository = repository
         _store = StateObject(wrappedValue: GymStore(repository: repository))
     }
@@ -101,7 +91,7 @@ struct GymTabs: View {
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
         .onChange(of: selection) { value in visited.insert(value) }
         .sheet(isPresented: $showSettings) {
-            GymSettingsView(webURL: webURL, onOpenWeb: { showWeb = true }, onLogout: onLogout)
+            GymSettingsView(webURL: webURL, onOpenWeb: { showWeb = true }, onClose: onClose)
         }
         .fullScreenCover(isPresented: $showWeb) {
             WebScreen(title: "Gym", url: webURL) { showWeb = false }
