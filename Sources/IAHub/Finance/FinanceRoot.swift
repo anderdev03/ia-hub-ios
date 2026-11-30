@@ -22,19 +22,23 @@ struct FinanceRoot: View {
         Group {
             switch session.state {
             case .checking:
-                ZStack {
-                    FinanceBackground()
-                    ProgressView().tint(Palette.accent)
-                }
-            case .loggedOut:
-                LoginView(session: session, onClose: onClose)
+                HubLoader(name: "finance")
+            case .noHub:
+                HubLoader(name: "finance")
+                    .onAppear(perform: onClose)
+            case .unavailable(let message):
+                FinanceUnavailable(
+                    message: message,
+                    onRetry: { Task { await session.retry() } },
+                    onClose: onClose
+                )
             case .loggedIn(let user):
                 FinanceTabs(
                     client: session.client,
                     webURL: webURL,
                     onClose: onClose,
                     onOpenWeb: { showWeb = true },
-                    onLogout: { Task { await session.logout() } }
+                    onExpired: { session.expire() }
                 )
                 .id(user.id)
             }
@@ -60,6 +64,38 @@ struct FinanceRoot: View {
 #endif
 
 #if canImport(SwiftUI) && canImport(UIKit)
+struct FinanceUnavailable: View {
+    let message: String
+    let onRetry: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            FinanceBackground()
+            VStack(spacing: 18) {
+                Text("finance")
+                    .font(.system(size: 15, design: .monospaced))
+                    .foregroundStyle(Palette.sage)
+                Text(message)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 22) {
+                    Button("Reintentar", action: onRetry)
+                        .foregroundStyle(Palette.textSecondary)
+                    Button("← ia-hub", action: onClose)
+                        .font(.system(size: 14, design: .monospaced))
+                        .foregroundStyle(Palette.textTertiary)
+                }
+                .font(.system(size: 14, weight: .medium))
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: 420)
+        }
+    }
+}
+
 struct FinanceTabs: View {
     @StateObject private var store: FinanceStore
     @State private var selection = 0
@@ -70,20 +106,20 @@ struct FinanceTabs: View {
     let webURL: URL
     let onClose: () -> Void
     let onOpenWeb: () -> Void
-    let onLogout: () -> Void
+    let onExpired: () -> Void
 
     init(
         client: FinanceClient,
         webURL: URL,
         onClose: @escaping () -> Void,
         onOpenWeb: @escaping () -> Void,
-        onLogout: @escaping () -> Void
+        onExpired: @escaping () -> Void
     ) {
         _store = StateObject(wrappedValue: FinanceStore(client: client))
         self.webURL = webURL
         self.onClose = onClose
         self.onOpenWeb = onOpenWeb
-        self.onLogout = onLogout
+        self.onExpired = onExpired
     }
 
     private var wide: Bool { width >= FinanceLayout.webBreakpoint }
@@ -124,7 +160,7 @@ struct FinanceTabs: View {
                 dark: appearance != "light",
                 onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
                 onOpenSettings: { showSettings = true },
-                onLogout: onLogout
+                onClose: onClose
             )
             .padding(16)
             ZStack {
@@ -138,7 +174,7 @@ struct FinanceTabs: View {
         }
         .background(FinanceBackground())
         .sheet(isPresented: $showSettings) {
-            SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
+            SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onClose: onClose)
         }
     }
 
@@ -191,7 +227,7 @@ struct FinanceTabs: View {
             onClose: onClose,
             onOpenWeb: onOpenWeb,
             onOpenBudgets: { selection = 3 },
-            onLogout: onLogout
+            onExpired: onExpired
         )
     }
 
@@ -219,7 +255,7 @@ private struct FinanceSidebar: View {
     let dark: Bool
     let onToggleTheme: () -> Void
     let onOpenSettings: () -> Void
-    let onLogout: () -> Void
+    let onClose: () -> Void
 
     private let items: [(id: Int, title: String, symbol: String)] = [
         (0, "Home", "house"),
@@ -255,7 +291,7 @@ private struct FinanceSidebar: View {
                     .padding(.leading, 6)
                 Spacer(minLength: 0)
                 footerButton(dark ? "moon" : "sun.max", label: "Cambiar tema", action: onToggleTheme)
-                footerButton("rectangle.portrait.and.arrow.right", label: "Cerrar sesión", action: onLogout)
+                footerButton("rectangle.portrait.and.arrow.right", label: "Volver al hub", action: onClose)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

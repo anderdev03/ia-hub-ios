@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var store: FinanceStore
     let webURL: URL
     let onOpenWeb: () -> Void
-    let onLogout: () -> Void
+    let onClose: () -> Void
 
     @AppStorage("finance.appearance") private var appearance = "dark"
     @AppStorage("finance.faceid") private var faceID = true
@@ -53,9 +53,9 @@ struct SettingsView: View {
                 .glassCard(radius: 22)
 
                 VStack(spacing: 0) {
-                    row("rectangle.portrait.and.arrow.right", "Cerrar sesión", tint: FinanceStyle.expense, chevron: false) {
+                    row("square.grid.2x2", "Volver al Hub") {
                         dismiss()
-                        onLogout()
+                        onClose()
                     }
                 }
                 .padding(.horizontal, 18)

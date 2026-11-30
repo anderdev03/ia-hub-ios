@@ -6,76 +6,81 @@ import FinanceKit
 final class FinanceSession: ObservableObject {
     enum State: Equatable {
         case checking
-        case loggedOut
+        case noHub
+        case unavailable(String)
         case loggedIn(FinanceUser)
     }
 
     @Published private(set) var state: State = .checking
-    @Published var loginError: String?
-    @Published private(set) var isWorking = false
 
     let client = FinanceClient(transport: CachingTransport(store: DiskResponseStore.shared))
     private var restored = false
 
-    var savedEmail: String { CredentialStore.load()?.email ?? "" }
+    private static let renewal: FinanceClient.Renewal = {
+        guard let token = GymKeychain.token else {
+            throw FinanceError.unauthorized("")
+        }
+        return try await HubExchange().financeAuth(gymToken: token)
+    }
 
     func restore() async {
         guard !restored else { return }
         restored = true
+        FinanceSession.clearLegacyCredentials()
         await client.setAuthObserver { auth in
             SessionStore.save(SavedSession(accessToken: auth.accessToken, user: auth.user))
         }
-        guard let saved = CredentialStore.load() else {
-            state = .loggedOut
+        guard GymKeychain.token != nil else {
+            state = .noHub
             return
         }
         if let session = SessionStore.load() {
-            await client.restore(accessToken: session.accessToken, credentials: saved)
+            await client.restore(accessToken: session.accessToken, renewal: FinanceSession.renewal)
             state = .loggedIn(session.user)
             return
         }
-        do {
-            let auth = try await client.login(saved)
-            state = .loggedIn(auth.user)
-        } catch let error as FinanceError {
-            if case .unauthorized = error {
-                CredentialStore.clear()
-                SessionStore.clear()
-            }
-            loginError = error.errorDescription
-            state = .loggedOut
-        } catch {
-            state = .loggedOut
-        }
+        await connect()
     }
 
-    func login(email: String, password: String) async {
-        let creds = Credentials(email: email.trimmingCharacters(in: .whitespaces), password: password)
-        guard !creds.email.isEmpty, !creds.password.isEmpty else {
-            loginError = "Introduce correo y contraseña."
-            return
-        }
-        isWorking = true
-        loginError = nil
-        defer { isWorking = false }
-        do {
-            let auth = try await client.login(creds)
-            CredentialStore.save(creds)
-            state = .loggedIn(auth.user)
-        } catch let error as FinanceError {
-            loginError = error.errorDescription
-        } catch {
-            loginError = "No se pudo iniciar sesión."
-        }
+    func retry() async {
+        state = .checking
+        await connect()
     }
 
-    func logout() async {
-        CredentialStore.clear()
+    func expire() {
         SessionStore.clear()
         DiskResponseStore.shared.clear()
-        await client.logout()
-        loginError = nil
-        state = .loggedOut
+        state = .unavailable("La sesión de Finance ha caducado.")
+    }
+
+    private func connect() async {
+        do {
+            let auth = try await client.connect(FinanceSession.renewal)
+            state = .loggedIn(auth.user)
+        } catch let error as FinanceError {
+            state = .unavailable(FinanceSession.message(error))
+        } catch {
+            state = .unavailable("No se pudo abrir Finance.")
+        }
+    }
+
+    private static func message(_ error: FinanceError) -> String {
+        switch error {
+        case .unauthorized: return "El Hub no ha podido abrir Finance."
+        case .http(404, _): return "Finance todavía no acepta el acceso desde el Hub."
+        case .network: return "Sin conexión con el servidor."
+        default: return error.errorDescription ?? "No se pudo abrir Finance."
+        }
+    }
+
+    static func clearStored() {
+        clearLegacyCredentials()
+        SessionStore.clear()
+        DiskResponseStore.shared.clear()
+    }
+
+    private static func clearLegacyCredentials() {
+        KeychainStore.clear(account: "credentials")
     }
 }
 #endif

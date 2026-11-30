@@ -40,14 +40,6 @@ enum KeychainStore {
     }
 }
 
-enum CredentialStore {
-    private static let account = "credentials"
-
-    static func save(_ credentials: Credentials) { KeychainStore.save(credentials, account: account) }
-    static func load() -> Credentials? { KeychainStore.load(Credentials.self, account: account) }
-    static func clear() { KeychainStore.clear(account: account) }
-}
-
 struct SavedSession: Codable {
     let accessToken: String
     let user: FinanceUser

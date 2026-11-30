@@ -44,7 +44,7 @@ struct HomeView: View {
     let onClose: () -> Void
     let onOpenWeb: () -> Void
     let onOpenBudgets: () -> Void
-    let onLogout: () -> Void
+    let onExpired: () -> Void
 
     init(
         store: FinanceStore,
@@ -52,15 +52,15 @@ struct HomeView: View {
         onClose: @escaping () -> Void,
         onOpenWeb: @escaping () -> Void,
         onOpenBudgets: @escaping () -> Void,
-        onLogout: @escaping () -> Void
+        onExpired: @escaping () -> Void
     ) {
         self.store = store
         self.webURL = webURL
-        _model = StateObject(wrappedValue: HomeViewModel(client: store.client, onUnauthorized: onLogout))
+        _model = StateObject(wrappedValue: HomeViewModel(client: store.client, onUnauthorized: onExpired))
         self.onClose = onClose
         self.onOpenWeb = onOpenWeb
         self.onOpenBudgets = onOpenBudgets
-        self.onLogout = onLogout
+        self.onExpired = onExpired
     }
 
     var body: some View {
@@ -123,7 +123,7 @@ struct HomeView: View {
                     store.openHistory(movements)
                 }
             case .settings:
-                SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onLogout: onLogout)
+                SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onClose: onClose)
             case .property:
                 PropertyView(store: store)
             case .payment(let recurring):
