@@ -2,6 +2,7 @@
 import SwiftUI
 import GymKit
 import HubCore
+import HubDesign
 
 enum GymStyle {
     static let accent = Palette.accent
@@ -11,8 +12,8 @@ enum GymStyle {
     static let overdue = Palette.rose
     static let record = Palette.orange
     static let skipped = Palette.textTertiary
-    static let streak = Color(light: 0x7D4C2F, dark: 0xB8795A)
-    static let chart = Color(light: 0xA89984, dark: 0xA89984)
+    static let streak = Tokens.Colors.orangeDim
+    static let chart = Tokens.Colors.chart4
 }
 
 private let gymNames = ["Inicio", "Rutinas", "Histórico", "Progreso", "Ejercicios"]

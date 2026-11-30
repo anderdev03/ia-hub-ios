@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import HubDesign
 
 extension Color {
     init(hex: UInt32) {
@@ -10,18 +11,20 @@ extension Color {
     }
 }
 
+#if canImport(UIKit)
 enum Theme {
-    static let bg = Color(hex: 0x202021)
-    static let fg = Color(hex: 0xEBDBB2)
-    static let dim = Color(hex: 0x7C6F64)
-    static let muted = Color(hex: 0xA89984)
-    static let tan = Color(hex: 0xCFC3AB)
-    static let sage = Color(hex: 0x87AF87)
-    static let error = Color(hex: 0xD3869B)
+    static let bg = Tokens.Hub.bg
+    static let fg = Tokens.Hub.fg
+    static let dim = Tokens.Hub.dim
+    static let muted = Tokens.Hub.muted
+    static let tan = Tokens.Colors.tan
+    static let sage = Tokens.Colors.sage
+    static let error = Tokens.Colors.purple
 
-    static let mono = Font.system(size: 16, design: .monospaced)
-    static let monoSmall = Font.system(size: 12, design: .monospaced)
-    static let monoDate = Font.system(size: 13.6, design: .monospaced)
-    static let monoNote = Font.system(size: 13.6, design: .monospaced)
+    static let mono = Tokens.Typography.mono(16)
+    static let monoSmall = Tokens.Typography.mono(Tokens.FontSize.caption)
+    static let monoDate = Tokens.Typography.mono(13.6)
+    static let monoNote = Tokens.Typography.mono(13.6)
 }
+#endif
 #endif

@@ -2,58 +2,38 @@
 import SwiftUI
 import UIKit
 import FinanceKit
-
-extension UIColor {
-    convenience init(hex: UInt32, alpha: CGFloat = 1) {
-        self.init(
-            red: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255,
-            alpha: alpha
-        )
-    }
-}
-
-extension Color {
-    init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
-        self.init(uiColor: UIColor { trait in
-            trait.userInterfaceStyle == .light
-                ? UIColor(hex: light, alpha: lightAlpha)
-                : UIColor(hex: dark, alpha: darkAlpha)
-        })
-    }
-}
+import HubDesign
 
 enum Palette {
-    static let bg0 = Color(light: 0xF3F0E7, dark: 0x202021)
-    static let bg1 = Color(light: 0xEAE6DA, dark: 0x252526)
-    static let bg2 = Color(light: 0xDFDACD, dark: 0x2C2C2D)
-    static let bg3 = Color(light: 0xCDC7B8, dark: 0x3C3836)
-    static let bg4 = Color(light: 0xA89984, dark: 0x504945)
+    static let bg0 = Tokens.Colors.bg0
+    static let bg1 = Tokens.Colors.bg1
+    static let bg2 = Tokens.Colors.bg2
+    static let bg3 = Tokens.Colors.bg3
+    static let bg4 = Tokens.Colors.bg4
 
-    static let textPrimary = Color(light: 0x3C3836, dark: 0xFBF1C7)
-    static let textSecondary = Color(light: 0x665C54, dark: 0xBDAE93)
-    static let textTertiary = Color(light: 0x756A5F, dark: 0xA89984)
+    static let textPrimary = Tokens.Colors.textPrimary
+    static let textSecondary = Tokens.Colors.textSecondary
+    static let textTertiary = Tokens.Colors.textTertiary
 
-    static let accent = Color(light: 0x76674C, dark: 0xCFC3AB)
-    static let onAccent = Color(light: 0xF3F0E7, dark: 0x202021)
-    static let accentFill = Color(light: 0xCFC4AD, dark: 0xCFC3AB)
-    static let onAccentFill = Color(light: 0x3C3836, dark: 0x202021)
+    static let accent = Tokens.Colors.accent
+    static let onAccent = Tokens.Colors.onAccent
+    static let accentFill = Tokens.Colors.accentBg
+    static let onAccentFill = Tokens.Colors.onAccentBg
 
-    static let sage = Color(light: 0x4F7355, dark: 0x87AF87)
-    static let rose = Color(light: 0xA0544F, dark: 0xC58882)
-    static let orange = Color(light: 0x9A5F3C, dark: 0xD79369)
-    static let purple = Color(light: 0x8F4F63, dark: 0xD3869B)
-    static let aqua = Color(light: 0x4F7A62, dark: 0x8EC07C)
+    static let sage = Tokens.Colors.sage
+    static let rose = Tokens.Colors.rose
+    static let orange = Tokens.Colors.orange
+    static let purple = Tokens.Colors.purple
+    static let aqua = Tokens.Colors.aqua
 
-    static let liquid = Color(light: 0x7C6F64, dark: 0xA89984)
-    static let investment = Color(light: 0x665C54, dark: 0xBDAE93)
+    static let liquid = Tokens.Colors.liquid
+    static let investment = Tokens.Colors.investment
 
-    static let glassFill = Color(light: 0xFAF8F3, dark: 0x252526, lightAlpha: 0.92, darkAlpha: 0.94)
-    static let glassBorder = Color(light: 0x3C3836, dark: 0xA89984, lightAlpha: 0.14, darkAlpha: 0.14)
-    static let divider = Color(light: 0x756A5F, dark: 0xA89984, lightAlpha: 0.30, darkAlpha: 0.26)
-    static let soft = Color(light: 0x756A5F, dark: 0xA89984, lightAlpha: 0.14, darkAlpha: 0.14)
-    static let softStrong = Color(light: 0x756A5F, dark: 0xA89984, lightAlpha: 0.20, darkAlpha: 0.20)
+    static let glassFill = Tokens.Colors.glassBg
+    static let glassBorder = Tokens.Colors.glassBorder
+    static let divider = Tokens.Colors.divider
+    static let soft = Tokens.Colors.softBg
+    static let softStrong = Tokens.Colors.softBgHover
 }
 
 extension Palette {

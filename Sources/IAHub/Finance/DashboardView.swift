@@ -2,17 +2,18 @@
 import SwiftUI
 import Charts
 import FinanceKit
+import HubDesign
 
 extension Palette {
     static let chart: [Color] = [
-        Color(light: 0x76674C, dark: 0xCFC3AB),
-        Color(light: 0xA0544F, dark: 0xC58882),
-        Color(light: 0x4F7355, dark: 0x87AF87),
-        Color(light: 0xA89984, dark: 0xA89984),
-        Color(light: 0x504945, dark: 0xEBDBB2),
-        Color(light: 0x7C6F64, dark: 0x928374),
-        Color(light: 0x8F4F63, dark: 0xD3869B),
-        Color(light: 0xBDAE93, dark: 0xBDAE93),
+        Tokens.Colors.chart1,
+        Tokens.Colors.chart2,
+        Tokens.Colors.chart3,
+        Tokens.Colors.chart4,
+        Tokens.Colors.chart5,
+        Tokens.Colors.chart6,
+        Tokens.Colors.chart7,
+        Tokens.Colors.chart8,
     ]
 }
 
