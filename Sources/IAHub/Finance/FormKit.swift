@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
 import FinanceKit
+import HubDesign
 
 struct PulseDot: View {
     let color: Color
@@ -29,7 +30,7 @@ struct DotTab: View {
     var body: some View {
         VStack(spacing: 5) {
             Text(title)
-                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .font(.system(size: Tokens.FontSize.footnote, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Palette.textPrimary : Palette.textTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -91,7 +92,7 @@ struct AmountField: View {
             if let negative {
                 Button { negative.wrappedValue.toggle() } label: {
                     Text(negative.wrappedValue ? "−" : "+")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: Tokens.FontSize.title2, weight: .semibold))
                         .foregroundStyle(negative.wrappedValue ? Palette.rose : Palette.sage)
                         .frame(width: 36, height: 36)
                         .glassCapsule(interactive: true)
@@ -348,7 +349,7 @@ struct FormError: View {
     var body: some View {
         if let message {
             Text(message)
-                .font(.system(size: 12))
+                .font(Tokens.Typography.caption)
                 .foregroundStyle(FinanceStyle.expense)
                 .multilineTextAlignment(.center)
         }
@@ -394,7 +395,7 @@ struct ColorSheet: View {
                     dismiss()
                 } label: {
                     Text("Color automático")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: Tokens.FontSize.caption, weight: .semibold))
                         .foregroundStyle(selected == nil ? Palette.onAccentFill : Palette.textSecondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -465,7 +466,7 @@ struct GridPickerSheet: View {
                 }
                 if sections.allSatisfy({ $0.items.isEmpty }) {
                     Text("No hay opciones disponibles.")
-                        .font(.system(size: 13))
+                        .font(Tokens.Typography.footnote)
                         .foregroundStyle(Palette.textTertiary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 20)

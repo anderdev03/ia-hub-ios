@@ -3,6 +3,7 @@ import SwiftUI
 import FinanceKit
 import GymKit
 import HubCore
+import HubDesign
 
 @MainActor
 final class GymStore: ObservableObject {
@@ -152,13 +153,13 @@ struct GymHistoryView: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
-                Text("\(Int(session.volume.rounded()).formatted()) kg").font(.system(size: 15, weight: .medium)).monospacedDigit()
+                Text("\(Int(session.volume.rounded()).formatted()) kg").font(.system(size: Tokens.FontSize.body, weight: .medium)).monospacedDigit()
                 Text(session.durationSeconds.map(GymFormat.duration) ?? "—")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Palette.textSecondary)
             }
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").font(.system(size: Tokens.FontSize.footnote, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 18)
         .contentShape(Rectangle())
@@ -268,11 +269,11 @@ struct GymProgressView: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
-                Text(row.value).font(.system(size: 15, weight: .medium)).monospacedDigit()
+                Text(row.value).font(.system(size: Tokens.FontSize.body, weight: .medium)).monospacedDigit()
                 Text(row.hint).font(.caption).foregroundStyle(Palette.textSecondary)
             }
             trend(row.trend)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").font(.system(size: Tokens.FontSize.footnote, weight: .light)).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())
@@ -335,12 +336,12 @@ struct GymExercisesView: View {
                     text: $query,
                     prompt: Text("Buscar por nombre, músculo o material…").foregroundColor(Palette.textTertiary.opacity(0.7))
                 )
-                .font(.system(size: 15))
+                .font(Tokens.Typography.body)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
+                        Image(systemName: "xmark").font(.system(size: Tokens.FontSize.caption, weight: .light)).foregroundStyle(Palette.textTertiary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -422,7 +423,7 @@ struct GymExercisesView: View {
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.soft))
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.control, style: .continuous).fill(Palette.soft))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -516,7 +517,7 @@ struct GymSettingsView: View {
                 ForEach(equipment, id: \.self) { line in
                     HStack(alignment: .top, spacing: 10) {
                         Circle().fill(Palette.textTertiary).frame(width: 3, height: 3).padding(.top, 7)
-                        Text(line).font(.system(size: 13)).foregroundStyle(Palette.textSecondary)
+                        Text(line).font(Tokens.Typography.footnote).foregroundStyle(Palette.textSecondary)
                     }
                 }
             }
