@@ -1,12 +1,14 @@
 import Foundation
 
 public actor FinanceClient {
+    public typealias Renewal = @Sendable () async throws -> AuthResponse
+
     public static let production = URL(string: "https://ia-finance-api.vercel.app/api/v1")!
 
     private let baseURL: URL
     private let transport: HTTPTransport
     private var token: String?
-    private var credentials: Credentials?
+    private var renewal: Renewal?
     private var authObserver: (@Sendable (AuthResponse) -> Void)?
     private var inflight: [String: Task<HTTPResponse, Error>] = [:]
     private var relogin: Task<AuthResponse, Error>?
@@ -25,9 +27,14 @@ public actor FinanceClient {
         authObserver = observer
     }
 
-    public func restore(accessToken: String, credentials: Credentials) {
+    public func restore(accessToken: String, renewal: @escaping Renewal) {
         token = accessToken
-        self.credentials = credentials
+        self.renewal = renewal
+    }
+
+    public func connect(_ renewal: @escaping Renewal) async throws -> AuthResponse {
+        self.renewal = renewal
+        return try await renew()
     }
 
     public static func warmUp(transport: HTTPTransport = URLSessionTransport()) async {
@@ -36,26 +43,27 @@ public actor FinanceClient {
     }
 
     public func login(_ creds: Credentials) async throws -> AuthResponse {
-        let body = try JSONEncoder().encode(creds)
-        let response = try await transport.send(
-            HTTPRequest(
-                method: "POST",
-                url: makeURL("/auth/login", query: []),
-                headers: ["Content-Type": "application/json", "Accept": "application/json"],
-                body: body
+        let transport = transport
+        let url = makeURL("/auth/login", query: [])
+        return try await connect {
+            let response = try await transport.send(
+                HTTPRequest(
+                    method: "POST",
+                    url: url,
+                    headers: ["Content-Type": "application/json", "Accept": "application/json"],
+                    body: try JSONEncoder().encode(creds)
+                )
             )
-        )
-        try Self.check(response)
-        let auth: AuthResponse = try Self.decode(response.data)
-        token = auth.accessToken
-        credentials = creds
-        authObserver?(auth)
-        return auth
+            try FinanceClient.check(response)
+            return try FinanceClient.decode(response.data)
+        }
     }
 
     public func logout() {
         token = nil
-        credentials = nil
+        renewal = nil
+        relogin?.cancel()
+        relogin = nil
     }
 
     public func accounts() async throws -> [Account] {
@@ -175,8 +183,8 @@ public actor FinanceClient {
     private func execute(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {
         let usedToken = token
         let first = try await performRetryingReads(method, path, query: query, body: body)
-        if first.status == 401, let creds = credentials {
-            if token == usedToken { try await refreshSession(creds) }
+        if first.status == 401, renewal != nil {
+            if token == usedToken { _ = try await renew() }
             return try await perform(method, path, query: query, body: body)
         }
         return first
@@ -221,15 +229,20 @@ public actor FinanceClient {
         }
     }
 
-    private func refreshSession(_ creds: Credentials) async throws {
-        if let running = relogin {
-            _ = try await running.value
-            return
-        }
-        let task = Task { try await self.login(creds) }
+    private func renew() async throws -> AuthResponse {
+        if let running = relogin { return try await running.value }
+        guard let renewal else { throw FinanceError.unauthorized("") }
+        let task = Task { try await self.apply(renewal()) }
         relogin = task
         defer { relogin = nil }
-        _ = try await task.value
+        return try await task.value
+    }
+
+    private func apply(_ auth: AuthResponse) throws -> AuthResponse {
+        guard renewal != nil else { throw FinanceError.unauthorized("") }
+        token = auth.accessToken
+        authObserver?(auth)
+        return auth
     }
 
     private func perform(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> HTTPResponse {

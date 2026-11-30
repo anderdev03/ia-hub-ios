@@ -74,7 +74,7 @@ final class LoadingTests: XCTestCase {
     func testRestoredSessionSendsBearerWithoutLogin() async throws {
         let transport = RouteTransport(["/accounts": "[]"])
         let client = FinanceClient(baseURL: base, transport: transport)
-        await client.restore(accessToken: "T9", credentials: Credentials(email: "a@b.c", password: "pw"))
+        await client.restore(accessToken: "T9", renewal: { throw FinanceError.unauthorized("") })
         _ = try await client.accounts()
         XCTAssertEqual(transport.requests.count, 1)
         XCTAssertEqual(transport.requests[0].headers["Authorization"], "Bearer T9")
@@ -120,7 +120,12 @@ final class SessionRefreshTests: XCTestCase {
             return HTTPResponse(status: 401, data: Data(#"{"detail":"expired"}"#.utf8))
         }
         let client = FinanceClient(baseURL: URL(string: "https://x.test/api/v1")!, transport: transport)
-        await client.restore(accessToken: "OLD", credentials: Credentials(email: "a@b.c", password: "pw"))
+        await client.restore(accessToken: "OLD", renewal: {
+            let response = try await transport.send(
+                HTTPRequest(method: "POST", url: URL(string: "https://x.test/api/v1/auth/login")!)
+            )
+            return try FinanceClient.decode(response.data)
+        })
         async let a = client.accounts()
         async let b = client.categories()
         async let c = client.currentBudgets()
