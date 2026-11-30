@@ -30,6 +30,7 @@ private struct MetaColumns: View {
 }
 
 struct TerminalView: View {
+    @ObservedObject var hub: GymAuthSession
     private let apps = HubCatalog.apps
     private let hub = BuildMeta.hub(info: Bundle.main.infoDictionary ?? [:])
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,32 +41,47 @@ struct TerminalView: View {
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                menu
+            switch hub.state {
+            case .checking:
+                EmptyView()
+            case .loggedOut:
+                HubLoginView(session: hub)
+            case .loggedIn(let user):
+                VStack(alignment: .leading, spacing: 28) {
+                    header(prompt: HubLogin.promptUser(name: user.name, email: user.email))
+                    menu
+                }
+                .frame(maxWidth: 416, alignment: .leading)
+                .padding(32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { entered = true }
+                .onDisappear { entered = false }
             }
-            .frame(maxWidth: 416, alignment: .leading)
-            .padding(32)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { await FinanceClient.warmUp() }
-        .onAppear { entered = true }
         .fullScreenCover(item: $presented) { item in
             switch item.native {
             case .finance:
                 FinanceRoot(webURL: item.url) { presented = nil }
             case .gym:
-                GymRoot(webURL: item.url) { presented = nil }
+                GymRoot(webURL: item.url, session: hub) { presented = nil }
             case nil:
                 WebScreen(title: item.name, url: item.url) { presented = nil }
             }
         }
     }
 
-    private var header: some View {
+    private func signOut() {
+        Haptics.tap()
+        presented = nil
+        FinanceSession.clearStored()
+        Task { await hub.logout() }
+    }
+
+    private func header(prompt: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Text(HubCatalog.promptUser).foregroundColor(Theme.sage)
+                Text(prompt).foregroundColor(Theme.sage)
                 Text(HubCatalog.promptPath).foregroundColor(Theme.dim)
                 Text(HubCatalog.promptSign).foregroundColor(Theme.muted)
                 BlinkingCursor()
@@ -96,7 +112,30 @@ struct TerminalView: View {
                         value: entered
                     )
             }
+            exitButton
+                .padding(.top, 20)
+                .opacity(entered || reduceMotion ? 1 : 0)
+                .offset(y: entered || reduceMotion ? 0 : 4)
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.36).delay(Double(apps.count) * 0.07 + 0.08),
+                    value: entered
+                )
         }
+    }
+
+    private var exitButton: some View {
+        Button(action: signOut) {
+            HStack(alignment: .firstTextBaseline, spacing: 8.2) {
+                Text(">")
+                Text(HubLogin.exit)
+            }
+            .font(Theme.monoNote)
+            .foregroundColor(Theme.dim)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cerrar sesión")
     }
 
     @ViewBuilder

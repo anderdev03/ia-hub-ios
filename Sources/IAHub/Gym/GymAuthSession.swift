@@ -2,8 +2,9 @@
 import SwiftUI
 import FinanceKit
 import GymKit
+import HubCore
 
-private enum GymKeychain {
+enum GymKeychain {
     private static let credentialsAccount = "gym.credentials"
     private static let sessionAccount = "gym.session"
 
@@ -11,6 +12,7 @@ private enum GymKeychain {
     static func loadCredentials() -> Credentials? { KeychainStore.load(Credentials.self, account: credentialsAccount) }
     static func saveAuth(_ value: GymAuth) { KeychainStore.save(value, account: sessionAccount) }
     static func loadAuth() -> GymAuth? { KeychainStore.load(GymAuth.self, account: sessionAccount) }
+    static var token: String? { loadAuth()?.accessToken }
 
     static func clear() {
         KeychainStore.clear(account: credentialsAccount)
@@ -109,9 +111,9 @@ final class GymAuthSession: ObservableObject {
     }
 
     func login(email: String, password: String) async {
-        let creds = Credentials(email: email.trimmingCharacters(in: .whitespaces), password: password)
+        let creds = Credentials(email: HubLogin.email(email), password: password)
         guard !creds.email.isEmpty, !creds.password.isEmpty else {
-            loginError = "Introduce correo y contraseña."
+            loginError = HubLogin.incorrect
             return
         }
         isWorking = true
@@ -123,9 +125,18 @@ final class GymAuthSession: ObservableObject {
             GymKeychain.saveCredentials(creds)
             state = .loggedIn(auth.user)
         } catch let error as FinanceError {
-            loginError = error.errorDescription
+            loginError = GymAuthSession.failure(error)
         } catch {
-            loginError = "No se pudo iniciar sesión."
+            loginError = HubLogin.failure(status: nil)
+        }
+    }
+
+    private static func failure(_ error: FinanceError) -> String {
+        switch error {
+        case .unauthorized: return HubLogin.failure(status: 401)
+        case .http(let status, _): return HubLogin.failure(status: status)
+        case .network: return HubLogin.failure(status: nil)
+        case .invalidResponse, .decoding: return error.errorDescription ?? HubLogin.failure(status: nil)
         }
     }
 
@@ -135,86 +146,6 @@ final class GymAuthSession: ObservableObject {
         await client.logout()
         loginError = nil
         state = .loggedOut
-    }
-}
-
-struct GymLoginView: View {
-    @ObservedObject var session: GymAuthSession
-    let onClose: () -> Void
-
-    @State private var email = ""
-    @State private var password = ""
-    @FocusState private var focus: Field?
-
-    private enum Field { case email, password }
-
-    private func prompt(_ text: String) -> Text {
-        Text(text).foregroundColor(Palette.textTertiary.opacity(0.7))
-    }
-
-    var body: some View {
-        ZStack {
-            FinanceBackground()
-            VStack(spacing: 30) {
-                Spacer(minLength: 40)
-                VStack(spacing: 10) {
-                    BrandMark(size: 30, app: "Gym")
-                    Text("Inicia sesión para ver tus entrenamientos")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Palette.textSecondary)
-                }
-                VStack(spacing: 6) {
-                    TextField("Correo", text: $email, prompt: prompt("Correo"))
-                        .textContentType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .email)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
-                        .multilineTextAlignment(.center)
-                        .underlined(active: focus == .email)
-                    SecureField("Contraseña", text: $password, prompt: prompt("Contraseña"))
-                        .textContentType(.password)
-                        .focused($focus, equals: .password)
-                        .submitLabel(.go)
-                        .onSubmit(submit)
-                        .multilineTextAlignment(.center)
-                        .underlined(active: focus == .password)
-                }
-                .font(.system(size: 16))
-                .foregroundStyle(Palette.textPrimary)
-                if let error = session.loginError {
-                    Text(error)
-                        .font(.system(size: 12))
-                        .foregroundStyle(FinanceStyle.expense)
-                        .multilineTextAlignment(.center)
-                }
-                RoundButton(
-                    symbol: "arrow.right",
-                    label: "Entrar",
-                    disabled: email.isEmpty || password.isEmpty,
-                    saving: session.isWorking,
-                    action: submit
-                )
-                VStack(spacing: 12) {
-                    Button("Volver al Hub", action: onClose)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.textTertiary)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 32)
-            .frame(maxWidth: 420)
-        }
-        .onAppear {
-            if email.isEmpty { email = session.savedEmail }
-        }
-    }
-
-    private func submit() {
-        focus = nil
-        Task { await session.login(email: email, password: password) }
     }
 }
 #endif

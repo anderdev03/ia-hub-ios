@@ -17,9 +17,11 @@ enum Theme {
     static let muted = Color(hex: 0xA89984)
     static let tan = Color(hex: 0xCFC3AB)
     static let sage = Color(hex: 0x87AF87)
+    static let error = Color(hex: 0xD3869B)
 
     static let mono = Font.system(size: 16, design: .monospaced)
     static let monoSmall = Font.system(size: 12, design: .monospaced)
     static let monoDate = Font.system(size: 13.6, design: .monospaced)
+    static let monoNote = Font.system(size: 13.6, design: .monospaced)
 }
 #endif
