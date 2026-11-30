@@ -22,14 +22,27 @@ final class HubExchangeTests: XCTestCase {
     }
 
     func testRejectedGymTokenIsUnauthorized() async {
-        let mock = MockTransport([HTTPResponse(status: 401, data: Data())])
+        let mock = MockTransport([HTTPResponse(status: 401, data: Data(#"{"error":"No autorizado"}"#.utf8))])
         do {
             _ = try await HubExchange(transport: mock).financeAuth(gymToken: "G1")
             XCTFail("debería fallar")
         } catch {
-            XCTAssertEqual(error as? FinanceError, .unauthorized(""))
+            XCTAssertEqual(error as? FinanceError, .unauthorized("No autorizado"))
         }
         XCTAssertEqual(mock.requests.count, 1)
+    }
+
+    func testServerErrorKeepsItsMessage() async {
+        let mock = MockTransport([
+            HTTPResponse(status: 200, data: Data(#"{"pass":"body.sig"}"#.utf8)),
+            HTTPResponse(status: 503, data: Data(#"{"error":"Acceso desde el Hub no disponible"}"#.utf8)),
+        ])
+        do {
+            _ = try await HubExchange(transport: mock).financeAuth(gymToken: "G1")
+            XCTFail("debería fallar")
+        } catch {
+            XCTAssertEqual(error as? FinanceError, .http(503, "Acceso desde el Hub no disponible"))
+        }
     }
 
     func testClientRenewsWithExchangeOn401() async throws {

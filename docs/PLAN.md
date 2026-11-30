@@ -169,7 +169,7 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [x] Con sesión: prompt `usuario@ia-hub` y `> exit`, que cierra la sesión del Hub y borra el token de Finance y su caché.
 - [x] Gym y Finance no tienen login propio ni "Cerrar sesión": solo "Volver al Hub" (Ajustes y barra lateral). Mientras se resuelve la sesión, pantalla de carga con el nombre de la app y una barra (`HubLoader`, como `hub-loader` de la web). Sin sesión del Hub vuelven al Hub.
 - [x] Finance ya no guarda credenciales: el token de su API se obtiene canjeando el token de Gym (`HubExchange`) y se renueva igual ante un 401. Al arrancar se borran las credenciales que hubiera guardadas de versiones anteriores.
-- [ ] **Pendiente en la web (no está en este repo):** los dos endpoints del canje. Hasta que estén en producción, Finance nativo muestra "Finance todavía no acepta el acceso desde el Hub" con Reintentar y `← ia-hub`.
+- [x] Endpoints del canje en producción (Gym 0.9.3 y Finance web 0.9.3, `ab3c215`). Si el canje falla, Finance nativo muestra el error del servidor con Reintentar y `← ia-hub`.
   1. Gym `POST /api/mobile/auth/pass` con `Authorization: Bearer <token móvil de Gym>` y `{"aud":"finance"}` → `{"pass":"<body>.<sig>"}`. Mismo pase que `apps/hub/src/lib/pass.ts` (`HUB_PASS_SECRET`, `sub:"hub"`, 60 s, `jti`). 401 si el token no es válido.
   2. Finance web `POST /api/mobile/hub-token` con `{"pass":"..."}` → `verifyPass(pass, "finance")` y `apiLogin(FINANCE_HUB_EMAIL, FINANCE_HUB_PASSWORD)` → `{"access_token","user"}` (mismo formato que `/auth/login` de la API). 401 si el pase no vale; `Cache-Control: no-store`.
 - [ ] Siguiente (más adelante): conectar un banco nuevo sin salir de la app. Hoy abre la web, que ya no tiene sesión porque la app no guarda credenciales.

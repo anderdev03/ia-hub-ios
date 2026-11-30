@@ -35,7 +35,7 @@ public struct HubExchange: Sendable {
                 body: Data(#"{"aud":"finance"}"#.utf8)
             )
         )
-        try FinanceClient.check(passResponse)
+        try HubExchange.check(passResponse)
         let pass: Pass = try FinanceClient.decode(passResponse.data)
         let tokenResponse = try await transport.send(
             HTTPRequest(
@@ -45,7 +45,15 @@ public struct HubExchange: Sendable {
                 body: try JSONEncoder().encode(pass)
             )
         )
-        try FinanceClient.check(tokenResponse)
+        try HubExchange.check(tokenResponse)
         return try FinanceClient.decode(tokenResponse.data)
+    }
+
+    static func check(_ response: HTTPResponse) throws {
+        guard !(200..<300).contains(response.status) else { return }
+        let object = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any]
+        let message = object?["error"] as? String ?? ""
+        if response.status == 401 { throw FinanceError.unauthorized(message) }
+        throw FinanceError.http(response.status, message.isEmpty ? "Error \(response.status)" : message)
     }
 }

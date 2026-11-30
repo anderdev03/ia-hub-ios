@@ -67,7 +67,6 @@ final class FinanceSession: ObservableObject {
     private static func message(_ error: FinanceError) -> String {
         switch error {
         case .unauthorized: return "El Hub no ha podido abrir Finance."
-        case .http(404, _): return "Finance todavía no acepta el acceso desde el Hub."
         case .network: return "Sin conexión con el servidor."
         default: return error.errorDescription ?? "No se pudo abrir Finance."
         }
