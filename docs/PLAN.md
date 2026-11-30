@@ -172,3 +172,4 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [ ] **Pendiente en la web (no está en este repo):** los dos endpoints del canje. Hasta que estén en producción, Finance nativo muestra "Finance todavía no acepta el acceso desde el Hub" con Reintentar y `← ia-hub`.
   1. Gym `POST /api/mobile/auth/pass` con `Authorization: Bearer <token móvil de Gym>` y `{"aud":"finance"}` → `{"pass":"<body>.<sig>"}`. Mismo pase que `apps/hub/src/lib/pass.ts` (`HUB_PASS_SECRET`, `sub:"hub"`, 60 s, `jti`). 401 si el token no es válido.
   2. Finance web `POST /api/mobile/hub-token` con `{"pass":"..."}` → `verifyPass(pass, "finance")` y `apiLogin(FINANCE_HUB_EMAIL, FINANCE_HUB_PASSWORD)` → `{"access_token","user"}` (mismo formato que `/auth/login` de la API). 401 si el pase no vale; `Cache-Control: no-store`.
+- [ ] Siguiente (más adelante): conectar un banco nuevo sin salir de la app. Hoy abre la web, que ya no tiene sesión porque la app no guarda credenciales.
