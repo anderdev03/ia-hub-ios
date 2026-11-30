@@ -26,6 +26,7 @@ Regla de fondo: **misma identidad y mismo comportamiento, pero la app nativa apr
 | Gestos y sistema | Ratón y teclado | Háptica, arrastrar para cerrar, teclado numérico, selector de fecha nativo, Dynamic Type, accesibilidad del sistema, widgets y notificaciones (planeado). |
 | Distribución | Vercel | Sideloading con Impactor; el certificado caduca a los 7 días. |
 | Cerrar sesión (temporal) | "Cerrar sesión" en Ajustes de Finance y Gym, que lleva al Hub | Solo "Volver al Hub" en Finance y Gym; la sesión se cierra únicamente con `exit` en el Hub (decisión del usuario, nov 2026). La web lo adoptará más adelante; entonces esta fila pasa a "Igual en las dos". |
+| Acceso a la web | — | La app no abre las webs de Finance ni de Gym (decisión del usuario: la web se abre desde la web, en la app solo app). Única excepción: conectar un banco nuevo, porque el retorno OAuth apunta a la web. |
 | Entrada de Finance | Pase del Hub canjeado en `/sso` por la cuenta compartida (NextAuth) | Token de Gym canjeado por un token de la API de Finance (`HubExchange`), sin credenciales en la app. |
 
 ## Regla para cambiar cosas

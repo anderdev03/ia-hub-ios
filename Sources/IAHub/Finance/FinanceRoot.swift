@@ -11,7 +11,6 @@ struct FinanceRoot: View {
     @StateObject private var lock = AppLock()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("finance.appearance") private var appearance = "dark"
-    @State private var showWeb = false
 
     private var isLoggedIn: Bool {
         if case .loggedIn = session.state { return true }
@@ -37,7 +36,6 @@ struct FinanceRoot: View {
                     client: session.client,
                     webURL: webURL,
                     onClose: onClose,
-                    onOpenWeb: { showWeb = true },
                     onExpired: { session.expire() }
                 )
                 .id(user.id)
@@ -56,9 +54,6 @@ struct FinanceRoot: View {
         .task(id: isLoggedIn) { if isLoggedIn { await lock.authenticate() } }
         .onDisappear { AppLock.touch() }
         .task { await session.restore() }
-        .fullScreenCover(isPresented: $showWeb) {
-            WebScreen(title: "Finance", url: webURL) { showWeb = false }
-        }
     }
 }
 #endif
@@ -105,20 +100,17 @@ struct FinanceTabs: View {
     @AppStorage("finance.appearance") private var appearance = "dark"
     let webURL: URL
     let onClose: () -> Void
-    let onOpenWeb: () -> Void
     let onExpired: () -> Void
 
     init(
         client: FinanceClient,
         webURL: URL,
         onClose: @escaping () -> Void,
-        onOpenWeb: @escaping () -> Void,
         onExpired: @escaping () -> Void
     ) {
         _store = StateObject(wrappedValue: FinanceStore(client: client))
         self.webURL = webURL
         self.onClose = onClose
-        self.onOpenWeb = onOpenWeb
         self.onExpired = onExpired
     }
 
@@ -174,7 +166,7 @@ struct FinanceTabs: View {
         }
         .background(FinanceBackground())
         .sheet(isPresented: $showSettings) {
-            SettingsView(store: store, webURL: webURL, onOpenWeb: onOpenWeb, onClose: onClose)
+            SettingsView(store: store, webURL: webURL, onClose: onClose)
         }
     }
 
@@ -225,7 +217,6 @@ struct FinanceTabs: View {
             store: store,
             webURL: webURL,
             onClose: onClose,
-            onOpenWeb: onOpenWeb,
             onOpenBudgets: { selection = 3 },
             onExpired: onExpired
         )

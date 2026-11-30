@@ -67,7 +67,7 @@ struct GymHomeView: View {
     let repository: GymRepository
     let onClose: () -> Void
 
-    init(repository: GymRepository, onClose: @escaping () -> Void, onOpenWeb: @escaping () -> Void) {
+    init(repository: GymRepository, onClose: @escaping () -> Void) {
         _model = StateObject(wrappedValue: GymHomeModel(repository: repository))
         self.repository = repository
         self.onClose = onClose

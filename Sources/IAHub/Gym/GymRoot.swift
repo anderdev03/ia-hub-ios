@@ -55,7 +55,6 @@ struct GymTabs: View {
     @State private var selection = 0
     @State private var visited: Set<Int> = [0]
     @State private var width: CGFloat = 0
-    @State private var showWeb = false
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     init(webURL: URL, repository: GymRepository, onClose: @escaping () -> Void) {
@@ -91,10 +90,7 @@ struct GymTabs: View {
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
         .onChange(of: selection) { value in visited.insert(value) }
         .sheet(isPresented: $showSettings) {
-            GymSettingsView(webURL: webURL, onOpenWeb: { showWeb = true }, onClose: onClose)
-        }
-        .fullScreenCover(isPresented: $showWeb) {
-            WebScreen(title: "Gym", url: webURL) { showWeb = false }
+            GymSettingsView(webURL: webURL, onClose: onClose)
         }
     }
 
@@ -167,7 +163,7 @@ struct GymTabs: View {
     }
 
     private var homePage: some View {
-        GymHomeView(repository: repository, onClose: onClose, onOpenWeb: { showWeb = true })
+        GymHomeView(repository: repository, onClose: onClose)
     }
 
     private var routinesPage: some View {

@@ -488,7 +488,6 @@ struct ExerciseDetailSheet: View {
 
 struct GymSettingsView: View {
     let webURL: URL
-    let onOpenWeb: () -> Void
     let onClose: () -> Void
     @AppStorage("finance.appearance") private var appearance = "dark"
     @Environment(\.dismiss) private var dismiss
@@ -522,16 +521,6 @@ struct GymSettingsView: View {
                 }
             }
             HStack(spacing: 22) {
-                Button {
-                    dismiss()
-                    onOpenWeb()
-                } label: {
-                    Text("Abrir versión web")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Palette.textSecondary)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.plain)
                 Button {
                     dismiss()
                     onClose()

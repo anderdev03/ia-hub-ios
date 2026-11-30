@@ -6,7 +6,6 @@ import HubCore
 struct SettingsView: View {
     @ObservedObject var store: FinanceStore
     let webURL: URL
-    let onOpenWeb: () -> Void
     let onClose: () -> Void
 
     @AppStorage("finance.appearance") private var appearance = "dark"
@@ -31,11 +30,6 @@ struct SettingsView: View {
                     row("folder", "Categorías") { showCategories = true }
                     Hairline()
                     row("building.columns", "Bancos conectados") { showBanks = true }
-                    Hairline()
-                    row("safari", "Abrir versión web") {
-                        dismiss()
-                        onOpenWeb()
-                    }
                     Hairline()
                     HStack(spacing: 14) {
                         Image(systemName: "faceid")
