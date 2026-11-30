@@ -162,3 +162,13 @@ Pendiente (misma norma de UI, pantalla a pantalla):
 - [x] Paridad web (tanda 3): color de cuenta con las paletas Tierra y Arena (colores usados en filas y detalle), reordenar cuentas (dentro de su grupo) y categorías (entre hermanas) con botones subir y bajar, "Piso" al editar un gasto (vincular, cambiar de fase o desvincular, con `null` explícito), y Bancos conectados nativo (listar, sincronizar, enlazar cuentas, desvincular; conectar uno nuevo abre la web porque el retorno OAuth apunta a una página web).
 - Sin paridad posible: **dividir un movimiento (split)**. La API tiene `POST /transactions/{id}/split`, pero la web no tiene ninguna pantalla que lo use.
 - [ ] Reordenar arrastrando (hoy son botones subir y bajar).
+
+## Login único del Hub (rama `feat/hub-login-ios`)
+
+- [x] Sin sesión, la portada del Hub solo muestra el login terminal (`ia-hub login:` / `password:`, atajo de `@gmail.com`, `Login incorrect`, `authenticating…`), igual que la web. Valida con el login móvil de Gym (`GymAuthSession`, token en el Keychain), que pasa a ser la sesión del Hub y se restaura al arrancar.
+- [x] Con sesión: prompt `usuario@ia-hub` y `> exit`, que cierra la sesión del Hub y borra el token de Finance y su caché.
+- [x] Gym y Finance no tienen login propio ni "Cerrar sesión": solo "Volver al Hub" (Ajustes y barra lateral). Mientras se resuelve la sesión, pantalla de carga con el nombre de la app y una barra (`HubLoader`, como `hub-loader` de la web). Sin sesión del Hub vuelven al Hub.
+- [x] Finance ya no guarda credenciales: el token de su API se obtiene canjeando el token de Gym (`HubExchange`) y se renueva igual ante un 401. Al arrancar se borran las credenciales que hubiera guardadas de versiones anteriores.
+- [ ] **Pendiente en la web (no está en este repo):** los dos endpoints del canje. Hasta que estén en producción, Finance nativo muestra "Finance todavía no acepta el acceso desde el Hub" con Reintentar y `← ia-hub`.
+  1. Gym `POST /api/mobile/auth/pass` con `Authorization: Bearer <token móvil de Gym>` y `{"aud":"finance"}` → `{"pass":"<body>.<sig>"}`. Mismo pase que `apps/hub/src/lib/pass.ts` (`HUB_PASS_SECRET`, `sub:"hub"`, 60 s, `jti`). 401 si el token no es válido.
+  2. Finance web `POST /api/mobile/hub-token` con `{"pass":"..."}` → `verifyPass(pass, "finance")` y `apiLogin(FINANCE_HUB_EMAIL, FINANCE_HUB_PASSWORD)` → `{"access_token","user"}` (mismo formato que `/auth/login` de la API). 401 si el pase no vale; `Cache-Control: no-store`.
