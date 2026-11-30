@@ -16,6 +16,8 @@ targets:
       - package: IAHubPackage
         product: HubCore
       - package: IAHubPackage
+        product: HubDesign
+      - package: IAHubPackage
         product: FinanceKit
       - package: IAHubPackage
         product: GymKit
