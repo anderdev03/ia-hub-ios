@@ -32,10 +32,10 @@ public enum HubCatalog {
     public static let promptPath = " ~ "
     public static let promptSign = "$"
 
-    public static let financeVersion = "0.9.3"
-    public static let gymVersion = "0.9.3"
-    public static let financeCommit = "ab3c215"
-    public static let gymCommit = "ab3c215"
+    public static let financeVersion = "0.9.5"
+    public static let gymVersion = "0.9.5"
+    public static let financeCommit = "44c2d5f"
+    public static let gymCommit = "44c2d5f"
     public static let habitsVersion = "0.0.1"
     public static let readsVersion = "0.0.1"
 
