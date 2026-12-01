@@ -44,7 +44,7 @@ struct GymLiveView: View {
             } else if let failure {
                 VStack(spacing: 18) {
                     Text(failure).font(.subheadline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
-                    Button("Cerrar", action: onClose).font(.system(size: 14, weight: .medium))
+                    Button("Cerrar", action: onClose).hubFont(\.subhead, weight: .medium)
                 }
                 .padding(32)
             } else {
@@ -180,7 +180,7 @@ struct GymLiveSession: View {
                     header
                     if let errorText {
                         Text(errorText)
-                            .font(Tokens.Typography.caption)
+                            .hubFont(\.caption)
                             .foregroundStyle(FinanceStyle.expense)
                             .frame(maxWidth: .infinity)
                             .onTapGesture { self.errorText = nil }
@@ -191,8 +191,8 @@ struct GymLiveSession: View {
                     }
                     Button { picker = .add } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "plus").font(.system(size: Tokens.FontSize.footnote, weight: .light))
-                            Text("Añadir ejercicio").font(.system(size: 14, weight: .medium))
+                            Image(systemName: "plus").hubFont(\.footnote, weight: .light)
+                            Text("Añadir ejercicio").hubFont(\.subhead, weight: .medium)
                         }
                         .foregroundStyle(Palette.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -246,18 +246,17 @@ struct GymLiveSession: View {
         HStack(spacing: 12) {
             Button { confirmExit = true } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: Tokens.FontSize.body, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .frame(width: 40, height: 40)
                     .glassCapsule(interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Salir")
             VStack(alignment: .leading, spacing: 2) {
-                Text(live.routineName).pageTitleStyle(size: 26).lineLimit(1)
+                Text(live.routineName).pageTitleStyle().lineLimit(1)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(LiveSession.clock(live.elapsed(now: context.date)))
-                        .font(.system(size: Tokens.FontSize.footnote, weight: .medium))
-                        .monospacedDigit()
+                        .hubFont(\.footnote, weight: .medium, digits: true)
                         .foregroundStyle(Palette.textSecondary)
                 }
             }
@@ -273,8 +272,7 @@ struct GymLiveSession: View {
                 CaptionLabel(text: "Series")
                 Spacer()
                 Text("\(live.doneSets)/\(live.totalSets)")
-                    .font(.system(size: Tokens.FontSize.footnote, weight: .semibold))
-                    .monospacedDigit()
+                    .hubFont(\.footnote, weight: .semibold, digits: true)
                     .foregroundStyle(Palette.textSecondary)
                     .contentTransition(.numericText())
             }
@@ -291,7 +289,7 @@ struct GymLiveSession: View {
                     .frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(exercise.exercise.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .hubFont(\.callout, weight: .semibold)
                         .strikethrough(exercise.skipped)
                         .foregroundStyle(exercise.skipped ? Palette.textTertiary : Palette.textPrimary)
                     Text(exercise.previous.map { "Anterior · \($0)" } ?? "Sin marca previa")
@@ -306,7 +304,7 @@ struct GymLiveSession: View {
                     Button("Cambiar ejercicio") { picker = .swap(exercise.id) }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: Tokens.FontSize.body, weight: .light))
+                        .hubFont(\.body, weight: .light)
                         .foregroundStyle(Palette.textTertiary)
                         .frame(width: 34, height: 34)
                         .contentShape(Rectangle())
@@ -319,7 +317,7 @@ struct GymLiveSession: View {
                     Text("REPS").frame(maxWidth: .infinity)
                     Color.clear.frame(width: 44, height: 1)
                 }
-                .font(.system(size: 10, weight: .semibold))
+                .hubFont(\.micro, weight: .semibold)
                 .tracking(1)
                 .foregroundStyle(Palette.textTertiary)
                 ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
@@ -329,7 +327,7 @@ struct GymLiveSession: View {
                     Button {
                         structural { try await repository.addSet(sessionExerciseId: exercise.id) }
                     } label: {
-                        Text("+ Serie").font(.system(size: Tokens.FontSize.caption, weight: .medium)).foregroundStyle(Palette.textSecondary)
+                        Text("+ Serie").hubFont(\.caption, weight: .medium).foregroundStyle(Palette.textSecondary)
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -337,7 +335,7 @@ struct GymLiveSession: View {
                         Button {
                             structural { try await repository.removeSet(setId: last.id) }
                         } label: {
-                            Text("Quitar última").font(Tokens.Typography.caption).foregroundStyle(Palette.textTertiary)
+                            Text("Quitar última").hubFont(\.caption).foregroundStyle(Palette.textTertiary)
                         }
                         .buttonStyle(.plain)
                     }
@@ -352,9 +350,9 @@ struct GymLiveSession: View {
     private func setRow(_ exercise: LiveExercise, _ set: LiveSet, _ index: Int) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
-                Text("\(index + 1)").font(.system(size: 14, weight: .medium)).monospacedDigit()
+                Text("\(index + 1)").hubFont(\.subhead, weight: .medium, digits: true)
                 if set.isRecord {
-                    Image(systemName: "medal").font(.system(size: 10, weight: .light)).foregroundStyle(GymStyle.record)
+                    Image(systemName: "medal").hubFont(\.micro, weight: .light).foregroundStyle(GymStyle.record)
                 }
             }
             .frame(width: 40, alignment: .leading)
@@ -390,7 +388,7 @@ struct GymLiveSession: View {
                 ZStack {
                     Circle().fill(set.completed ? GymStyle.done.opacity(0.9) : Palette.soft)
                     Image(systemName: "checkmark")
-                        .font(.system(size: Tokens.FontSize.footnote, weight: .regular))
+                        .hubFont(\.footnote, weight: .regular)
                         .foregroundStyle(set.completed ? Palette.bg0 : Palette.textTertiary)
                 }
                 .frame(width: 34, height: 34)
@@ -406,8 +404,7 @@ struct GymLiveSession: View {
         TextField("0", text: text)
             .keyboardType(keyboard)
             .multilineTextAlignment(.center)
-            .font(.system(size: 16, weight: .medium))
-            .monospacedDigit()
+            .hubFont(\.callout, weight: .medium, digits: true)
             .padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).fill(Palette.soft))
             .padding(.horizontal, 6)
@@ -419,12 +416,11 @@ struct GymLiveSession: View {
             let left = timer.left(now: context.date)
             let done = left == 0
             HStack(spacing: 12) {
-                Image(systemName: "timer").font(.system(size: Tokens.FontSize.body, weight: .light)).foregroundStyle(Palette.textSecondary)
+                Image(systemName: "timer").hubFont(\.body, weight: .light).foregroundStyle(Palette.textSecondary)
                 Text(done ? "¡Listo!" : "Descanso").font(.caption).foregroundStyle(Palette.textSecondary)
                 Spacer(minLength: 0)
                 Text(LiveSession.clock(left))
-                    .font(.system(size: 24, weight: .semibold))
-                    .monospacedDigit()
+                    .hubFont(\.title2, weight: .semibold, digits: true)
                     .foregroundStyle(done ? GymStyle.done : Palette.textPrimary)
                 Spacer(minLength: 0)
                 dockButton("+15") { rest?.add(15, now: Date()) }
@@ -444,7 +440,7 @@ struct GymLiveSession: View {
 
     private func dockButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: Tokens.FontSize.caption, weight: .semibold)).monospacedDigit()
+            Text(title).hubFont(\.caption, weight: .semibold, digits: true)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 40, height: 36)
         }
@@ -456,7 +452,7 @@ struct GymLiveSession: View {
             Haptics.selection()
             action()
         } label: {
-            Image(systemName: symbol).font(.system(size: 14, weight: .light))
+            Image(systemName: symbol).hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 36, height: 36)
         }
@@ -475,8 +471,8 @@ struct LiveSummarySheet: View {
     var body: some View {
         FormSheet {
             VStack(spacing: 6) {
-                Image(systemName: "checkmark.circle").font(.system(size: 30, weight: .light)).foregroundStyle(GymStyle.done)
-                Text("Entrenamiento terminado").font(Typeface.serif(20, weight: .semibold))
+                Image(systemName: "checkmark.circle").hubFont(\.title, weight: .light).foregroundStyle(GymStyle.done)
+                Text("Entrenamiento terminado").hubFont(\.title3, weight: .semibold, design: .serif)
                 Text(summary.routineName).font(.caption).foregroundStyle(Palette.textSecondary)
             }
             HStack(alignment: .top, spacing: 0) {
@@ -489,8 +485,8 @@ struct LiveSummarySheet: View {
                     CaptionLabel(text: "Récords")
                     ForEach(summary.records, id: \.self) { line in
                         HStack(spacing: 8) {
-                            Image(systemName: "medal").font(.system(size: 14, weight: .light)).foregroundStyle(GymStyle.record)
-                            Text(line).font(.system(size: 14))
+                            Image(systemName: "medal").hubFont(\.subhead, weight: .light).foregroundStyle(GymStyle.record)
+                            Text(line).hubFont(\.subhead)
                         }
                     }
                 }
@@ -502,7 +498,7 @@ struct LiveSummarySheet: View {
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
             CaptionLabel(text: label)
-            Text(value).font(.system(size: 17, weight: .semibold)).monospacedDigit()
+            Text(value).hubFont(\.headline, weight: .semibold, digits: true)
         }
         .frame(maxWidth: .infinity)
     }
@@ -526,7 +522,7 @@ struct GymExercisePicker: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(item.name).font(.system(size: Tokens.FontSize.body, weight: .medium))
+                                Text(item.name).hubFont(\.body, weight: .medium)
                                 Text("\(CatalogFilter.label(item.category)) · \(item.equipment)")
                                     .font(.caption)
                                     .foregroundStyle(Palette.textSecondary)

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 import GymKit
 
@@ -27,15 +28,14 @@ struct SessionDetailBody: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(exercise.name).font(.system(size: 15, weight: .medium))
+                            Text(exercise.name).hubFont(\.body, weight: .medium)
                             Text("\(CatalogFilter.label(exercise.category)) · \(exercise.equipment)")
                                 .font(.caption)
                                 .foregroundStyle(Palette.textSecondary)
                         }
                         Spacer()
                         Text("\(exercise.doneCount)/\(exercise.sets.count)")
-                            .font(.system(size: 11, weight: .medium))
-                            .monospacedDigit()
+                            .hubFont(\.caption2, weight: .medium, digits: true)
                             .foregroundStyle(Palette.textTertiary)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
@@ -44,23 +44,23 @@ struct SessionDetailBody: View {
                     ForEach(exercise.sets) { set in
                         HStack(spacing: 14) {
                             Text("S\(set.number)")
-                                .font(.system(size: 11, weight: .semibold))
+                                .hubFont(\.caption2, weight: .semibold)
                                 .foregroundStyle(Palette.textTertiary)
                                 .frame(width: 28, alignment: .leading)
                             Text("\(GymText.kg(set.weightKg)) kg").monospacedDigit().frame(width: 80, alignment: .trailing)
                             Text("\(set.reps) reps").monospacedDigit().frame(width: 72, alignment: .trailing)
                             if set.completed && set.isRecord {
-                                Image(systemName: "medal").font(.system(size: 14, weight: .light)).foregroundStyle(GymStyle.record)
+                                Image(systemName: "medal").hubFont(\.subhead, weight: .light).foregroundStyle(GymStyle.record)
                             }
                             Spacer(minLength: 0)
                         }
-                        .font(.system(size: 14))
+                        .hubFont(\.subhead)
                         .opacity(set.completed ? 1 : 0.45)
                     }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(compact ? Palette.soft : Color.clear))
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.control, style: .continuous).fill(compact ? Palette.soft : Color.clear))
                 if !compact && exercise.id != detail.exercises.last?.id { Hairline() }
             }
         }
@@ -78,7 +78,7 @@ struct SessionDetailSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(detail?.routineName ?? "Entrenamiento")
-                    .pageTitleStyle(size: 26)
+                    .pageTitleStyle()
                     .frame(maxWidth: .infinity, alignment: .center)
                 if let detail {
                     SessionDetailBody(detail: detail)
@@ -120,19 +120,19 @@ struct DaySessionsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text(dayTitle(day).prefix(1).uppercased() + dayTitle(day).dropFirst())
-                    .pageTitleStyle(size: 24)
+                    .pageTitleStyle(\.title2)
                     .frame(maxWidth: .infinity, alignment: .center)
                 ForEach(sessions) { session in
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Text(session.routineName ?? "Entrenamiento libre").font(.system(size: 17, weight: .semibold))
+                            Text(session.routineName ?? "Entrenamiento libre").hubFont(\.headline, weight: .semibold)
                             Spacer()
                             Button {
                                 Haptics.tap()
                                 onOpen(session.id)
                             } label: {
                                 Image(systemName: "arrow.right")
-                                    .font(.system(size: 14, weight: .light))
+                                    .hubFont(\.subhead, weight: .light)
                                     .foregroundStyle(Palette.accent)
                                     .frame(width: 34, height: 34)
                                     .background(Circle().fill(Palette.soft))
@@ -192,7 +192,7 @@ struct WeekCalendarCard: View {
                     monthOpen = true
                 } label: {
                     Text(WeekStrip.title(index: index, today: today))
-                        .font(.system(size: 14, weight: .medium))
+                        .hubFont(\.subhead, weight: .medium)
                         .foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
@@ -245,10 +245,9 @@ struct WeekCalendarCard: View {
                     }
                 } label: {
                     VStack(spacing: 5) {
-                        Text(MonthGrid.weekdayLabels[i]).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.textTertiary)
+                        Text(MonthGrid.weekdayLabels[i]).hubFont(\.caption2, weight: .medium).foregroundStyle(Palette.textTertiary)
                         Text("\(day.day)")
-                            .font(.system(size: 15, weight: isToday ? .bold : .medium))
-                            .monospacedDigit()
+                            .hubFont(\.body, weight: isToday ? .bold : .medium, digits: true)
                             .foregroundStyle(isToday ? GymStyle.onFill : Palette.textPrimary)
                             .frame(width: 36, height: 36)
                             .background(Circle().fill(isToday ? GymStyle.fill : Color.clear))
@@ -266,7 +265,7 @@ struct WeekCalendarCard: View {
     private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
+                .hubFont(\.footnote, weight: .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Palette.soft))
@@ -293,14 +292,14 @@ struct MonthSheet: View {
             HStack {
                 step("chevron.left", "Mes anterior") { offset -= 1 }
                 Spacer()
-                Text(MonthGrid.title(for: month)).font(.system(size: 16, weight: .semibold))
+                Text(MonthGrid.title(for: month)).hubFont(\.callout, weight: .semibold)
                 Spacer()
                 step("chevron.right", "Mes siguiente") { offset += 1 }
             }
             VStack(spacing: 6) {
                 HStack(spacing: 0) {
                     ForEach(Array(MonthGrid.weekdayLabels.enumerated()), id: \.offset) { _, label in
-                        Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.textTertiary).frame(maxWidth: .infinity)
+                        Text(label).hubFont(\.caption2, weight: .medium).foregroundStyle(Palette.textTertiary).frame(maxWidth: .infinity)
                     }
                 }
                 ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
@@ -312,8 +311,7 @@ struct MonthSheet: View {
                             } label: {
                                 VStack(spacing: 3) {
                                     Text("\(cell.day.day)")
-                                        .font(.system(size: 14, weight: cell.isToday ? .bold : .medium))
-                                        .monospacedDigit()
+                                        .hubFont(\.subhead, weight: cell.isToday ? .bold : .medium, digits: true)
                                         .foregroundStyle(
                                             cell.isToday ? GymStyle.onFill
                                                 : (cell.inMonth ? Palette.textPrimary : Palette.textTertiary.opacity(0.4))
@@ -340,7 +338,7 @@ struct MonthSheet: View {
             action()
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(Palette.soft))

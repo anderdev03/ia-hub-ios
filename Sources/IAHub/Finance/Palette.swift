@@ -100,27 +100,19 @@ extension Label where Title == Text, Icon == Image {
     }
 }
 
-enum Typeface {
-    static func serif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .serif)
-    }
-
-    static func serifItalic(_ size: CGFloat) -> Font {
-        Font.system(size: size, weight: .regular, design: .serif).italic()
-    }
-}
-
 struct BrandMark: View {
-    var size: CGFloat = 17
+    var size: KeyPath<Tokens.FontSize, CGFloat> = \.headline
     var app = "Finance App"
+
+    @Environment(\.hubType) private var type
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text("I&A")
-                .font(Typeface.serif(size * 1.1, weight: .bold))
+                .font(.system(size: type.size(size) * 1.1, weight: .bold, design: .serif))
                 .foregroundStyle(Palette.accent)
             Text(" " + app)
-                .font(Typeface.serifItalic(size))
+                .font(type.font(size, design: .serif).italic())
                 .foregroundStyle(Palette.textPrimary.opacity(0.52))
         }
         .lineLimit(1)
@@ -134,11 +126,11 @@ struct Hairline: View {
 }
 
 extension View {
-    func pageTitleStyle(size: CGFloat = 26) -> some View {
-        self.font(Typeface.serifItalic(size)).foregroundStyle(Palette.sage)
+    func pageTitleStyle(_ size: KeyPath<Tokens.FontSize, CGFloat> = \.title) -> some View {
+        self.hubFont(size, design: .serif, italic: true).foregroundStyle(Palette.sage)
     }
 
-    func softFill(radius: CGFloat = 14) -> some View {
+    func softFill(radius: CGFloat = Tokens.Radius.md) -> some View {
         self.background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Palette.soft))
     }
 

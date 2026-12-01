@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 enum DueStyle {
@@ -60,7 +61,7 @@ struct RecurringRow: View {
         .padding(.horizontal, item.estimated ? 14 : 0)
         .overlay {
             if item.estimated {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.Radius.chip, style: .continuous)
                     .strokeBorder(Palette.textTertiary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
@@ -80,7 +81,7 @@ struct RecurringRow: View {
     private var trailing: some View {
         if item.isPaid {
             Image(systemName: "checkmark.circle")
-                .font(.system(size: 20, weight: .light))
+                .hubFont(\.title3, weight: .light)
                 .foregroundStyle(FinanceStyle.income)
         } else {
             Button(action: onPay) {
@@ -88,7 +89,7 @@ struct RecurringRow: View {
                     ProgressView().frame(width: 22, height: 22)
                 } else {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 20, weight: .light))
+                        .hubFont(\.title3, weight: .light)
                         .foregroundStyle(Palette.textSecondary)
                 }
             }
@@ -460,7 +461,7 @@ struct RecurringPaymentSheet: View {
                     if templateMode { amountText = Money.editableText(item.amount) }
                 } label: {
                     Text(templateMode ? "Volver al pago" : "Editar plantilla")
-                        .font(.system(size: 11, weight: .semibold))
+                        .hubFont(\.caption2, weight: .semibold)
                         .foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -471,7 +472,7 @@ struct RecurringPaymentSheet: View {
                 VStack(spacing: 2) {
                     AmountField(text: $amountText, tint: amountTint)
                     Text(caption)
-                        .font(.system(size: 11))
+                        .hubFont(\.caption2)
                         .foregroundStyle(Palette.textTertiary)
                 }
 
@@ -480,7 +481,7 @@ struct RecurringPaymentSheet: View {
                     text: $note,
                     prompt: Text(templateMode ? "Nombre" : "Concepto").foregroundColor(Palette.textTertiary.opacity(0.7))
                 )
-                .font(.system(size: 16))
+                .hubFont(\.callout)
                 .multilineTextAlignment(.center)
                 .focused($noteFocused)
                 .underlined(active: noteFocused)
@@ -496,7 +497,7 @@ struct RecurringPaymentSheet: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 12))
+                        .hubFont(\.caption)
                         .foregroundStyle(FinanceStyle.expense)
                         .multilineTextAlignment(.center)
                 }
@@ -598,7 +599,7 @@ struct RecurringPaymentSheet: View {
                 Hairline()
                 FieldRow(symbol: "plusminus") {
                     Text("Estimado (importe no fijo)")
-                        .font(.system(size: 14))
+                        .hubFont(\.subhead)
                         .foregroundStyle(Palette.textSecondary)
                     Spacer(minLength: 0)
                     SquareCheck(isOn: $estimated)
@@ -639,7 +640,7 @@ struct RecurringPaymentSheet: View {
             }
             Button { picker = .date } label: {
                 Image(systemName: "calendar")
-                    .font(.system(size: 13, weight: .light))
+                    .hubFont(\.footnote, weight: .light)
                     .foregroundStyle(custom ? Palette.onAccentFill : Palette.textSecondary)
                     .frame(width: 34, height: 30)
                     .background(Capsule().fill(custom ? Palette.accentFill : Palette.soft))

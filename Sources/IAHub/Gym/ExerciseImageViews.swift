@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import UIKit
 import ImageIO
 import GymKit
@@ -234,7 +235,7 @@ struct ExerciseImageView: View {
                     .background(Palette.soft)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.chip, style: .continuous))
     }
 }
 #endif

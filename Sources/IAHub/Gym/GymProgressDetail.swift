@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import Charts
 import FinanceKit
 import GymKit
@@ -24,7 +25,7 @@ struct ProgressDetailSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(spacing: 4) {
-                    Text(target.row.title).pageTitleStyle(size: 26).multilineTextAlignment(.center)
+                    Text(target.row.title).pageTitleStyle().multilineTextAlignment(.center)
                     Text(target.row.subtitle).font(.caption).foregroundStyle(Palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -70,9 +71,9 @@ struct ProgressDetailSheet: View {
                     let rows = Array(detail.points.reversed())
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, point in
                         HStack {
-                            Text(dayText(point.day)).font(.system(size: 14)).foregroundStyle(Palette.textSecondary)
+                            Text(dayText(point.day)).hubFont(\.subhead).foregroundStyle(Palette.textSecondary)
                             Spacer()
-                            Text(value(point.value, detail)).font(.system(size: 14, weight: .medium)).monospacedDigit()
+                            Text(value(point.value, detail)).hubFont(\.subhead, weight: .medium, digits: true)
                         }
                         .padding(.vertical, 11)
                         if index < rows.count - 1 { Hairline() }

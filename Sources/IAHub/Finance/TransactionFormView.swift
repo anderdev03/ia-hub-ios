@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 private enum FormPicker: Int, Identifiable {
@@ -87,7 +88,7 @@ struct TransactionFormView: View {
 
                 if let message = errorMessage ?? (draft.amountText.isEmpty ? nil : draft.problem) {
                     Text(message)
-                        .font(.system(size: 12))
+                        .hubFont(\.caption)
                         .foregroundStyle(FinanceStyle.expense)
                         .multilineTextAlignment(.center)
                 }
@@ -141,7 +142,7 @@ struct TransactionFormView: View {
                 text: $draft.note,
                 prompt: Text("Concepto").foregroundColor(Palette.textTertiary.opacity(0.7))
             )
-            .font(.system(size: 16))
+            .hubFont(\.callout)
             .multilineTextAlignment(.center)
             .focused($conceptFocused)
             .submitLabel(.done)
@@ -149,7 +150,7 @@ struct TransactionFormView: View {
 
             if editing == nil, draft.note.trimmingCharacters(in: .whitespaces).isEmpty, let name = defaultNote {
                 Text("Se guardará como “\(name)”")
-                    .font(.system(size: 11))
+                    .hubFont(\.caption2)
                     .foregroundStyle(Palette.textTertiary)
             }
         }
@@ -180,7 +181,7 @@ struct TransactionFormView: View {
 
                 FieldRow(symbol: "repeat") {
                     Text("Recurrente")
-                        .font(.system(size: 14))
+                        .hubFont(\.subhead)
                         .foregroundStyle(Palette.textSecondary)
                     Spacer(minLength: 0)
                     SquareCheck(isOn: $draft.isRecurring)
@@ -243,7 +244,7 @@ struct TransactionFormView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Text("Cada")
-                    .font(.system(size: 14))
+                    .hubFont(\.subhead)
                     .foregroundStyle(Palette.textSecondary)
                     .padding(.top, 6)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 6)], spacing: 6) {
@@ -256,7 +257,7 @@ struct TransactionFormView: View {
             }
             HStack {
                 Text("Estimado (importe no fijo)")
-                    .font(.system(size: 14))
+                    .hubFont(\.subhead)
                     .foregroundStyle(Palette.textSecondary)
                 Spacer(minLength: 0)
                 SquareCheck(isOn: $draft.estimated)

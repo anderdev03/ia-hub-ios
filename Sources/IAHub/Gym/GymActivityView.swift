@@ -122,7 +122,7 @@ struct ActivityHeatmap: View {
 
     private func header(_ grid: ActivityGrid) -> some View {
         let streak = HStack(spacing: 4) {
-            Image(systemName: "flame").font(.system(size: 12, weight: .regular))
+            Image(systemName: "flame").hubFont(\.caption, weight: .regular)
             Text(ActivityGrid.streakLabel(home.streak)).font(.caption).monospacedDigit()
         }
         .foregroundStyle(home.streak > 0 ? GymStyle.streak : Palette.textTertiary)
@@ -155,8 +155,7 @@ struct ActivityHeatmap: View {
                         Task { await model.select(value) }
                     } label: {
                         Text(String(value))
-                            .font(.system(size: 12, weight: .medium))
-                            .monospacedDigit()
+                            .hubFont(\.caption, weight: .medium, digits: true)
                             .foregroundStyle(on ? Palette.textPrimary : Palette.textTertiary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 5)
@@ -236,7 +235,7 @@ struct ActivityHeatmap: View {
 
     private func drawRowLabels(_ context: inout GraphicsContext, cell: CGFloat, step: CGFloat) {
         for (index, label) in ActivityGrid.rowLabels.enumerated() where !label.isEmpty {
-            let text = context.resolve(Text(label).font(.system(size: 9)).foregroundColor(Palette.textTertiary))
+            let text = context.resolve(Text(label).font(Tokens.Typography.font(\Tokens.FontSize.micro)).foregroundColor(Palette.textTertiary))
             context.draw(text, at: CGPoint(x: 0, y: labelsHeight + CGFloat(index) * step + cell / 2), anchor: .leading)
         }
     }
@@ -244,7 +243,7 @@ struct ActivityHeatmap: View {
     private func draw(_ context: inout GraphicsContext, size: CGSize, grid: ActivityGrid, cell: CGFloat, step: CGFloat) {
         let labelColor = Palette.textTertiary
         for (index, label) in grid.monthLabels.enumerated() where !label.isEmpty {
-            let text = context.resolve(Text(label).font(.system(size: 10)).foregroundColor(labelColor))
+            let text = context.resolve(Text(label).font(Tokens.Typography.font(\Tokens.FontSize.micro)).foregroundColor(labelColor))
             let textWidth = text.measure(in: size).width
             let x = min(CGFloat(index) * step, size.width - textWidth)
             context.draw(text, at: CGPoint(x: x, y: labelsHeight / 2), anchor: .leading)
@@ -280,13 +279,13 @@ struct ActivityHeatmap: View {
 
     private var legend: some View {
         HStack(spacing: 4) {
-            Text("Menos").font(.system(size: 10))
+            Text("Menos").hubFont(\.micro)
             ForEach(0..<5, id: \.self) { value in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.Radius.xxs, style: .continuous)
                     .fill(level(value))
                     .frame(width: 10, height: 10)
             }
-            Text("Más").font(.system(size: 10))
+            Text("Más").hubFont(\.micro)
         }
         .foregroundStyle(Palette.textTertiary)
         .accessibilityHidden(true)

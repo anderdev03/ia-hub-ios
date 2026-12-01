@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 
 struct HubLoader: View {
     let name: String
@@ -13,7 +14,7 @@ struct HubLoader: View {
             FinanceBackground()
             VStack(spacing: 12) {
                 Text(name)
-                    .font(.system(size: 15, design: .monospaced))
+                    .hubFont(\.body, design: .monospaced)
                     .foregroundStyle(Palette.sage)
                 Capsule()
                     .fill(Palette.textTertiary.opacity(0.25))

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 @MainActor
@@ -249,16 +250,16 @@ struct BudgetsView: View {
         let color = BudgetStyle.color(point.level)
         return VStack(spacing: 1) {
             Text("\(point.percent)%").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(color)
-            Text(Money.format(point.spent, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textSecondary)
+            Text(Money.format(point.spent, hidden: hidden)).hubFont(\.micro).foregroundStyle(Palette.textSecondary)
             if point.amount > 0 {
-                Text("tope " + Money.format(point.amount, hidden: hidden)).font(.system(size: 9)).foregroundStyle(Palette.textTertiary)
+                Text("tope " + Money.format(point.amount, hidden: hidden)).hubFont(\.micro).foregroundStyle(Palette.textTertiary)
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .padding(.vertical, 4)
         .frame(width: 64)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(color.opacity(0.14)))
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).fill(color.opacity(0.14)))
     }
 }
 

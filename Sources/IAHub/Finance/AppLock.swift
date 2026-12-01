@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import LocalAuthentication
 
 @MainActor
@@ -77,11 +78,11 @@ struct LockScreen: View {
         ZStack {
             Palette.bg0.ignoresSafeArea()
             VStack(spacing: 22) {
-                BrandMark(size: 26)
+                BrandMark(size: \.title)
                 if locked {
                     RoundButton(symbol: "faceid", label: "Desbloquear", action: onUnlock)
                     Text("Toca para desbloquear")
-                        .font(.system(size: 12))
+                        .hubFont(\.caption)
                         .foregroundStyle(Palette.textTertiary)
                 }
             }

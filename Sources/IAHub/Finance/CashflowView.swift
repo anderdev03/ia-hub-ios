@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 enum CashflowMode: Hashable {
@@ -78,7 +79,7 @@ private struct MorphLayer: View, Animatable {
                 newPainter.draw(in: &fresh, skipBar: morph.target == nil ? nil : morph.targetId, cutoff: cut, opacity: current.newOpacity)
             }
             let rect = CGRect(x: current.bar.x, y: current.bar.y, width: current.bar.w, height: current.bar.h)
-            let shape = Path(roundedRect: rect, cornerRadius: 3)
+            let shape = Path(roundedRect: rect, cornerRadius: Tokens.Radius.xxs)
             let oldAlpha: Double = (1 - current.barBlend) * current.barOpacity
             let newAlpha: Double = current.barBlend * current.barOpacity
             if oldAlpha > 0.001 { context.fill(shape, with: .color(oldColor.opacity(oldAlpha))) }
@@ -160,9 +161,9 @@ struct CashflowExplorer: View {
                 } label: {
                     HStack(spacing: 5) {
                         Text(settings.groupBy.label)
-                            .font(.system(size: 12, weight: .medium))
+                            .hubFont(\.caption, weight: .medium)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 9, weight: .medium))
+                            .hubFont(\.micro, weight: .medium)
                     }
                     .foregroundStyle(Palette.textSecondary)
                     .padding(.horizontal, 12)
@@ -198,7 +199,7 @@ struct CashflowExplorer: View {
                 zoomOut(trail.count - 1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 12, weight: .medium))
+                    .hubFont(\.caption, weight: .medium)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(Palette.soft))
@@ -211,7 +212,7 @@ struct CashflowExplorer: View {
                 .padding(.horizontal, 4)
             ForEach(trail.indices, id: \.self) { index in
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .medium))
+                    .hubFont(\.micro, weight: .medium)
                     .foregroundStyle(Palette.textTertiary)
                 if index == trail.count - 1 {
                     Text(trail[index].name)
@@ -301,7 +302,7 @@ struct CashflowExplorer: View {
                 .animation(.easeInOut(duration: 0.2), value: loading)
             }
         } else {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.Radius.control, style: .continuous)
                 .fill(Palette.soft)
                 .frame(height: 320)
                 .modifier(ShimmerModifier())
@@ -457,8 +458,7 @@ struct CashflowBarsView: View {
                     .font(sub ? .caption : .subheadline)
                     .monospacedDigit()
                 Text(Cashflow.formatPct(node.pct))
-                    .font(.system(size: 10))
-                    .monospacedDigit()
+                    .hubFont(\.micro, digits: true)
                     .foregroundStyle(Palette.textTertiary)
             }
             GeometryReader { proxy in
@@ -558,13 +558,13 @@ struct CashflowCard: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Flujo del dinero").font(.subheadline.weight(.medium))
-                    Text(range.summaryLabel).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                    Text(range.summaryLabel).hubFont(\.caption2).foregroundStyle(Palette.textTertiary)
                 }
                 Spacer(minLength: 8)
                 Button(action: onDetail) {
                     HStack(spacing: 3) {
                         Text("Ver detalle")
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium))
+                        Image(systemName: "chevron.right").hubFont(\.micro, weight: .medium)
                     }
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
@@ -678,7 +678,7 @@ struct CashflowScreen: View {
                 )
                 if mode == .sankey {
                     Text("Toca un grupo o una cuenta para hacer zoom · mantén pulsado para ver el detalle")
-                        .font(.system(size: 11))
+                        .hubFont(\.caption2)
                         .foregroundStyle(Palette.textTertiary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
@@ -692,7 +692,7 @@ struct CashflowScreen: View {
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .light))
+                        .hubFont(\.body, weight: .light)
                         .foregroundStyle(Palette.textSecondary)
                         .frame(width: 40, height: 40)
                         .background(Circle().fill(Palette.soft))
@@ -755,8 +755,7 @@ struct CashflowScreen: View {
                     amount(abs(report.savings), color: report.savings < 0 ? FinanceStyle.expense : Palette.textPrimary)
                     if let rate = report.savingsRate {
                         Text("\(Cashflow.formatPct(abs(rate))) de los ingresos")
-                            .font(.system(size: 10))
-                            .monospacedDigit()
+                            .hubFont(\.micro, digits: true)
                             .foregroundStyle(Palette.textTertiary)
                     }
                 }
@@ -768,8 +767,8 @@ struct CashflowScreen: View {
             HStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: 8) {
-                        RoundedRectangle(cornerRadius: 4).fill(Palette.soft).frame(width: 56, height: 10)
-                        RoundedRectangle(cornerRadius: 6).fill(Palette.soft).frame(width: 84, height: 20)
+                        RoundedRectangle(cornerRadius: Tokens.Radius.xxs).fill(Palette.soft).frame(width: 56, height: 10)
+                        RoundedRectangle(cornerRadius: Tokens.Radius.xs).fill(Palette.soft).frame(width: 84, height: 20)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -788,8 +787,7 @@ struct CashflowScreen: View {
 
     private func amount(_ value: Double, color: Color) -> some View {
         Text(Money.format(value, hidden: hidden))
-            .font(.system(size: 17, weight: .bold))
-            .monospacedDigit()
+            .hubFont(\.headline, weight: .bold, digits: true)
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.6)

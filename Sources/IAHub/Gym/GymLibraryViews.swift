@@ -145,7 +145,7 @@ struct GymHistoryView: View {
     private func rowContent(_ session: GymSession) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(session.routineName ?? "Entrenamiento").font(.system(size: 16, weight: .medium)).lineLimit(1)
+                Text(session.routineName ?? "Entrenamiento").hubFont(\.callout, weight: .medium).lineLimit(1)
                 Text("\(longDate(session.day)) · \(session.exerciseCount) ejercicio\(session.exerciseCount == 1 ? "" : "s") · \(session.doneSets)/\(session.totalSets) series")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
@@ -153,13 +153,13 @@ struct GymHistoryView: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
-                Text("\(Int(session.volume.rounded()).formatted()) kg").font(.system(size: Tokens.FontSize.body, weight: .medium)).monospacedDigit()
+                Text("\(Int(session.volume.rounded()).formatted()) kg").hubFont(\.body, weight: .medium, digits: true)
                 Text(session.durationSeconds.map(GymFormat.duration) ?? "—")
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Palette.textSecondary)
             }
-            Image(systemName: "chevron.right").font(.system(size: Tokens.FontSize.footnote, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").hubFont(\.footnote, weight: .light).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 18)
         .contentShape(Rectangle())
@@ -264,16 +264,16 @@ struct GymProgressView: View {
     private func progressRow(_ row: ProgressRow) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(row.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                Text(row.title).hubFont(\.callout, weight: .medium).lineLimit(1)
                 Text(row.subtitle).font(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
-                Text(row.value).font(.system(size: Tokens.FontSize.body, weight: .medium)).monospacedDigit()
+                Text(row.value).hubFont(\.body, weight: .medium, digits: true)
                 Text(row.hint).font(.caption).foregroundStyle(Palette.textSecondary)
             }
             trend(row.trend)
-            Image(systemName: "chevron.right").font(.system(size: Tokens.FontSize.footnote, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").hubFont(\.footnote, weight: .light).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())
@@ -283,11 +283,11 @@ struct GymProgressView: View {
     private func trend(_ value: TrendDirection?) -> some View {
         switch value {
         case .up:
-            Image(systemName: "arrow.up.right").font(.system(size: 14, weight: .regular)).foregroundStyle(Palette.sage).frame(width: 20)
+            Image(systemName: "arrow.up.right").hubFont(\.subhead, weight: .regular).foregroundStyle(Palette.sage).frame(width: 20)
         case .down:
-            Image(systemName: "arrow.down.right").font(.system(size: 14, weight: .regular)).foregroundStyle(Palette.rose).frame(width: 20)
+            Image(systemName: "arrow.down.right").hubFont(\.subhead, weight: .regular).foregroundStyle(Palette.rose).frame(width: 20)
         case .flat:
-            Image(systemName: "minus").font(.system(size: 14, weight: .regular)).foregroundStyle(Palette.textTertiary).frame(width: 20)
+            Image(systemName: "minus").hubFont(\.subhead, weight: .regular).foregroundStyle(Palette.textTertiary).frame(width: 20)
         case nil:
             Color.clear.frame(width: 20, height: 1)
         }
@@ -330,18 +330,18 @@ struct GymExercisesView: View {
     private func filterCard(count: Int, active: Bool) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .light)).foregroundStyle(Palette.textTertiary)
+                Image(systemName: "magnifyingglass").hubFont(\.subhead, weight: .light).foregroundStyle(Palette.textTertiary)
                 TextField(
                     "Buscar por nombre, músculo o material…",
                     text: $query,
                     prompt: Text("Buscar por nombre, músculo o material…").foregroundColor(Palette.textTertiary.opacity(0.7))
                 )
-                .font(Tokens.Typography.body)
+                .hubFont(\.body)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark").font(.system(size: Tokens.FontSize.caption, weight: .light)).foregroundStyle(Palette.textTertiary)
+                        Image(systemName: "xmark").hubFont(\.caption, weight: .light).foregroundStyle(Palette.textTertiary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -375,7 +375,7 @@ struct GymExercisesView: View {
                             category = nil
                         }
                     } label: {
-                        Label { Text("Limpiar filtros") } icon: { Image(systemName: "xmark").font(.system(size: 10, weight: .light)) }
+                        Label { Text("Limpiar filtros") } icon: { Image(systemName: "xmark").hubFont(\.micro, weight: .light) }
                             .font(.caption)
                             .foregroundStyle(Palette.textTertiary)
                     }
@@ -409,12 +409,12 @@ struct GymExercisesView: View {
                             .aspectRatio(3 / 2, contentMode: .fit)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.name)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .hubFont(\.subhead, weight: .medium)
                                     .multilineTextAlignment(.leading)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text([item.equipment, item.primaryMuscle].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.system(size: 11))
+                                    .hubFont(\.caption2)
                                     .foregroundStyle(Palette.textSecondary)
                                     .lineLimit(1)
                             }
@@ -461,7 +461,7 @@ struct ExerciseDetailSheet: View {
             )
             .frame(height: 220)
             VStack(spacing: 6) {
-                Text(item.name).font(Typeface.serif(22, weight: .semibold)).multilineTextAlignment(.center)
+                Text(item.name).hubFont(\.title2, weight: .semibold, design: .serif).multilineTextAlignment(.center)
                 Text(CatalogFilter.label(item.category)).font(.caption).foregroundStyle(Palette.textSecondary)
             }
             VStack(spacing: 0) {
@@ -482,7 +482,7 @@ struct ExerciseDetailSheet: View {
             Spacer()
             Text(value).fontWeight(.medium)
         }
-        .font(.system(size: 14))
+        .hubFont(\.subhead)
         .padding(.vertical, 13)
     }
 }
@@ -512,12 +512,16 @@ struct GymSettingsView: View {
                 )
                 .frame(maxWidth: 260)
             }
+            VStack(spacing: 10) {
+                CaptionLabel(text: "Tamaño de letra")
+                FontSizePicker()
+            }
             VStack(alignment: .leading, spacing: 10) {
                 CaptionLabel(text: "Equipamiento").frame(maxWidth: .infinity)
                 ForEach(equipment, id: \.self) { line in
                     HStack(alignment: .top, spacing: 10) {
                         Circle().fill(Palette.textTertiary).frame(width: 3, height: 3).padding(.top, 7)
-                        Text(line).font(Tokens.Typography.footnote).foregroundStyle(Palette.textSecondary)
+                        Text(line).hubFont(\.footnote).foregroundStyle(Palette.textSecondary)
                     }
                 }
             }
@@ -527,7 +531,7 @@ struct GymSettingsView: View {
                     onClose()
                 } label: {
                     Text("Volver al Hub")
-                        .font(.system(size: 14, weight: .medium))
+                        .hubFont(\.subhead, weight: .medium)
                         .foregroundStyle(Palette.accent)
                         .padding(.vertical, 6)
                 }

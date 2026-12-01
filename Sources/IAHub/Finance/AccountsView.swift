@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import Charts
 import FinanceKit
 
@@ -164,7 +165,7 @@ struct AccountsView: View {
     private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .light))
+                .hubFont(\.footnote, weight: .light)
                 .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Palette.soft))
@@ -184,7 +185,7 @@ struct AccountsView: View {
         let entity = (account.entity ?? "").isEmpty ? "Sin entidad" : (account.entity ?? "")
         return HStack(spacing: 12) {
             Image(systemName: AccountKinds.icon(account.type))
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .frame(width: 32, height: 32)
                 .foregroundStyle(tint)
                 .background(Circle().fill(tint.opacity(0.14)))
@@ -193,7 +194,7 @@ struct AccountsView: View {
                     Text(account.name).font(.subheadline).lineLimit(1)
                     if let note {
                         Text(note.badge)
-                            .font(.system(size: 9, weight: .semibold))
+                            .hubFont(\.micro, weight: .semibold)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .foregroundStyle(FinanceStyle.income)
@@ -277,7 +278,7 @@ struct AccountDetailSheet: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: AccountKinds.icon(current.type))
-                    .font(.system(size: 18, weight: .light))
+                    .hubFont(\.headline, weight: .light)
                     .frame(width: 44, height: 44)
                     .foregroundStyle(tint)
                     .background(Circle().fill(tint.opacity(0.14)))
@@ -288,7 +289,7 @@ struct AccountDetailSheet: View {
                 Spacer()
             }
             Text(Money.format(current.balance, currency: current.currency, hidden: hidden))
-                .font(.system(size: 32, weight: .bold))
+                .hubFont(\.display, weight: .bold)
                 .foregroundStyle(current.balance < 0 ? FinanceStyle.expense : Palette.textPrimary)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -499,7 +500,7 @@ struct AccountFormView: View {
                             negative: $negative
                         )
                         Text("Saldo inicial")
-                            .font(.system(size: 11))
+                            .hubFont(\.caption2)
                             .foregroundStyle(Palette.textTertiary)
                     }
                 }
@@ -510,7 +511,7 @@ struct AccountFormView: View {
                         text: $name,
                         prompt: Text("Nombre de la cuenta").foregroundColor(Palette.textTertiary.opacity(0.7))
                     )
-                    .font(.system(size: 16))
+                    .hubFont(\.callout)
                     .multilineTextAlignment(.center)
                     .focused($focus, equals: .name)
                     .underlined(active: focus == .name)
@@ -520,7 +521,7 @@ struct AccountFormView: View {
                         text: $entity,
                         prompt: Text("Entidad (opcional)").foregroundColor(Palette.textTertiary.opacity(0.7))
                     )
-                    .font(.system(size: 16))
+                    .hubFont(\.callout)
                     .multilineTextAlignment(.center)
                     .focused($focus, equals: .entity)
                     .underlined(active: focus == .entity)
@@ -542,7 +543,7 @@ struct AccountFormView: View {
                         Hairline()
                         FieldRow(symbol: "archivebox") {
                             Text("Archivada")
-                                .font(.system(size: 14))
+                                .hubFont(\.subhead)
                                 .foregroundStyle(Palette.textSecondary)
                             Spacer(minLength: 0)
                             SquareCheck(isOn: $archived)
@@ -554,7 +555,7 @@ struct AccountFormView: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 12))
+                        .hubFont(\.caption)
                         .foregroundStyle(FinanceStyle.expense)
                         .multilineTextAlignment(.center)
                 }

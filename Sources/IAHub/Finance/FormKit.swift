@@ -30,7 +30,7 @@ struct DotTab: View {
     var body: some View {
         VStack(spacing: 5) {
             Text(title)
-                .font(.system(size: Tokens.FontSize.footnote, weight: selected ? .semibold : .regular))
+                .hubFont(\.footnote, weight: selected ? .semibold : .regular)
                 .foregroundStyle(selected ? Palette.textPrimary : Palette.textTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -56,7 +56,7 @@ struct SoftSegmented<Value: Hashable>: View {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { selection = option.key }
                 } label: {
                     Text(option.label)
-                        .font(.system(size: 11, weight: .semibold))
+                        .hubFont(\.caption2, weight: .semibold)
                         .foregroundStyle(active ? Palette.accent : Palette.textSecondary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity)
@@ -85,14 +85,12 @@ struct AmountField: View {
 
     @FocusState private var focused: Bool
 
-    private static let font = Font.system(size: 56, weight: .bold).monospacedDigit()
-
     var body: some View {
         HStack(alignment: .center, spacing: 6) {
             if let negative {
                 Button { negative.wrappedValue.toggle() } label: {
                     Text(negative.wrappedValue ? "−" : "+")
-                        .font(.system(size: Tokens.FontSize.title2, weight: .semibold))
+                        .hubFont(\.title2, weight: .semibold)
                         .foregroundStyle(negative.wrappedValue ? Palette.rose : Palette.sage)
                         .frame(width: 36, height: 36)
                         .glassCapsule(interactive: true)
@@ -102,12 +100,12 @@ struct AmountField: View {
                 .accessibilityLabel(negative.wrappedValue ? "Restar al saldo" : "Sumar al saldo")
             }
             Text(text.isEmpty ? "0" : text)
-                .font(Self.font)
+                .hubFont(\.hero, weight: .bold, digits: true)
                 .lineLimit(1)
                 .opacity(0)
                 .overlay(alignment: .leading) {
                     TextField("0", text: $text, prompt: Text("0").foregroundColor(tint.opacity(0.25)))
-                        .font(Self.font)
+                        .hubFont(\.hero, weight: .bold, digits: true)
                         .keyboardType(.decimalPad)
                         .foregroundStyle(tint)
                         .tint(Color.clear)
@@ -115,7 +113,7 @@ struct AmountField: View {
                         .accessibilityLabel("Importe")
                 }
             Text("€")
-                .font(.system(size: 30, weight: .semibold))
+                .hubFont(\.title, weight: .semibold)
                 .foregroundStyle(tint.opacity(0.55))
         }
         .frame(maxWidth: .infinity)
@@ -171,7 +169,7 @@ struct FieldRow<Content: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 18)
             content
@@ -188,7 +186,7 @@ struct PickerButton: View {
     var body: some View {
         Button(action: action) {
             Text(value ?? placeholder)
-                .font(.system(size: 14))
+                .hubFont(\.subhead)
                 .foregroundStyle(value != nil ? Palette.textPrimary : Palette.textSecondary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
@@ -217,7 +215,7 @@ struct RoundButton: View {
                     ProgressView().tint(danger ? Palette.textPrimary : Palette.onAccentFill)
                 } else {
                     Image(systemName: symbol)
-                        .font(.system(size: 20, weight: danger ? .light : .regular))
+                        .hubFont(\.title3, weight: danger ? .light : .regular)
                 }
             }
             .foregroundStyle(danger ? Palette.textPrimary : Palette.onAccentFill)
@@ -240,13 +238,13 @@ struct SquareCheck: View {
             isOn.toggle()
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous)
                     .fill(isOn ? Palette.accentFill : Color.clear)
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous)
                     .strokeBorder(isOn ? Color.clear : Palette.textTertiary.opacity(0.7), lineWidth: 1.5)
                 if isOn {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .light))
+                        .hubFont(\.caption2, weight: .light)
                         .foregroundStyle(Palette.onAccentFill)
                 }
             }
@@ -266,7 +264,7 @@ struct ChipChoice: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .hubFont(\.caption2, weight: .semibold)
                 .foregroundStyle(active ? Palette.onAccentFill : Palette.textSecondary)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
@@ -324,7 +322,7 @@ struct UnderlineField: View {
             text: $text,
             prompt: Text(placeholder).foregroundColor(Palette.textTertiary.opacity(0.7))
         )
-        .font(.system(size: 16))
+        .hubFont(\.callout)
         .keyboardType(keyboard)
         .multilineTextAlignment(.center)
         .focused($focused)
@@ -337,7 +335,7 @@ struct FormCaption: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11))
+            .hubFont(\.caption2)
             .foregroundStyle(Palette.textTertiary)
             .multilineTextAlignment(.center)
     }
@@ -349,7 +347,7 @@ struct FormError: View {
     var body: some View {
         if let message {
             Text(message)
-                .font(Tokens.Typography.caption)
+                .hubFont(\.caption)
                 .foregroundStyle(FinanceStyle.expense)
                 .multilineTextAlignment(.center)
         }
@@ -395,7 +393,7 @@ struct ColorSheet: View {
                     dismiss()
                 } label: {
                     Text("Color automático")
-                        .font(.system(size: Tokens.FontSize.caption, weight: .semibold))
+                        .hubFont(\.caption, weight: .semibold)
                         .foregroundStyle(selected == nil ? Palette.onAccentFill : Palette.textSecondary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
@@ -454,7 +452,7 @@ struct GridPickerSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if let title = section.title {
                             Text(title.uppercased())
-                                .font(.system(size: 10, weight: .semibold))
+                                .hubFont(\.micro, weight: .semibold)
                                 .tracking(1.2)
                                 .foregroundStyle(Palette.textTertiary)
                                 .padding(.horizontal, 4)
@@ -466,7 +464,7 @@ struct GridPickerSheet: View {
                 }
                 if sections.allSatisfy({ $0.items.isEmpty }) {
                     Text("No hay opciones disponibles.")
-                        .font(Tokens.Typography.footnote)
+                        .hubFont(\.footnote)
                         .foregroundStyle(Palette.textTertiary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 20)
@@ -486,7 +484,7 @@ struct GridPickerSheet: View {
     private func cell(_ item: GridPickerItem) -> some View {
         let active = item.id == selected
         let size: CGFloat = compact ? 32 : 40
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous)
         return Button {
             onSelect(item.id)
             dismiss()
@@ -495,18 +493,18 @@ struct GridPickerSheet: View {
                 ZStack {
                     Circle().fill(Palette.glassFill)
                     glyph(item.icon)
-                        .font(.system(size: compact ? 14 : 17, weight: .light))
+                        .hubFont(compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline, weight: .light)
                         .foregroundStyle(active ? Palette.accent : Palette.textSecondary)
                 }
                 .frame(width: size, height: size)
                 Text(item.label)
-                    .font(.system(size: compact ? 10.5 : 12, weight: .medium))
+                    .hubFont(compact ? \Tokens.FontSize.caption2 : \Tokens.FontSize.caption, weight: .medium)
                     .foregroundStyle(active ? Palette.accent : Palette.textPrimary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 if let hint = item.hint {
                     Text(hint)
-                        .font(.system(size: 10))
+                        .hubFont(\.micro)
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
                 }
@@ -529,7 +527,7 @@ struct GridPickerSheet: View {
         case .none:
             EmptyView()
         case .symbol(let name):
-            Image(systemName: name).font(.system(size: compact ? 14 : 17, weight: .light))
+            Image(systemName: name).hubFont(compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline, weight: .light)
         case .category(let name):
             CategoryGlyph(name: name)
         }

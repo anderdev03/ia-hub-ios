@@ -200,7 +200,7 @@ struct DashboardContent: View {
             HStack(spacing: 6) {
                 Circle().fill(on ? color : Palette.textTertiary.opacity(0.4)).frame(width: 7, height: 7)
                 Text(account.name)
-                    .font(.system(size: 11, weight: .medium))
+                    .hubFont(\.caption2, weight: .medium)
                     .lineLimit(1)
             }
             .foregroundStyle(on ? color : Palette.textTertiary)
@@ -274,12 +274,11 @@ struct DashboardContent: View {
                                     .frame(width: 8, height: 8)
                                 Text(row.name)
                                     .strikethrough(!on)
-                                    .font(.system(size: 13))
+                                    .hubFont(\.footnote)
                                     .lineLimit(1)
                                 Spacer(minLength: 8)
                                 Text(Money.format(row.amount, hidden: hidden))
-                                    .font(.system(size: 13))
-                                    .monospacedDigit()
+                                    .hubFont(\.footnote, digits: true)
                             }
                             .foregroundStyle(on ? Palette.textSecondary : Palette.textTertiary)
                             .opacity(on ? 1 : 0.6)
@@ -343,13 +342,12 @@ struct DashboardContent: View {
         let pad = max((high - low) * 0.1, 1)
         return card(nil) {
             HStack {
-                Text("Patrimonio").font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
+                Text("Patrimonio").hubFont(\.caption).foregroundStyle(Palette.textSecondary)
                 Spacer()
-                Text(snapshot.range.summaryLabel).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                Text(snapshot.range.summaryLabel).hubFont(\.caption2).foregroundStyle(Palette.textTertiary)
             }
             Text(Money.format(activeAccounts.reduce(0) { $0 + $1.balance }, hidden: hidden))
-                .font(.system(size: 22, weight: .bold))
-                .monospacedDigit()
+                .hubFont(\.title2, weight: .bold, digits: true)
             if series.count > 1 {
                 Chart(series) { point in
                     AreaMark(
@@ -378,7 +376,7 @@ struct DashboardContent: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title(tx)).font(.subheadline).lineLimit(1)
-                        Text(dateText(tx.day)).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                        Text(dateText(tx.day)).hubFont(\.caption2).foregroundStyle(Palette.textTertiary)
                     }
                     Spacer()
                     Text(Money.format(tx.amount, hidden: hidden))

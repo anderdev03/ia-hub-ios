@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(WebKit) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import WebKit
 
 struct WebScreen: View {
@@ -14,7 +15,7 @@ struct WebScreen: View {
                 .ignoresSafeArea(edges: .bottom)
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .hubFont(\.body, weight: .semibold)
                     .foregroundColor(Theme.fg)
                     .frame(width: 40, height: 40)
                     .background(.ultraThinMaterial, in: Circle())

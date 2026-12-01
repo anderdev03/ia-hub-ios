@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 import HubCore
 
@@ -26,6 +27,11 @@ struct SettingsView: View {
                     .frame(maxWidth: 260)
                 }
 
+                VStack(spacing: 10) {
+                    CaptionLabel(text: "Tamaño de letra")
+                    FontSizePicker()
+                }
+
                 VStack(spacing: 0) {
                     row("folder", "Categorías") { showCategories = true }
                     Hairline()
@@ -33,11 +39,11 @@ struct SettingsView: View {
                     Hairline()
                     HStack(spacing: 14) {
                         Image(systemName: "faceid")
-                            .font(.system(size: 15, weight: .light))
+                            .hubFont(\.body, weight: .light)
                             .foregroundStyle(Palette.textTertiary)
                             .frame(width: 20)
                         Text("Bloqueo con Face ID")
-                            .font(.system(size: 14))
+                            .hubFont(\.subhead)
                         Spacer(minLength: 0)
                         SquareCheck(isOn: $faceID)
                     }
@@ -56,8 +62,7 @@ struct SettingsView: View {
                 .glassCard(radius: 22)
 
                 Text("Finance v" + HubCatalog.financeVersion)
-                    .font(.system(size: 11))
-                    .monospacedDigit()
+                    .hubFont(\.caption2, digits: true)
                     .foregroundStyle(Palette.textTertiary)
             }
             .padding(.horizontal, 20)
@@ -84,16 +89,16 @@ struct SettingsView: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .foregroundStyle(tint == Palette.textPrimary ? Palette.textTertiary : tint)
                     .frame(width: 20)
                 Text(title)
-                    .font(.system(size: 14))
+                    .hubFont(\.subhead)
                     .foregroundStyle(tint)
                 Spacer(minLength: 0)
                 if chevron {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .light))
+                        .hubFont(\.caption2, weight: .light)
                         .foregroundStyle(Palette.textTertiary)
                 }
             }

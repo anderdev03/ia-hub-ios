@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 
 struct ShimmerModifier: ViewModifier {
     @State private var phase: CGFloat = -1
@@ -29,12 +30,12 @@ struct SkeletonCard: View {
     let height: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 30, style: .continuous)
+        RoundedRectangle(cornerRadius: Tokens.Radius.surface, style: .continuous)
             .fill(Palette.soft)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .modifier(ShimmerModifier())
-            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.surface, style: .continuous))
     }
 }
 

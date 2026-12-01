@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 import GymKit
 
@@ -169,8 +170,7 @@ struct GymRecurringCard: View {
                 CaptionLabel(text: "Esta semana")
                 Spacer()
                 Text("\(home.recurringDone)/\(home.recurringTotal)")
-                    .font(.system(size: 13, weight: .semibold))
-                    .monospacedDigit()
+                    .hubFont(\.footnote, weight: .semibold, digits: true)
                     .foregroundStyle(Palette.textSecondary)
             }
             ProgressBar(value: Double(home.recurringDone) / Double(max(home.recurringTotal, 1)), tint: GymStyle.done)
@@ -194,7 +194,7 @@ struct GymRecurringCard: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon(item.status))
-                    .font(.system(size: 20, weight: .light))
+                    .hubFont(\.title3, weight: .light)
                     .foregroundStyle(color(item.status))
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
@@ -219,7 +219,7 @@ struct GymRecurringCard: View {
         let tint: Color = due.tone == .overdue ? GymStyle.overdue : (due.tone == .today ? GymStyle.accent : Palette.textSecondary)
         let fill: Color = due.tone == .overdue ? GymStyle.overdue.opacity(0.14) : (due.tone == .today ? GymStyle.fill.opacity(0.22) : Palette.soft)
         return Text(due.text)
-            .font(.system(size: 11, weight: .semibold))
+            .hubFont(\.caption2, weight: .semibold)
             .foregroundStyle(tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -261,7 +261,7 @@ struct CheckSheet: View {
     var body: some View {
         FormSheet {
             VStack(spacing: 4) {
-                Text(item.name).font(Typeface.serif(20, weight: .semibold))
+                Text(item.name).hubFont(\.title3, weight: .semibold, design: .serif)
                 Text("\(GymText.weekdayNames[item.weekday]) · \(item.exerciseCount) ejercicios")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
@@ -271,10 +271,10 @@ struct CheckSheet: View {
                 Spacer()
                 Text(GymText.lastLabel(item.lastDay, today: today)).fontWeight(.medium)
             }
-            .font(.system(size: 14))
+            .hubFont(\.subhead)
             .padding(.horizontal, 16)
             .padding(.vertical, 13)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.soft))
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous).fill(Palette.soft))
 
             if bySession, let day = item.doneDay {
                 Text("Hecho · \(DayLabel.text(Day(key: day) ?? Day.today()))")
@@ -307,11 +307,11 @@ struct CheckSheet: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 15, weight: .light)).frame(width: 20)
+                Image(systemName: symbol).hubFont(\.body, weight: .light).frame(width: 20)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
+                    Text(title).hubFont(\.subhead, weight: .semibold)
                     if let detail {
-                        Text(detail).font(.system(size: 11)).foregroundStyle(Palette.textSecondary)
+                        Text(detail).hubFont(\.caption2).foregroundStyle(Palette.textSecondary)
                     }
                 }
                 Spacer()
@@ -319,7 +319,7 @@ struct CheckSheet: View {
             .foregroundStyle(primary ? GymStyle.onFill : Palette.textPrimary)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(primary ? GymStyle.fill : Palette.soft))
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous).fill(primary ? GymStyle.fill : Palette.soft))
             .opacity(busy ? 0.5 : 1)
         }
         .buttonStyle(.plain)
@@ -350,12 +350,11 @@ struct VolumeSection: View {
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(Int(current?.volume ?? 0).formatted())
-                        .font(.system(size: 20, weight: .bold))
-                        .monospacedDigit()
+                        .hubFont(\.title3, weight: .bold, digits: true)
                     Text("kg").font(.caption).foregroundStyle(Palette.textSecondary)
                     if let delta {
                         Text("\(delta >= 0 ? "+" : "")\(delta)%")
-                            .font(.system(size: 12, weight: .medium))
+                            .hubFont(\.caption, weight: .medium)
                             .foregroundStyle(delta >= 0 ? GymStyle.done : Palette.textTertiary)
                             .padding(.leading, 4)
                     }
@@ -376,8 +375,7 @@ struct VolumeSection: View {
                                     .frame(width: 24, height: max(4, 80 * week.volume / maxVolume))
                             }
                             Text(label(i))
-                                .font(.system(size: 10))
-                                .monospacedDigit()
+                                .hubFont(\.micro, digits: true)
                                 .lineLimit(1)
                                 .fixedSize()
                                 .foregroundStyle(on ? Palette.textPrimary : Palette.textTertiary)
@@ -427,7 +425,7 @@ struct HighlightsSection: View {
                         ForEach(records) { record in
                             HStack(spacing: 12) {
                                 Image(systemName: "medal")
-                                    .font(.system(size: 15, weight: .light))
+                                    .hubFont(\.body, weight: .light)
                                     .foregroundStyle(GymStyle.record)
                                     .frame(width: 20)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -436,8 +434,7 @@ struct HighlightsSection: View {
                                 }
                                 Spacer()
                                 Text("\(GymText.kg(record.weightKg)) kg × \(record.reps)")
-                                    .font(.system(size: 13))
-                                    .monospacedDigit()
+                                    .hubFont(\.footnote, digits: true)
                                     .foregroundStyle(Palette.textSecondary)
                             }
                             .padding(.horizontal, 8)

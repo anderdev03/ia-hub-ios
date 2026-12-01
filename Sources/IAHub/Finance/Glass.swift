@@ -1,9 +1,10 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 
 extension View {
     @ViewBuilder
-    func glassCard(radius: CGFloat = 30) -> some View {
+    func glassCard(radius: CGFloat = Tokens.Radius.surface) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {

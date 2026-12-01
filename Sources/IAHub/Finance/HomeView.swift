@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import Charts
 import FinanceKit
 
@@ -176,13 +177,13 @@ struct HomeView: View {
     private var timingLabel: some View {
         if let millis = model.lastLoadMillis {
             Text(model.fromCache ? "caché" : "\(millis) ms")
-                .font(.system(size: 9, design: .monospaced))
+                .hubFont(\.micro, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(8)
                 .allowsHitTesting(false)
         } else if model.fromCache {
             Text("caché")
-                .font(.system(size: 9, design: .monospaced))
+                .hubFont(\.micro, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(8)
                 .allowsHitTesting(false)
@@ -206,7 +207,7 @@ struct HomeView: View {
                 CaptionLabel(text: "Dashboard")
                 Spacer()
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 12, weight: .light))
+                    .hubFont(\.caption, weight: .light)
                     .foregroundStyle(Palette.textTertiary)
                     .rotationEffect(.degrees(showDashboard ? 180 : 0))
             }
@@ -277,7 +278,7 @@ struct HomeView: View {
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .light))
+                .hubFont(\.body, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 38, height: 38)
                 .background(Circle().fill(Palette.soft))
@@ -303,15 +304,15 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if wide {
                     Text("Hey there, Andia")
-                        .pageTitleStyle(size: 26)
+                        .pageTitleStyle()
                         .lineLimit(1)
                     Text(HomeView.longDate())
-                        .font(.system(size: 13))
+                        .hubFont(\.footnote)
                         .foregroundStyle(Palette.textSecondary)
                 } else {
-                    BrandMark(size: 16)
+                    BrandMark(size: \.callout)
                     Text("Hey there, Andia")
-                        .pageTitleStyle(size: 21)
+                        .pageTitleStyle(\.title3)
                         .lineLimit(1)
                 }
             }
@@ -408,7 +409,7 @@ struct PatrimonyCard: View {
                     Spacer()
                     Text(Money.format(patrimony.total, hidden: hidden))
                         .contentTransition(.numericText())
-                        .font(.system(size: 26, weight: .bold))
+                        .hubFont(\.title, weight: .bold)
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                 }
@@ -430,13 +431,12 @@ struct PatrimonyCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Reserva disponible").font(.caption)
                         Text("Líquido menos recurrentes pendientes este mes")
-                            .font(.system(size: 10))
+                            .hubFont(\.micro)
                             .foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
                     Text(reserve.map { Money.format($0, hidden: hidden) } ?? "—")
-                        .font(.system(size: 16, weight: .bold))
-                        .monospacedDigit()
+                        .hubFont(\.callout, weight: .bold, digits: true)
                         .foregroundStyle((reserve ?? 0) < 0 ? FinanceStyle.expense : Palette.textPrimary)
                 }
 
@@ -445,7 +445,7 @@ struct PatrimonyCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Piso").font(.caption)
                         Text("Aportado, aparte del dinero")
-                            .font(.system(size: 10))
+                            .hubFont(\.micro)
                             .foregroundStyle(Palette.textSecondary)
                     }
                     Spacer()
@@ -456,8 +456,7 @@ struct PatrimonyCard: View {
                             .foregroundStyle(Palette.textSecondary)
                         if let remaining = patrimony.propertyRemaining {
                             Text("Quedan " + Money.format(remaining, hidden: hidden))
-                                .font(.system(size: 10))
-                                .monospacedDigit()
+                                .hubFont(\.micro, digits: true)
                                 .foregroundStyle(Palette.textTertiary)
                         }
                     }
@@ -476,7 +475,7 @@ struct PatrimonyCard: View {
         HStack(spacing: 10) {
             Circle().fill(color).frame(width: 9, height: 9)
             Text(title).font(.subheadline).foregroundStyle(Palette.textSecondary)
-            Text(String(format: "%.0f%%", percent)).font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
+            Text(String(format: "%.0f%%", percent)).hubFont(\.micro).foregroundStyle(Palette.textTertiary)
             Spacer()
             Text(Money.format(value, hidden: hidden))
                 .font(.subheadline.weight(.semibold))
@@ -510,7 +509,7 @@ struct BudgetAlertsCard: View {
                     }
                 }
                 if alerts.count > 3 {
-                    Text("y \(alerts.count - 3) más").font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
+                    Text("y \(alerts.count - 3) más").hubFont(\.micro).foregroundStyle(Palette.textTertiary)
                 }
             }
             .padding(.horizontal, 16)
@@ -554,17 +553,16 @@ struct SummaryRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .light))
+                    .hubFont(\.caption2, weight: .light)
                     .foregroundStyle(color)
                 Text(title)
-                    .font(.system(size: 11))
+                    .hubFont(\.caption2)
                     .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
             }
             Text(hidden ? Money.format(value, hidden: true) : sign + Money.format(value))
                 .contentTransition(.numericText())
-                .font(.system(size: wide ? 20 : 16, weight: .bold))
-                .monospacedDigit()
+                .hubFont(wide ? \Tokens.FontSize.title3 : \Tokens.FontSize.callout, weight: .bold, digits: true)
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)

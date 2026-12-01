@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 struct RecurringGroupedList: View {
@@ -46,7 +47,7 @@ struct RecurringGroupedList: View {
 
     private func header(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 11, weight: .semibold))
+            .hubFont(\.caption2, weight: .semibold)
             .foregroundStyle(Palette.textSecondary)
     }
 
@@ -60,7 +61,7 @@ struct RecurringGroupedList: View {
     private func innerView(_ inner: RecurringSubgroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(inner.title)
-                .font(.system(size: 11, weight: .semibold))
+                .hubFont(\.caption2, weight: .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 4)
             RecurringRowList(items: inner.items, today: today, payingId: payingId, onOpen: onOpen, onPay: onPay)
@@ -113,7 +114,7 @@ struct RecurringCalendarView: View {
             HStack(spacing: 1) {
                 ForEach(weekdays, id: \.self) { day in
                     Text(day)
-                        .font(.system(size: 10, weight: .semibold))
+                        .hubFont(\.micro, weight: .semibold)
                         .foregroundStyle(Palette.textTertiary)
                         .frame(maxWidth: .infinity)
                 }
@@ -138,7 +139,7 @@ struct RecurringCalendarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(monthTitle).font(.subheadline.weight(.semibold))
                 Text("\(items.count) \(items.count == 1 ? "recurrente" : "recurrentes")")
-                    .font(.system(size: 11))
+                    .hubFont(\.caption2)
                     .foregroundStyle(Palette.textTertiary)
             }
             Spacer()
@@ -146,7 +147,7 @@ struct RecurringCalendarView: View {
                 roundButton("chevron.left", label: "Mes anterior") { shift(-1) }
                 Button { goToday() } label: {
                     Text("Hoy")
-                        .font(.system(size: 11, weight: .semibold))
+                        .hubFont(\.caption2, weight: .semibold)
                         .foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 12)
                         .frame(height: 32)
@@ -161,7 +162,7 @@ struct RecurringCalendarView: View {
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .light))
+                .hubFont(\.caption, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Palette.soft))
@@ -178,7 +179,7 @@ struct RecurringCalendarView: View {
             }
         }
         .background(Palette.glassBorder)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.control, style: .continuous))
     }
 
     @ViewBuilder
@@ -192,8 +193,7 @@ struct RecurringCalendarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("\(day.day)")
-                        .font(.system(size: wide ? 11 : 10, weight: isToday ? .bold : .regular))
-                        .monospacedDigit()
+                        .hubFont(wide ? \Tokens.FontSize.caption2 : \Tokens.FontSize.micro, weight: isToday ? .bold : .regular, digits: true)
                         .foregroundStyle(isToday ? Palette.onAccentFill : Palette.textSecondary)
                         .frame(width: 20, height: 20)
                         .background(Circle().fill(isToday ? Palette.accentFill : Color.clear))
@@ -201,7 +201,7 @@ struct RecurringCalendarView: View {
                     if list.count > 2 && !wide {
                         Button { detail = DayKey(id: day.key) } label: {
                             Text("+\(list.count - 2)")
-                                .font(.system(size: 9))
+                                .hubFont(\.micro)
                                 .foregroundStyle(Palette.textTertiary)
                         }
                         .buttonStyle(.plain)
@@ -211,7 +211,7 @@ struct RecurringCalendarView: View {
                 if list.count > 2 && wide {
                     Button { detail = DayKey(id: day.key) } label: {
                         Text("+\(list.count - 2) más")
-                            .font(.system(size: 9))
+                            .hubFont(\.micro)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .buttonStyle(.plain)
@@ -233,8 +233,7 @@ struct RecurringCalendarView: View {
         } label: {
             VStack(spacing: 4) {
                 Text("\(day.day)")
-                    .font(.system(size: 12, weight: isToday ? .bold : .regular))
-                    .monospacedDigit()
+                    .hubFont(\.caption, weight: isToday ? .bold : .regular, digits: true)
                     .foregroundStyle(isToday ? Palette.onAccentFill : Palette.textSecondary)
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(isToday ? Palette.accentFill : Color.clear))
@@ -263,13 +262,13 @@ struct RecurringCalendarView: View {
         return Button { onSelect(item) } label: {
             Text(item.title)
                 .strikethrough(item.isPaid)
-                .font(.system(size: wide ? 10 : 9))
+                .hubFont(\.micro)
                 .lineLimit(1)
                 .foregroundStyle(tint)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(tint.opacity(0.13)))
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous).fill(tint.opacity(0.13)))
                 .opacity(item.isPaid ? 0.7 : 1)
         }
         .buttonStyle(.plain)
@@ -286,7 +285,7 @@ struct RecurringCalendarView: View {
     private func legendItem(_ color: Color, _ title: String) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 6, height: 6)
-            Text(title).font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
+            Text(title).hubFont(\.micro).foregroundStyle(Palette.textTertiary)
         }
     }
 
@@ -325,9 +324,9 @@ struct RecurringCalendarView: View {
         return ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 2) {
-                    Text(Self.longDate(key)).font(.system(size: 17, weight: .bold))
+                    Text(Self.longDate(key)).hubFont(\.headline, weight: .bold)
                     Text("\(list.count) \(list.count == 1 ? "recurrente" : "recurrentes")")
-                        .font(.system(size: 11))
+                        .hubFont(\.caption2)
                         .foregroundStyle(Palette.textTertiary)
                 }
                 VStack(spacing: 6) {
@@ -341,7 +340,7 @@ struct RecurringCalendarView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.title).font(.subheadline.weight(.medium)).lineLimit(1)
                                     Text([item.categoryName, item.accountName].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.system(size: 11))
+                                        .hubFont(\.caption2)
                                         .foregroundStyle(Palette.textTertiary)
                                         .lineLimit(1)
                                 }
@@ -351,14 +350,14 @@ struct RecurringCalendarView: View {
                                         .font(.subheadline.weight(.semibold))
                                         .monospacedDigit()
                                     Text(item.isPaid ? "Pagado" : "Pendiente")
-                                        .font(.system(size: 10))
+                                        .hubFont(\.micro)
                                         .foregroundStyle(item.isPaid ? FinanceStyle.income : Palette.textTertiary)
                                 }
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 12)
                             .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.soft))
+                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous).fill(Palette.soft))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

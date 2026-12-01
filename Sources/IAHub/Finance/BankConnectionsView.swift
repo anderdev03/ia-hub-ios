@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 private struct LinkTarget: Identifiable {
@@ -28,9 +29,9 @@ struct BankConnectionsView: View {
         SheetContainer(title: "Bancos conectados", headless: true) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Bancos conectados").pageTitleStyle(size: 24)
+                    Text("Bancos conectados").pageTitleStyle(\.title2)
                     Text("Sincroniza tus movimientos bancarios")
-                        .font(.system(size: 13))
+                        .hubFont(\.footnote)
                         .foregroundStyle(Palette.textSecondary)
                 }
                 ErrorLine(message: errorMessage)
@@ -44,9 +45,9 @@ struct BankConnectionsView: View {
                 ForEach(connections) { connection in card(connection) }
                 Button { showWeb = true } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "plus").font(.system(size: 13, weight: .light))
+                        Image(systemName: "plus").hubFont(\.footnote, weight: .light)
                         Text("Conectar un banco")
-                            .font(.system(size: 13, weight: .semibold))
+                            .hubFont(\.footnote, weight: .semibold)
                     }
                     .foregroundStyle(Palette.accent)
                     .frame(maxWidth: .infinity)
@@ -55,7 +56,7 @@ struct BankConnectionsView: View {
                 }
                 .buttonStyle(.plain)
                 Text("La conexión con un banco nuevo se autoriza en la web del banco y se completa en la versión web.")
-                    .font(.system(size: 11))
+                    .hubFont(\.caption2)
                     .foregroundStyle(Palette.textTertiary)
             }
         }
@@ -97,20 +98,20 @@ struct BankConnectionsView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "building.columns")
-                    .font(.system(size: 16, weight: .light))
+                    .hubFont(\.callout, weight: .light)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 38, height: 38)
                     .background(Circle().fill(Palette.soft))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(connection.institutionName).font(.subheadline.weight(.medium)).lineLimit(1)
                     Text(results[connection.id] ?? "Creada el " + dateText(connection.createdAt))
-                        .font(.system(size: 11))
+                        .hubFont(\.caption2)
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Text(connection.statusLabel)
-                    .font(.system(size: 10, weight: .semibold))
+                    .hubFont(\.micro, weight: .semibold)
                     .foregroundStyle(tint)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -147,16 +148,16 @@ struct BankConnectionsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(account.name ?? account.maskedIban ?? "Cuenta").font(.subheadline).lineLimit(1)
                                     Text(account.maskedIban ?? account.currency)
-                                        .font(.system(size: 11))
+                                        .hubFont(\.caption2)
                                         .foregroundStyle(Palette.textTertiary)
                                 }
                                 Spacer(minLength: 8)
                                 Text(accountName(account.accountId) ?? "Sin vincular")
-                                    .font(.system(size: 12))
+                                    .hubFont(\.caption)
                                     .foregroundStyle(account.accountId == nil ? Palette.textTertiary : Palette.accent)
                                     .lineLimit(1)
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .light))
+                                    .hubFont(\.caption2, weight: .light)
                                     .foregroundStyle(Palette.textTertiary)
                             }
                             .padding(.vertical, 11)

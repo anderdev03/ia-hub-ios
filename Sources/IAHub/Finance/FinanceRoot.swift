@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import HubCore
 import FinanceKit
 
@@ -10,6 +11,7 @@ struct FinanceRoot: View {
     @StateObject private var session = FinanceSession()
     @StateObject private var lock = AppLock()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(FontSizeSetting.key) private var fontSize = FontSizeSetting.normal
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     private var isLoggedIn: Bool {
@@ -54,6 +56,7 @@ struct FinanceRoot: View {
         .task(id: isLoggedIn) { if isLoggedIn { await lock.authenticate() } }
         .onDisappear { AppLock.touch() }
         .task { await session.restore() }
+        .hubFontScale(fontSize)
     }
 }
 #endif
@@ -69,20 +72,20 @@ struct FinanceUnavailable: View {
             FinanceBackground()
             VStack(spacing: 18) {
                 Text("finance")
-                    .font(.system(size: 15, design: .monospaced))
+                    .hubFont(\.body, design: .monospaced)
                     .foregroundStyle(Palette.sage)
                 Text(message)
-                    .font(.system(size: 13))
+                    .hubFont(\.footnote)
                     .foregroundStyle(Palette.textSecondary)
                     .multilineTextAlignment(.center)
                 HStack(spacing: 22) {
                     Button("Reintentar", action: onRetry)
                         .foregroundStyle(Palette.textSecondary)
                     Button("← ia-hub", action: onClose)
-                        .font(.system(size: 14, design: .monospaced))
+                        .hubFont(\.subhead, design: .monospaced)
                         .foregroundStyle(Palette.textTertiary)
                 }
-                .font(.system(size: 14, weight: .medium))
+                .hubFont(\.subhead, weight: .medium)
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 32)
@@ -259,7 +262,7 @@ private struct FinanceSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BrandMark(size: 16)
+            BrandMark(size: \.callout)
                 .padding(.horizontal, 14)
                 .frame(height: 50, alignment: .leading)
             Hairline()
@@ -276,8 +279,7 @@ private struct FinanceSidebar: View {
             Hairline()
             HStack(spacing: 4) {
                 Text("v" + HubCatalog.financeVersion)
-                    .font(.system(size: 10, weight: .medium))
-                    .monospacedDigit()
+                    .hubFont(\.micro, weight: .medium, digits: true)
                     .foregroundStyle(Palette.textTertiary)
                     .padding(.leading, 6)
                 Spacer(minLength: 0)
@@ -296,7 +298,7 @@ private struct FinanceSidebar: View {
     private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 34, height: 34)
                 .contentShape(Rectangle())
@@ -307,7 +309,7 @@ private struct FinanceSidebar: View {
 
     private func row(_ item: (id: Int, title: String, symbol: String)) -> some View {
         let active = selection == item.id
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
         return Button {
             switch item.id {
             case 11: onOpenSettings()
@@ -316,10 +318,10 @@ private struct FinanceSidebar: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
-                    .font(.system(size: 14, weight: .light))
+                    .hubFont(\.subhead, weight: .light)
                     .frame(width: 18)
                 Text(item.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .hubFont(\.footnote, weight: .medium)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(active ? Palette.liquid : Palette.textSecondary)
@@ -341,7 +343,7 @@ private struct FinanceSidebar: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text(item.sidebarLabel)
-                                .font(.system(size: 12))
+                                .hubFont(\.caption)
                                 .frame(maxWidth: .infinity, alignment: .trailing)
                             ZStack {
                                 PulseDot(

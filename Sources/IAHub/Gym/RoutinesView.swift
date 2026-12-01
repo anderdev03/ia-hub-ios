@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import GymKit
 
 private let shortWeekdays = ["L", "M", "X", "J", "V", "S", "D"]
@@ -61,8 +62,8 @@ struct RoutinesView: View {
                             creating = true
                         } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: "plus").font(.system(size: 13, weight: .light))
-                                Text("Nueva rutina").font(.system(size: 14, weight: .medium))
+                                Image(systemName: "plus").hubFont(\.footnote, weight: .light)
+                                Text("Nueva rutina").hubFont(\.subhead, weight: .medium)
                             }
                             .foregroundStyle(Palette.textSecondary)
                             .frame(maxWidth: .infinity)
@@ -112,14 +113,14 @@ struct RoutineRow: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(routine.name).font(Typeface.serif(20, weight: .semibold))
+                Text(routine.name).hubFont(\.title3, weight: .semibold, design: .serif)
                 Text("\(routine.exerciseCount) ejercicios · \(routine.totalSets) series")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
                 WeekdayChips(weekdays: routine.weekdays)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").hubFont(\.footnote, weight: .light).foregroundStyle(Palette.textTertiary)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,7 +136,7 @@ struct WeekdayChips: View {
             ForEach(0..<7, id: \.self) { index in
                 let on = weekdays.contains(index)
                 Text(shortWeekdays[index])
-                    .font(.system(size: 11, weight: .semibold))
+                    .hubFont(\.caption2, weight: .semibold)
                     .frame(width: 22, height: 22)
                     .foregroundStyle(on ? GymStyle.onFill : Palette.textTertiary)
                     .background(Circle().fill(on ? GymStyle.fill : Palette.soft))
@@ -193,17 +194,17 @@ struct RoutineDetailView: View {
                     HStack(spacing: 12) {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left")
-                                .font(.system(size: 15, weight: .light))
+                                .hubFont(\.body, weight: .light)
                                 .frame(width: 40, height: 40)
                                 .glassCapsule(interactive: true)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Volver")
-                        Text(routine.name).pageTitleStyle(size: wide ? 32 : 26).lineLimit(1)
+                        Text(routine.name).pageTitleStyle().lineLimit(1)
                         Spacer()
                         Button { editing = true } label: {
                             Image(systemName: "pencil")
-                                .font(.system(size: 15, weight: .light))
+                                .hubFont(\.body, weight: .light)
                                 .foregroundStyle(Palette.textSecondary)
                                 .frame(width: 40, height: 40)
                                 .glassCapsule(interactive: true)
@@ -242,8 +243,8 @@ struct RoutineDetailView: View {
 
                     Button { adding = true } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "plus").font(.system(size: 13, weight: .light))
-                            Text("Añadir ejercicio").font(.system(size: 14, weight: .medium))
+                            Image(systemName: "plus").hubFont(\.footnote, weight: .light)
+                            Text("Añadir ejercicio").hubFont(\.subhead, weight: .medium)
                         }
                         .foregroundStyle(Palette.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -254,8 +255,8 @@ struct RoutineDetailView: View {
 
                     Button { Task { await begin() } } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "play").font(.system(size: 14, weight: .light))
-                            Text("Iniciar entrenamiento").font(.system(size: 15, weight: .semibold))
+                            Image(systemName: "play").hubFont(\.subhead, weight: .light)
+                            Text("Iniciar entrenamiento").hubFont(\.body, weight: .semibold)
                         }
                         .foregroundStyle(GymStyle.onFill)
                         .frame(maxWidth: .infinity)
@@ -278,7 +279,7 @@ struct RoutineDetailView: View {
         .overlay(alignment: .bottom) {
             if saveError {
                 Text("No se pudo guardar. Revisa la conexión.")
-                    .font(.system(size: 12))
+                    .hubFont(\.caption)
                     .foregroundStyle(FinanceStyle.expense)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -364,7 +365,7 @@ struct RoutineDetailView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 15, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .foregroundStyle(Palette.textTertiary)
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
@@ -400,7 +401,7 @@ struct RoutineEditSheet: View {
                             withAnimation(.easeInOut(duration: 0.15)) { draft.toggleWeekday(day) }
                         } label: {
                             Text(names[day])
-                                .font(.system(size: 13, weight: .semibold))
+                                .hubFont(\.footnote, weight: .semibold)
                                 .foregroundStyle(on ? GymStyle.onFill : Palette.textSecondary)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 38)
@@ -441,7 +442,7 @@ struct LineEditSheet: View {
 
     var body: some View {
         FormSheet {
-            Text(line.exercise.name).font(Typeface.serif(20, weight: .semibold)).multilineTextAlignment(.center)
+            Text(line.exercise.name).hubFont(\.title3, weight: .semibold, design: .serif).multilineTextAlignment(.center)
             VStack(spacing: 4) {
                 stepper("Series", value: $sets, step: 1, range: 1...20, suffix: "")
                 Hairline()
@@ -455,12 +456,11 @@ struct LineEditSheet: View {
 
     private func stepper(_ title: String, value: Binding<Int>, step: Int, range: ClosedRange<Int>, suffix: String) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 14)).foregroundStyle(Palette.textSecondary)
+            Text(title).hubFont(\.subhead).foregroundStyle(Palette.textSecondary)
             Spacer()
             roundStep("minus") { value.wrappedValue = max(range.lowerBound, value.wrappedValue - step) }
             Text("\(value.wrappedValue)\(suffix)")
-                .font(.system(size: 16, weight: .semibold))
-                .monospacedDigit()
+                .hubFont(\.callout, weight: .semibold, digits: true)
                 .frame(minWidth: 56)
             roundStep("plus") { value.wrappedValue = min(range.upperBound, value.wrappedValue + step) }
         }
@@ -473,7 +473,7 @@ struct LineEditSheet: View {
             action()
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .light))
+                .hubFont(\.footnote, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Palette.soft))

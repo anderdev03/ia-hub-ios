@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import Charts
 import GymKit
 
@@ -37,11 +38,11 @@ struct GymStrengthSection: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(exercise.name).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                                Text(exercise.name).hubFont(\.callout, weight: .medium).lineLimit(1)
                                 Text(exercise.subtitle).font(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
                             }
                             Spacer(minLength: 8)
-                            Image(systemName: "chevron.down").font(.system(size: 13, weight: .light)).foregroundStyle(Palette.textTertiary)
+                            Image(systemName: "chevron.down").hubFont(\.footnote, weight: .light).foregroundStyle(Palette.textTertiary)
                         }
                         .contentShape(Rectangle())
                     }
@@ -78,13 +79,12 @@ struct GymStrengthSection: View {
                 FlatList(data.records) { record in
                     HStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(record.label).font(.system(size: 15))
+                            Text(record.label).hubFont(\.body)
                             Text(StrengthAxis.recordDate(record.date)).font(.caption).foregroundStyle(Palette.textSecondary)
                         }
                         Spacer(minLength: 8)
                         Text(GymText.setLabel(weight: record.weight, reps: record.reps))
-                            .font(.system(size: 15, weight: .medium))
-                            .monospacedDigit()
+                            .hubFont(\.body, weight: .medium, digits: true)
                     }
                     .padding(.horizontal, 4)
                     .padding(.vertical, 11)
@@ -153,7 +153,7 @@ struct StrengthChart: View {
             AxisMarks(values: axis.ticks) { value in
                 AxisValueLabel {
                     if let time = value.as(Int.self) {
-                        Text(axis.label(time)).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                        Text(axis.label(time)).hubFont(\.caption2).foregroundStyle(Palette.textTertiary)
                     }
                 }
             }
@@ -163,7 +163,7 @@ struct StrengthChart: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Palette.divider.opacity(0.5))
                 AxisValueLabel {
                     if let kg = value.as(Double.self) {
-                        Text("\(GymText.kgES(kg)) kg").font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                        Text("\(GymText.kgES(kg)) kg").hubFont(\.caption2).foregroundStyle(Palette.textTertiary)
                     }
                 }
             }
@@ -225,7 +225,7 @@ struct ExercisePickerSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Elegir ejercicio").font(.system(size: 16, weight: .semibold))
+                    Text("Elegir ejercicio").hubFont(\.callout, weight: .semibold)
                     Text(ExercisePicker.caption(total: options.count, shown: filtered.count, filtering: filtering))
                         .font(.caption)
                         .foregroundStyle(Palette.textSecondary)
@@ -236,8 +236,8 @@ struct ExercisePickerSheet: View {
                     sort = sort.toggled
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: sort == .sessions ? "flame" : "textformat.abc").font(.system(size: 12, weight: .regular))
-                        Text(sort.label).font(.system(size: 12, weight: .medium))
+                        Image(systemName: sort == .sessions ? "flame" : "textformat.abc").hubFont(\.caption, weight: .regular)
+                        Text(sort.label).hubFont(\.caption, weight: .medium)
                     }
                     .foregroundStyle(Palette.textSecondary)
                     .padding(.horizontal, 12)
@@ -280,7 +280,7 @@ struct ExercisePickerSheet: View {
                 Text(chip.label)
                 Text("\(chip.count)").monospacedDigit().opacity(0.6)
             }
-            .font(.system(size: 12, weight: .medium))
+            .hubFont(\.caption, weight: .medium)
             .foregroundStyle(active ? Palette.accent : Palette.textSecondary)
             .padding(.horizontal, 12)
             .frame(height: 32)
@@ -301,7 +301,7 @@ struct ExercisePickerSheet: View {
                             text: $query,
                             prompt: Text("Buscar ejercicio").foregroundColor(Palette.textTertiary.opacity(0.7))
                         )
-                        .font(.system(size: 14))
+                        .hubFont(\.subhead)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .focused($searchFocused)
@@ -316,7 +316,7 @@ struct ExercisePickerSheet: View {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { searchOpen.toggle() }
                     } label: {
                         Image(systemName: searchOpen ? "xmark" : "magnifyingglass")
-                            .font(.system(size: 14, weight: .regular))
+                            .hubFont(\.subhead, weight: .regular)
                             .foregroundStyle(searchOpen || !query.isEmpty ? Palette.accent : Palette.textSecondary)
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
@@ -341,7 +341,7 @@ struct ExercisePickerSheet: View {
                             query = ""
                             category = nil
                         } label: {
-                            Text("Quitar filtros").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.accent).padding(.vertical, 6)
+                            Text("Quitar filtros").hubFont(\.caption, weight: .medium).foregroundStyle(Palette.accent).padding(.vertical, 6)
                         }
                         .buttonStyle(.plain)
                     }
@@ -369,7 +369,7 @@ struct ExercisePickerSheet: View {
 
     private func row(_ item: StrengthOption) -> some View {
         let active = item.id == selectedId
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous)
         return Button {
             Haptics.tap()
             onPick(item.id)
@@ -380,22 +380,21 @@ struct ExercisePickerSheet: View {
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.name)
-                        .font(.system(size: 14, weight: .medium))
+                        .hubFont(\.subhead, weight: .medium)
                         .foregroundStyle(active ? Palette.accent : Palette.textPrimary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     Text(item.subtitle)
-                        .font(.system(size: 12))
+                        .hubFont(\.caption)
                         .foregroundStyle(Palette.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if active {
-                    Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.accent)
+                    Image(systemName: "checkmark").hubFont(\.body, weight: .semibold).foregroundStyle(Palette.accent)
                 } else {
                     Text("\(item.sessions) ses.")
-                        .font(.system(size: 12))
-                        .monospacedDigit()
+                        .hubFont(\.caption, digits: true)
                         .foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)

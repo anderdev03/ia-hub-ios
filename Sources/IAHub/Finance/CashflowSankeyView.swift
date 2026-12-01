@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import UIKit
 import FinanceKit
 
@@ -171,19 +172,19 @@ struct SankeyPainter {
     private func nameText(_ node: CashflowNode, tint: Color?) -> Text {
         let strong = node.kind != .category
         let name = Text(Cashflow.clip(node.name))
-            .font(.system(size: 13, weight: strong ? .semibold : .medium))
+            .font(Tokens.Typography.font(\Tokens.FontSize.footnote).weight(strong ? .semibold : .medium))
             .foregroundColor(tint ?? Palette.textPrimary)
         guard node.zoom != nil, zoomable else { return name }
-        return name + Text(" ›").font(.system(size: 13)).foregroundColor(tint ?? Palette.textTertiary)
+        return name + Text(" ›").font(Tokens.Typography.font(\Tokens.FontSize.footnote)).foregroundColor(tint ?? Palette.textTertiary)
     }
 
     private func detailText(_ node: CashflowNode, tint: Color?) -> Text {
         let amount = hidden ? "••••" : Cashflow.formatAmount(node.value)
         return Text(amount)
-            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .font(Tokens.Typography.font(\Tokens.FontSize.caption).weight(.semibold).monospacedDigit())
             .foregroundColor(tint ?? Palette.textSecondary)
             + Text("  " + Cashflow.formatPct(node.pct))
-            .font(.system(size: 11).monospacedDigit())
+            .font(Tokens.Typography.font(\Tokens.FontSize.caption2).monospacedDigit())
             .foregroundColor(tint ?? Palette.textTertiary)
     }
 
@@ -200,12 +201,12 @@ struct SankeyPainter {
             let detailWidth: CGFloat = detail.measure(in: limit).width
             let width: CGFloat = max(nameWidth, detailWidth) + 10
             let pill = CGRect(x: tx - 4, y: cy - 20, width: width, height: 39)
-            context.fill(Path(roundedRect: pill, cornerRadius: 6), with: .color(Palette.bg0.opacity(0.82)))
+            context.fill(Path(roundedRect: pill, cornerRadius: Tokens.Radius.xs), with: .color(Palette.bg0.opacity(0.82)))
         }
         if showBar {
             let barHeight: Double = max(frame.height, 2)
             let bar = CGRect(x: frame.x, y: frame.y, width: frame.width, height: barHeight)
-            context.fill(Path(roundedRect: bar, cornerRadius: 3), with: .color(CashflowColors.color(node)))
+            context.fill(Path(roundedRect: bar, cornerRadius: Tokens.Radius.xxs), with: .color(CashflowColors.color(node)))
         }
         let nameHalo = context.resolve(nameText(node, tint: Palette.bg0))
         let detailHalo = context.resolve(detailText(node, tint: Palette.bg0))
@@ -476,9 +477,9 @@ struct CashflowTip: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.Radius.chip, style: .continuous)
                 .fill(Palette.glassFill)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.glassBorder, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.chip, style: .continuous).stroke(Palette.glassBorder, lineWidth: 1))
                 .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         )
     }

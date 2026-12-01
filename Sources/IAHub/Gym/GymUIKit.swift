@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import GymKit
 
 struct GymFlow: Layout {
@@ -54,7 +55,7 @@ struct GymStatLine: View {
                 HStack(spacing: 6) {
                     if let symbol = item.symbol {
                         Image(systemName: symbol)
-                            .font(.system(size: 12, weight: .light))
+                            .hubFont(\.caption, weight: .light)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     if let label = item.label { Text(label) }
@@ -66,8 +67,7 @@ struct GymStatLine: View {
                 Text(trailing).foregroundStyle(Palette.textTertiary)
             }
         }
-        .font(.system(size: 13))
-        .monospacedDigit()
+        .hubFont(\.footnote, digits: true)
         .foregroundStyle(Palette.textSecondary)
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,8 +115,8 @@ struct GymRangeMenu: View {
             open = true
         } label: {
             HStack(spacing: 6) {
-                Text(range.label).font(.system(size: 13, weight: .medium))
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                Text(range.label).hubFont(\.footnote, weight: .medium)
+                Image(systemName: "chevron.down").hubFont(\.micro, weight: .semibold)
             }
             .foregroundStyle(Palette.textPrimary)
             .padding(.horizontal, 14)
@@ -147,11 +147,11 @@ private struct GymRangeSheet: View {
                     } label: {
                         HStack {
                             Text(item.label)
-                                .font(.system(size: 16, weight: item == range ? .semibold : .regular))
+                                .hubFont(\.callout, weight: item == range ? .semibold : .regular)
                                 .foregroundStyle(item == range ? Palette.accent : Palette.textPrimary)
                             Spacer()
                             if item == range {
-                                Image(systemName: "checkmark").font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.accent)
+                                Image(systemName: "checkmark").hubFont(\.subhead, weight: .medium).foregroundStyle(Palette.accent)
                             }
                         }
                         .padding(.vertical, 14)

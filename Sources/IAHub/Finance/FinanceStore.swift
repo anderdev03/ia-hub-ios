@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 @MainActor
@@ -168,19 +169,19 @@ struct FinanceHeader: View {
         HStack(spacing: 12) {
             Button(action: onClose) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Palette.soft))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Volver al hub")
-            Text(title).pageTitleStyle(size: 25)
+            Text(title).pageTitleStyle()
             Spacer()
             if let onAdd {
                 Button(action: onAdd) {
                     Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .light))
+                        .hubFont(\.body, weight: .light)
                         .foregroundStyle(Palette.textSecondary)
                         .frame(width: 40, height: 40)
                         .background(Circle().fill(Palette.soft))

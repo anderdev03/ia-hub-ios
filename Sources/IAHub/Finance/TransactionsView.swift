@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 @MainActor
@@ -133,15 +134,14 @@ struct TransactionsView: View {
             ExpandableSearch(text: $model.filters.search)
             Button { showFilters = true } label: {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 15, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Palette.soft))
                     .overlay(alignment: .topTrailing) {
                         if filterCount > 0 {
                             Text("\(filterCount)")
-                                .font(.system(size: 10, weight: .bold))
-                                .monospacedDigit()
+                                .hubFont(\.micro, weight: .bold, digits: true)
                                 .foregroundStyle(Palette.onAccentFill)
                                 .frame(minWidth: 18, minHeight: 18)
                                 .background(Capsule().fill(Palette.accentFill))
@@ -203,8 +203,8 @@ struct TransactionsView: View {
                             withAnimation(.easeInOut(duration: 0.25)) { chip.clear() }
                         } label: {
                             HStack(spacing: 6) {
-                                Text(chip.label).font(.system(size: 12, weight: .semibold))
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .light))
+                                Text(chip.label).hubFont(\.caption, weight: .semibold)
+                                Image(systemName: "xmark").hubFont(\.micro, weight: .light)
                             }
                             .foregroundStyle(Palette.accent)
                             .padding(.leading, 12)
@@ -239,14 +239,14 @@ struct TransactionsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption2).foregroundStyle(Palette.textSecondary)
             Text(Money.format(value, hidden: hidden))
-                .font(.system(size: 14, weight: .bold))
+                .hubFont(\.subhead, weight: .bold)
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 18)
+        .glassCard(radius: Tokens.Radius.control)
     }
 
     private func daySection(_ section: DaySection) -> some View {
@@ -277,7 +277,7 @@ struct TransactionsView: View {
     private func row(_ tx: FinanceTransaction) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon(tx))
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .frame(width: 32, height: 32)
                 .foregroundStyle(color(tx))
                 .background(Circle().fill(color(tx).opacity(0.14)))
@@ -358,7 +358,7 @@ struct ExpandableSearch: View {
                     text: $text,
                     prompt: Text("Buscar").foregroundColor(Palette.textTertiary.opacity(0.7))
                 )
-                .font(.system(size: 16))
+                .hubFont(\.callout)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -371,7 +371,7 @@ struct ExpandableSearch: View {
                         focused = true
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .light))
+                            .hubFont(\.caption2, weight: .light)
                             .foregroundStyle(Palette.textTertiary)
                             .frame(width: 26, height: 26)
                     }
@@ -384,7 +384,7 @@ struct ExpandableSearch: View {
                 focused = true
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .light))
+                    .hubFont(\.body, weight: .light)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Palette.soft))
@@ -502,12 +502,12 @@ struct HistoryFiltersSheet: View {
                         left: FieldRow(symbol: "eurosign") {
                             TextField("Mín", text: $filters.amountMin, prompt: Text("Mín").foregroundColor(Palette.textTertiary.opacity(0.7)))
                                 .keyboardType(.decimalPad)
-                                .font(.system(size: 14))
+                                .hubFont(\.subhead)
                                 .padding(.vertical, 13)
                             Text("–").foregroundStyle(Palette.textTertiary)
                             TextField("Máx", text: $filters.amountMax, prompt: Text("Máx").foregroundColor(Palette.textTertiary.opacity(0.7)))
                                 .keyboardType(.decimalPad)
-                                .font(.system(size: 14))
+                                .hubFont(\.subhead)
                                 .padding(.vertical, 13)
                         },
                         right: FieldRow(symbol: "arrow.up.arrow.down") {
@@ -525,8 +525,7 @@ struct HistoryFiltersSheet: View {
                         }
                     }
                     Text("\(count) movimiento\(count == 1 ? "" : "s")")
-                        .font(.system(size: 11))
-                        .monospacedDigit()
+                        .hubFont(\.caption2, digits: true)
                         .foregroundStyle(Palette.textTertiary)
                 }
                 .padding(.top, 4)

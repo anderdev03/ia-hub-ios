@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 @MainActor
@@ -99,7 +100,7 @@ struct PropertyView: View {
         return VStack(alignment: .leading, spacing: 14) {
             CaptionLabel(text: "Patrimonio total")
             Text(money(total))
-                .font(.system(size: 34, weight: .bold))
+                .hubFont(\.display, weight: .bold)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
             StackedBar(segments: [
@@ -130,14 +131,14 @@ struct PropertyView: View {
                 Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
             }
             Text(value)
-                .font(.system(size: 14, weight: .bold))
+                .hubFont(\.subhead, weight: .bold)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
-            Text(caption).font(.system(size: 10)).foregroundStyle(Palette.textSecondary).lineLimit(2)
+            Text(caption).hubFont(\.micro).foregroundStyle(Palette.textSecondary).lineLimit(2)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.soft))
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous).fill(Palette.soft))
     }
 
     private func houseCard(_ overview: PropertyOverview) -> some View {
@@ -168,7 +169,7 @@ struct PropertyView: View {
             }
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(money(overview.totals.paid)).font(.system(size: 24, weight: .semibold))
+                    Text(money(overview.totals.paid)).hubFont(\.title2, weight: .semibold)
                     Text("Histórico + pagos vinculados").font(.caption2).foregroundStyle(Palette.textSecondary)
                 }
                 Spacer()

@@ -24,6 +24,7 @@ struct GymRoot: View {
     @ObservedObject var session: GymAuthSession
     let onClose: () -> Void
 
+    @AppStorage(FontSizeSetting.key) private var fontSize = FontSizeSetting.normal
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     var body: some View {
@@ -42,6 +43,7 @@ struct GymRoot: View {
         }
         .foregroundStyle(Palette.textPrimary)
         .tint(Palette.accent)
+        .hubFontScale(fontSize)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
     }
 }
@@ -193,7 +195,7 @@ private struct GymSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BrandMark(size: 16, app: "Gym")
+            BrandMark(size: \.callout, app: "Gym")
                 .padding(.horizontal, 14)
                 .frame(height: 50, alignment: .leading)
             Hairline()
@@ -205,8 +207,7 @@ private struct GymSidebar: View {
             Hairline()
             HStack(spacing: 4) {
                 Text("v" + HubCatalog.gymVersion)
-                    .font(.system(size: 10, weight: .medium))
-                    .monospacedDigit()
+                    .hubFont(\.micro, weight: .medium, digits: true)
                     .foregroundStyle(Palette.textTertiary)
                     .padding(.leading, 6)
                 Spacer(minLength: 0)
@@ -225,7 +226,7 @@ private struct GymSidebar: View {
     private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 34, height: 34)
                 .contentShape(Rectangle())
@@ -236,16 +237,16 @@ private struct GymSidebar: View {
 
     private func row(_ index: Int) -> some View {
         let active = selection == index
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
         return Button {
             withAnimation(.easeInOut(duration: 0.18)) { selection = index }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: gymSymbols[index])
-                    .font(.system(size: 14, weight: .light))
+                    .hubFont(\.subhead, weight: .light)
                     .frame(width: 18)
                 Text(gymNames[index])
-                    .font(.system(size: 13, weight: .medium))
+                    .hubFont(\.footnote, weight: .medium)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(active ? Palette.liquid : Palette.textSecondary)
@@ -301,7 +302,7 @@ struct GymHeader<Trailing: View>: View {
             if showBack && !wide {
                 Button(action: onClose) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .light))
+                        .hubFont(\.body, weight: .light)
                         .frame(width: 40, height: 40)
                         .glassCapsule(interactive: true)
                 }
@@ -309,7 +310,7 @@ struct GymHeader<Trailing: View>: View {
                 .accessibilityLabel("Volver al hub")
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).pageTitleStyle(size: wide ? 32 : 26)
+                Text(title).pageTitleStyle()
                 if let subtitle {
                     Text(subtitle).font(.footnote).foregroundStyle(Palette.textSecondary)
                 }
@@ -319,7 +320,7 @@ struct GymHeader<Trailing: View>: View {
             if !wide {
                 Button(action: openSettings) {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 15, weight: .light))
+                        .hubFont(\.body, weight: .light)
                         .foregroundStyle(Palette.textSecondary)
                         .frame(width: 40, height: 40)
                         .glassCapsule(interactive: true)

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import GymKit
 
 private func bodyPath(_ d: String) -> Path {
@@ -97,7 +98,7 @@ struct MuscleBodyMapView: View {
                 }
             }
         }
-        let size: CGFloat = showCallouts ? 10 : 13
+        let size: CGFloat = showCallouts ? Tokens.FontSize.mobile.micro : Tokens.FontSize.mobile.footnote
         for (view, label) in [(BodyView.front, "FRENTE"), (BodyView.back, "ESPALDA")] {
             let text = context.resolve(Text(label).font(.system(size: size)).foregroundColor(Palette.textTertiary))
             context.draw(text, at: CGPoint(x: BodyMap.originX(view) + 300, y: 530), anchor: .center)
@@ -118,13 +119,13 @@ struct MuscleBodyMapView: View {
             Path(ellipseIn: CGRect(x: callout.anchorX - 2.5, y: callout.anchorY - 2.5, width: 5, height: 5)),
             with: .color(Palette.textPrimary)
         )
-        let box = Path(roundedRect: CGRect(x: x, y: callout.boxY, width: BodyMap.boxWidth, height: BodyMap.boxHeight), cornerRadius: 10)
+        let box = Path(roundedRect: CGRect(x: x, y: callout.boxY, width: BodyMap.boxWidth, height: BodyMap.boxHeight), cornerRadius: Tokens.Radius.sm)
         context.fill(box, with: .color(Palette.glassFill))
         context.stroke(box, with: .color(Palette.glassBorder), lineWidth: 1)
         let lines: [(String, CGFloat, Font.Weight, Color, CGFloat)] = [
-            (callout.item.label, 12, .semibold, Palette.textPrimary, 15),
-            ("\(callout.item.sets) series · \(MuscleFormat.percent(callout.item.percent)) %", 10.5, .regular, Palette.textSecondary, 29),
-            ("\(MuscleFormat.int(callout.item.volumeKg)) kg", 10.5, .regular, Palette.textSecondary, 41),
+            (callout.item.label, Tokens.FontSize.mobile.caption, .semibold, Palette.textPrimary, 15),
+            ("\(callout.item.sets) series · \(MuscleFormat.percent(callout.item.percent)) %", Tokens.FontSize.mobile.caption2, .regular, Palette.textSecondary, 29),
+            ("\(MuscleFormat.int(callout.item.volumeKg)) kg", Tokens.FontSize.mobile.caption2, .regular, Palette.textSecondary, 41),
         ]
         for (text, size, weight, color, offset) in lines {
             let resolved = context.resolve(Text(text).font(.system(size: size, weight: weight)).foregroundColor(color))
@@ -155,11 +156,10 @@ struct GymMuscleSection: View {
                     FlatList(data.muscles) { item in
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text(item.label).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                                Text(item.label).hubFont(\.subhead, weight: .medium).lineLimit(1)
                                 Spacer(minLength: 8)
                                 Text(item.summary)
-                                    .font(.system(size: 12))
-                                    .monospacedDigit()
+                                    .hubFont(\.caption, digits: true)
                                     .foregroundStyle(Palette.textSecondary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)

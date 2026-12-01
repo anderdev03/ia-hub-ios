@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 
 struct CategoryIconDef: Identifiable {
@@ -116,7 +117,7 @@ struct CategoriesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button { showNew = true } label: { Image(systemName: "plus").font(.system(size: 16, weight: .light)) }
+                Button { showNew = true } label: { Image(systemName: "plus").hubFont(\.callout, weight: .light) }
                     .accessibilityLabel("Nueva categoría")
             }
         }
@@ -165,7 +166,7 @@ struct CategoriesView: View {
     private func moveButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .light))
+                .hubFont(\.footnote, weight: .light)
                 .foregroundStyle(enabled ? Palette.textSecondary : Palette.textTertiary.opacity(0.4))
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Palette.soft))
@@ -182,13 +183,13 @@ struct CategoriesView: View {
         HStack(spacing: 12) {
             Color.clear.frame(width: CGFloat(item.depth) * 18, height: 1)
             CategoryGlyph(name: item.category.icon)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .frame(width: 32, height: 32)
                 .foregroundStyle(Palette.textSecondary)
                 .background(Circle().fill(Palette.soft))
             Text(item.category.name).font(.subheadline).lineLimit(1)
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .light)).foregroundStyle(Palette.textTertiary)
+            Image(systemName: "chevron.right").hubFont(\.caption, weight: .light).foregroundStyle(Palette.textTertiary)
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -290,7 +291,7 @@ struct CategoryFormSheet: View {
     private func iconButton(id: String, symbol: String, label: String) -> some View {
         Button { icon = id } label: {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .light))
+                .hubFont(\.headline, weight: .light)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(icon == id ? Palette.onAccentFill : Palette.textSecondary)
                 .background(Circle().fill(icon == id ? Palette.accentFill : Palette.soft))

@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import FinanceKit
 import GymKit
 
@@ -77,7 +78,7 @@ struct GymReportSheet: View {
             Spacer(minLength: 0)
             stepper("chevron.left", label: "Mes anterior", enabled: true) { await model.shift(-1) }
             Text(ReportMonth.label(model.month))
-                .font(.system(size: 14, weight: .medium))
+                .hubFont(\.subhead, weight: .medium)
                 .frame(minWidth: 140)
                 .multilineTextAlignment(.center)
             stepper("chevron.right", label: "Mes siguiente", enabled: model.canGoForward) { await model.shift(1) }
@@ -92,7 +93,7 @@ struct GymReportSheet: View {
             Task { await action() }
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .light))
+                .hubFont(\.subhead, weight: .light)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Palette.soft))
@@ -154,17 +155,16 @@ struct GymReportSheet: View {
             FlatList(report.visibleRecords(all: allRecords)) { record in
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(record.exerciseName).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                        Text(record.subtitle).font(.system(size: 12)).foregroundStyle(Palette.textTertiary)
+                        Text(record.exerciseName).hubFont(\.subhead, weight: .medium).lineLimit(1)
+                        Text(record.subtitle).hubFont(\.caption).foregroundStyle(Palette.textTertiary)
                     }
                     Spacer(minLength: 8)
                     HStack(spacing: 4) {
                         Text(record.weightText).fontWeight(.semibold)
-                        Text("kg ×").font(.system(size: 12)).foregroundStyle(Palette.textTertiary)
+                        Text("kg ×").hubFont(\.caption).foregroundStyle(Palette.textTertiary)
                         Text(String(record.reps)).fontWeight(.semibold)
                     }
-                    .font(.system(size: 14))
-                    .monospacedDigit()
+                    .hubFont(\.subhead, digits: true)
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 10)
@@ -175,7 +175,7 @@ struct GymReportSheet: View {
                     withAnimation(.easeInOut(duration: 0.2)) { allRecords.toggle() }
                 } label: {
                     Text(allRecords ? "Ver menos" : "Ver \(report.hiddenRecords) más")
-                        .font(.system(size: 12, weight: .medium))
+                        .hubFont(\.caption, weight: .medium)
                         .foregroundStyle(Palette.accent)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 8)
@@ -192,11 +192,11 @@ struct GymReportSheet: View {
             FlatList(report.topMuscles) { item in
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(item.label).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                        Text(item.label).hubFont(\.subhead, weight: .medium).lineLimit(1)
                         Spacer(minLength: 8)
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(item.summary)
-                                .font(.system(size: 12))
+                                .hubFont(\.caption)
                                 .foregroundStyle(Palette.textSecondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -227,7 +227,7 @@ private struct ReportDeltaText: View {
 
     var body: some View {
         Text(ReportDelta.label(value))
-            .font(.system(size: 10))
+            .hubFont(\.micro)
             .foregroundStyle(value > 0 ? Palette.sage : Palette.rose)
     }
 }
@@ -245,8 +245,7 @@ private struct ReportStatLine: View {
                 }
             }
         }
-        .font(.system(size: 13))
-        .monospacedDigit()
+        .hubFont(\.footnote, digits: true)
         .foregroundStyle(Palette.textSecondary)
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,7 +303,7 @@ struct GymReportButton: View {
             open = true
         } label: {
             Image(systemName: "chart.bar")
-                .font(.system(size: 15, weight: .light))
+                .hubFont(\.body, weight: .light)
                 .foregroundStyle(open ? Palette.accent : Palette.textSecondary)
                 .frame(width: 40, height: 40)
                 .glassCapsule(interactive: true)

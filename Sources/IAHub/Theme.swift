@@ -21,8 +21,8 @@ enum Theme {
     static let sage = Tokens.Colors.sage
     static let error = Tokens.Colors.purple
 
-    static let mono = Tokens.Typography.mono(16)
-    static let monoSmall = Tokens.Typography.mono(Tokens.FontSize.caption)
+    static let mono = Tokens.Typography.mono(Tokens.FontSize.mobile.callout)
+    static let monoSmall = Tokens.Typography.mono(Tokens.FontSize.mobile.caption)
     static let monoDate = Tokens.Typography.mono(13.6)
     static let monoNote = Tokens.Typography.mono(13.6)
 }

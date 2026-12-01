@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubDesign
 import Charts
 import FinanceKit
 
@@ -90,7 +91,7 @@ struct ReportView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(Palette.textSecondary)
             Text(Money.format(value, hidden: hidden))
-                .font(.system(size: 16, weight: .bold))
+                .hubFont(\.callout, weight: .bold)
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -98,7 +99,7 @@ struct ReportView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 20)
+        .glassCard(radius: Tokens.Radius.glass)
     }
 
     private func paceCard(_ report: MonthlyReport) -> some View {
