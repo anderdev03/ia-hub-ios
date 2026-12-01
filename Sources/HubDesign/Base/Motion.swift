@@ -1,11 +1,12 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
-import HubDesign
 
-struct ShimmerModifier: ViewModifier {
+public struct ShimmerModifier: ViewModifier {
     @State private var phase: CGFloat = -1
 
-    func body(content: Content) -> some View {
+    public init() {}
+
+    public func body(content: Content) -> some View {
         content
             .overlay(
                 GeometryReader { proxy in
@@ -26,10 +27,14 @@ struct ShimmerModifier: ViewModifier {
     }
 }
 
-struct SkeletonCard: View {
+public struct SkeletonCard: View {
     let height: CGFloat
 
-    var body: some View {
+    public init(height: CGFloat) {
+        self.height = height
+    }
+
+    public var body: some View {
         RoundedRectangle(cornerRadius: Tokens.Radius.surface, style: .continuous)
             .fill(Palette.soft)
             .frame(maxWidth: .infinity)
@@ -39,11 +44,15 @@ struct SkeletonCard: View {
     }
 }
 
-struct StaggerIn: ViewModifier {
+public struct StaggerIn: ViewModifier {
     let index: Int
     @State private var shown = false
 
-    func body(content: Content) -> some View {
+    public init(index: Int) {
+        self.index = index
+    }
+
+    public func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
             .offset(y: shown ? 0 : 10)
@@ -54,17 +63,21 @@ struct StaggerIn: ViewModifier {
 }
 
 extension View {
-    func staggerIn(_ index: Int) -> some View {
+    public func staggerIn(_ index: Int) -> some View {
         modifier(StaggerIn(index: index))
     }
 }
-struct RevealOnAppear: ViewModifier {
-    enum Axis { case horizontal, vertical }
+public struct RevealOnAppear: ViewModifier {
+    public enum Axis { case horizontal, vertical }
 
     let axis: Axis
     @State private var progress: CGFloat = 0
 
-    func body(content: Content) -> some View {
+    public init(axis: Axis) {
+        self.axis = axis
+    }
+
+    public func body(content: Content) -> some View {
         content
             .mask(
                 Rectangle()
@@ -81,7 +94,7 @@ struct RevealOnAppear: ViewModifier {
 }
 
 extension View {
-    func revealOnAppear(_ axis: RevealOnAppear.Axis = .horizontal) -> some View {
+    public func revealOnAppear(_ axis: RevealOnAppear.Axis = .horizontal) -> some View {
         modifier(RevealOnAppear(axis: axis))
     }
 }

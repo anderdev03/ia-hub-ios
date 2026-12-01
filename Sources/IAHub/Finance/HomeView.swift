@@ -38,7 +38,7 @@ struct HomeView: View {
     @State private var showRecurring = false
     @State private var payingId: String?
     @State private var actionError: String?
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @AppStorage("finance.dashboard") private var showDashboard = false
 
     let webURL: URL
@@ -63,7 +63,7 @@ struct HomeView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
@@ -82,7 +82,7 @@ struct HomeView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
                 .animation(.easeInOut(duration: 0.4), value: model.snapshot)
-                .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
+                .pageColumn(mobile: HubLayout.mobileColumn, web: HubLayout.webColumn)
             }
             .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
         }
@@ -310,7 +310,7 @@ struct HomeView: View {
                         .hubFont(\.footnote)
                         .foregroundStyle(Palette.textSecondary)
                 } else {
-                    BrandMark(size: \.callout)
+                    BrandMark(size: \.callout, app: "Finance App")
                     Text("Hey there, Andia")
                         .pageTitleStyle(\.title3)
                         .lineLimit(1)
@@ -527,7 +527,7 @@ struct SummaryRow: View {
     let hidden: Bool
     let rangeLabel: String
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

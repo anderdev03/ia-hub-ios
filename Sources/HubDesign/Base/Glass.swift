@@ -1,10 +1,9 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
-import HubDesign
 
 extension View {
     @ViewBuilder
-    func glassCard(radius: CGFloat = Tokens.Radius.surface) -> some View {
+    public func glassCard(radius: CGFloat = Tokens.Radius.surface) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
@@ -19,7 +18,7 @@ extension View {
     }
 
     @ViewBuilder
-    func glassCapsule(interactive: Bool = false) -> some View {
+    public func glassCapsule(interactive: Bool = false) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             let glass: Glass = interactive ? Glass.regular.interactive() : Glass.regular
@@ -33,7 +32,7 @@ extension View {
     }
 
     @ViewBuilder
-    func glassCircle(tint: Color, interactive: Bool = true) -> some View {
+    public func glassCircle(tint: Color, interactive: Bool = true) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             let glass: Glass = interactive ? Glass.regular.tint(tint).interactive() : Glass.regular.tint(tint)
@@ -48,7 +47,7 @@ extension View {
         #endif
     }
 
-    func gruvboxSurface<S: InsettableShape>(_ shape: S) -> some View {
+    public func gruvboxSurface<S: InsettableShape>(_ shape: S) -> some View {
         self
             .background(shape.fill(Palette.glassFill))
             .overlay(shape.strokeBorder(Palette.glassBorder, lineWidth: 1))
@@ -56,7 +55,7 @@ extension View {
     }
 
     @ViewBuilder
-    func nativeTabBar() -> some View {
+    public func nativeTabBar() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             self.tabBarMinimizeBehavior(.onScrollDown)
@@ -67,13 +66,5 @@ extension View {
         self
         #endif
     }
-}
-
-enum FinanceStyle {
-    static let income = Palette.sage
-    static let expense = Palette.rose
-    static let liquid = Palette.liquid
-    static let investment = Palette.investment
-    static let property = Palette.accent
 }
 #endif

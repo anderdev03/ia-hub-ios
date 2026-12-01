@@ -312,7 +312,7 @@ struct RecurringView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     FinanceHeader(title: "Recurrentes", onClose: onClose)

@@ -38,7 +38,7 @@ struct GymLiveView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             if let snapshot {
                 GymLiveSession(snapshot: snapshot, repository: repository, onClose: onClose)
             } else if let failure {
@@ -87,7 +87,7 @@ struct GymLiveSession: View {
     @State private var confirmExit = false
     @State private var summary: LiveSummary?
     @AppStorage("finance.appearance") private var appearance = "dark"
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
 
     init(snapshot: LiveSnapshot, repository: GymRepository, onClose: @escaping () -> Void) {
         sessionId = snapshot.sessionId
@@ -174,7 +174,7 @@ struct GymLiveSession: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
@@ -203,7 +203,7 @@ struct GymLiveSession: View {
                     Color.clear.frame(height: rest == nil ? 20 : 90)
                 }
                 .padding(.horizontal, 16)
-                .pageColumn(mobile: FinanceLayout.mobileColumn, web: 720)
+                .pageColumn(mobile: HubLayout.mobileColumn, web: 720)
             }
             .scrollDismissesKeyboard(.interactively)
             if let timer = rest {
@@ -213,7 +213,7 @@ struct GymLiveSession: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .environment(\.financeWide, wide)
+        .environment(\.hubWide, wide)
         .foregroundStyle(Palette.textPrimary)
         .tint(Palette.accent)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)

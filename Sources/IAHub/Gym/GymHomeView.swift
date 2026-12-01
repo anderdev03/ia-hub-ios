@@ -64,7 +64,7 @@ struct GymHomeView: View {
     @State private var dayPick: PickedID?
     @State private var daySessions: [CalendarSession] = []
     @State private var sessionPick: PickedID?
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     let repository: GymRepository
     let onClose: () -> Void
 
@@ -97,7 +97,7 @@ struct GymHomeView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     GymHeader(title: GymGreeting.title(name: userName), subtitle: wide ? dateLabel : nil, onClose: onClose) {
@@ -130,7 +130,7 @@ struct GymHomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .pageColumn(mobile: FinanceLayout.mobileColumn, web: FinanceLayout.webColumn)
+                .pageColumn(mobile: HubLayout.mobileColumn, web: HubLayout.webColumn)
             }
             .refreshable { await model.load() }
         }

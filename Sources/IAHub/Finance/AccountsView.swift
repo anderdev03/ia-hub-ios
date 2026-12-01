@@ -32,7 +32,7 @@ struct AccountsView: View {
     @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @State private var showNew = false
     @State private var detail: Account?
     @State private var showArchived = false
@@ -55,7 +55,7 @@ struct AccountsView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     FinanceHeader(title: "Cuentas", onClose: onClose, onAdd: { showNew = true })
@@ -108,7 +108,7 @@ struct AccountsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
                 .animation(.easeInOut(duration: 0.25), value: store.accounts.map(\.id))
-                .pageColumn(web: FinanceLayout.webColumn)
+                .pageColumn(web: HubLayout.webColumn)
             }
             .refreshable { await store.loadReference() }
         }

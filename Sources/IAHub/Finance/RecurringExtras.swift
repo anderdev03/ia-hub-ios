@@ -11,7 +11,7 @@ struct RecurringGroupedList: View {
     let onOpen: (RecurringItem) -> Void
     let onPay: (RecurringItem) -> Void
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
 
     private var groups: [RecurringOuterGroup] { RecurringGrouping.twoLevel(items, mode: mode) }
 
@@ -83,7 +83,7 @@ struct RecurringCalendarView: View {
     @ObservedObject var store: FinanceStore
     let onSelect: (RecurringItem) -> Void
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @AppStorage("finance.hidden") private var hidden = false
     @State private var year: Int
     @State private var month: Int

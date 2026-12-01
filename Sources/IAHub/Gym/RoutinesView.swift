@@ -30,7 +30,7 @@ final class RoutinesModel: ObservableObject {
 
 struct RoutinesView: View {
     @StateObject private var model: RoutinesModel
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @State private var creating = false
     let repository: GymRepository
     let onClose: () -> Void
@@ -48,7 +48,7 @@ struct RoutinesView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                FinanceBackground()
+                HubBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         GymHeader(title: "Rutinas", subtitle: nil, onClose: onClose)
@@ -149,7 +149,7 @@ struct RoutineDetailView: View {
     @State private var routine: Routine
     let repository: GymRepository
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @State private var editing = false
     @State private var adding = false
     @State private var editingLine: RoutineExercise?
@@ -188,7 +188,7 @@ struct RoutineDetailView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 12) {

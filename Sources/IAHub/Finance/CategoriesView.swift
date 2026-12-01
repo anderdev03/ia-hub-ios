@@ -90,7 +90,7 @@ struct CategoriesView: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {

@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import HubCore
+import HubDesign
 import FinanceKit
 
 private struct PresentedApp: Identifiable {

@@ -1,17 +1,20 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
-import HubDesign
 
-struct HubLoader: View {
+public struct HubLoader: View {
     let name: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var sliding = false
 
-    var body: some View {
+    public init(name: String) {
+        self.name = name
+    }
+
+    public var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             VStack(spacing: 12) {
                 Text(name)
                     .hubFont(\.body, design: .monospaced)
@@ -37,11 +40,6 @@ struct HubLoader: View {
                 sliding = true
             }
         }
-    }
-}
-struct FinanceBackground: View {
-    var body: some View {
-        Palette.bg0.ignoresSafeArea()
     }
 }
 #endif

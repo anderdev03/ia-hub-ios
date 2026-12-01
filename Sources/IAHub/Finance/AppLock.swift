@@ -78,7 +78,7 @@ struct LockScreen: View {
         ZStack {
             Palette.bg0.ignoresSafeArea()
             VStack(spacing: 22) {
-                BrandMark(size: \.title)
+                BrandMark(size: \.title, app: "Finance App")
                 if locked {
                     RoundButton(symbol: "faceid", label: "Desbloquear", action: onUnlock)
                     Text("Toca para desbloquear")

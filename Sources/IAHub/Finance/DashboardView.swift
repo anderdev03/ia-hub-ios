@@ -81,7 +81,7 @@ struct DashboardContent: View {
     let hidden: Bool
     let data: DashboardData
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @State private var hiddenAccounts: Set<String> = []
     @State private var hiddenCategories: Set<String> = []
 

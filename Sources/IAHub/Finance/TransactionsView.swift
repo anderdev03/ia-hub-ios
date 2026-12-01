@@ -61,14 +61,14 @@ struct TransactionsView: View {
     @AppStorage("finance.hidden") private var hidden = false
     let onClose: () -> Void
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @State private var showNew = false
     @State private var showFilters = false
     @State private var editing: FinanceTransaction?
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     FinanceHeader(title: "Histórico", onClose: onClose, onAdd: { showNew = true })
@@ -101,7 +101,7 @@ struct TransactionsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
-                .pageColumn(web: FinanceLayout.webColumn)
+                .pageColumn(web: HubLayout.webColumn)
             }
             .refreshable { await model.load(client: store.client) }
         }
