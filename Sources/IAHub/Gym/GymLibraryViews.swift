@@ -180,7 +180,7 @@ struct GymProgressView: View {
 
     var body: some View {
         GymPage(title: "Progreso", onClose: onClose, refresh: refresh, range: $store.range) {
-            GymTabRow(items: ProgressTab.allCases, title: { $0.label }, selection: $tab)
+            DotTabRow(items: ProgressTab.allCases, title: { $0.label }, selection: $tab)
             summary
         } content: {
             switch tab {
@@ -302,7 +302,7 @@ struct GymExercisesView: View {
     @State private var category: String?
     @State private var expanded: Set<String> = []
     @State private var detail: CatalogExercise?
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
 
     private let collapsedLimit = 12
 

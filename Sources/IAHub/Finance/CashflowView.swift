@@ -509,7 +509,7 @@ struct CashflowFiltersSheet: View {
                     }
                 }
                 section("Categorías") {
-                    GymFlow(hSpacing: 6, vSpacing: 6) {
+                    FlowLayout(hSpacing: 6, vSpacing: 6) {
                         ForEach(roots) { category in
                             SoftChip(title: category.name, selected: !draft.exclude.contains(category.id)) {
                                 apply(draft.togglingCategory(category.id))
@@ -519,7 +519,7 @@ struct CashflowFiltersSheet: View {
                 }
                 if store.activeAccounts.count > 1 {
                     section("Cuentas") {
-                        GymFlow(hSpacing: 6, vSpacing: 6) {
+                        FlowLayout(hSpacing: 6, vSpacing: 6) {
                             ForEach(store.activeAccounts) { account in
                                 SoftChip(title: account.name, selected: !draft.hiddenAccounts.contains(account.id)) {
                                     apply(draft.togglingAccount(account.id, active: store.activeAccounts.map(\.id)))
@@ -645,7 +645,7 @@ struct CashflowScreen: View {
     private var container: some View {
         if onClose != nil {
             ZStack {
-                FinanceBackground()
+                HubBackground()
                 ScrollView {
                     page
                         .padding(.horizontal, 16)

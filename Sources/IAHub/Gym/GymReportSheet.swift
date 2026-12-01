@@ -236,7 +236,7 @@ private struct ReportStatLine: View {
     let stats: [ReportStat]
 
     var body: some View {
-        GymFlow {
+        FlowLayout {
             ForEach(stats) { stat in
                 HStack(spacing: 5) {
                     Text(stat.value).fontWeight(.semibold).foregroundStyle(Palette.textPrimary)
