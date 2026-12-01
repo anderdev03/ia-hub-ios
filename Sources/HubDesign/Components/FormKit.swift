@@ -512,11 +512,13 @@ public struct GridPickerSheet: View {
     }
 
     private var iconFont: KeyPath<Tokens.FontSize, CGFloat> {
-        compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline
+        if compact { return \.subhead }
+        return \.headline
     }
 
     private var labelFont: KeyPath<Tokens.FontSize, CGFloat> {
-        compact ? \Tokens.FontSize.caption2 : \Tokens.FontSize.caption
+        if compact { return \.caption2 }
+        return \.caption
     }
 
     private func cell(_ item: GridPickerItem) -> some View {
