@@ -69,7 +69,7 @@ struct FinanceUnavailable: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             VStack(spacing: 18) {
                 Text("finance")
                     .hubFont(\.body, design: .monospaced)
@@ -97,7 +97,6 @@ struct FinanceUnavailable: View {
 struct FinanceTabs: View {
     @StateObject private var store: FinanceStore
     @State private var selection = 0
-    @State private var visited: Set<Int> = [0]
     @State private var width: CGFloat = 0
     @State private var showSettings = false
     @AppStorage("finance.appearance") private var appearance = "dark"
@@ -117,13 +116,13 @@ struct FinanceTabs: View {
         self.onExpired = onExpired
     }
 
-    private var wide: Bool { width >= FinanceLayout.webBreakpoint }
+    private var wide: Bool { width >= HubLayout.webBreakpoint }
 
     var body: some View {
         GeometryReader { proxy in
             Group {
                 if width == 0 {
-                    FinanceBackground()
+                    HubBackground()
                 } else if wide {
                     wideLayout
                 } else {
@@ -134,9 +133,8 @@ struct FinanceTabs: View {
             .onAppear { width = proxy.size.width }
             .onChange(of: proxy.size.width) { value in width = value }
         }
-        .environment(\.financeWide, wide)
+        .environment(\.hubWide, wide)
         .tint(Palette.accent)
-        .onChange(of: selection) { value in visited.insert(value) }
         .onChange(of: store.historyRequest) { value in
             if value != nil { selection = 2 }
         }
@@ -148,70 +146,66 @@ struct FinanceTabs: View {
 
     private var wideLayout: some View {
         HStack(spacing: 0) {
-            FinanceSidebar(
+            HubSidebar(
+                app: "Finance App",
+                version: HubCatalog.financeVersion,
+                items: sidebarItems,
                 selection: $selection,
-                range: $store.homeRange,
-                loading: store.homeLoading,
-                dark: appearance != "light",
-                onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
-                onOpenSettings: { showSettings = true },
-                onClose: onClose
-            )
-            .padding(16)
-            ZStack {
-                page(0) { homePage }
-                page(1) { accountsPage }
-                page(2) { historyPage }
-                page(3) { budgetsPage }
-                page(4) { recurringPage }
+                footer: [
+                    HubFooterAction(symbol: appearance != "light" ? "moon" : "sun.max", label: "Cambiar tema") {
+                        appearance = appearance == "light" ? "dark" : "light"
+                    },
+                    HubFooterAction(symbol: "rectangle.portrait.and.arrow.right", label: "Volver al hub", action: onClose),
+                ]
+            ) {
+                if selection == 0 {
+                    FinanceRangeTimeline(range: $store.homeRange, loading: store.homeLoading)
+                        .padding(.bottom, 12)
+                        .transition(.opacity)
+                }
             }
-            .animation(.easeInOut(duration: 0.18), value: selection)
+            .padding(16)
+            HubPageStack(selection: selection, ids: [0, 1, 2, 3, 4]) { id in page(id) }
         }
-        .background(FinanceBackground())
+        .background(HubBackground())
         .sheet(isPresented: $showSettings) {
             SettingsView(store: store, webURL: webURL, onClose: onClose)
         }
     }
 
-    @ViewBuilder
-    private func page<Content: View>(_ index: Int, @ViewBuilder content: () -> Content) -> some View {
-        if visited.contains(index) {
-            content()
-                .opacity(selection == index ? 1 : 0)
-                .allowsHitTesting(selection == index)
-                .accessibilityHidden(selection != index)
-                .zIndex(selection == index ? 1 : 0)
-        }
+    private var sidebarItems: [HubNavItem] {
+        [
+            HubNavItem(id: 0, title: "Home", symbol: "house"),
+            HubNavItem(id: 4, title: "Recurrentes", symbol: "repeat"),
+            HubNavItem(id: 1, title: "Cuentas", symbol: "creditcard"),
+            HubNavItem(id: 2, title: "Histórico", symbol: "clock"),
+            HubNavItem(id: 3, title: "Presupuestos", symbol: "target"),
+            HubNavItem(id: 11, title: "Ajustes", symbol: "gearshape") { showSettings = true },
+        ]
+    }
+
+    private var tabItems: [HubNavItem] {
+        [
+        HubNavItem(id: 0, title: "Home", symbol: "house"),
+            HubNavItem(id: 1, title: "Cuentas", symbol: "creditcard"),
+            HubNavItem(id: 2, title: "Histórico", symbol: "clock"),
+            HubNavItem(id: 3, title: "Presupuestos", symbol: "target"),
+        ]
+    }
+
+    private var tabs: some View {
+        HubTabView(selection: $selection, items: tabItems) { id in page(id) }
     }
 
     @ViewBuilder
-    private var tabs: some View {
-        if #available(iOS 18.0, *) {
-            TabView(selection: $selection) {
-                Tab(value: 0) { homePage } label: { Label(thin: "Home", symbol: "house") }
-                Tab(value: 1) { accountsPage } label: { Label(thin: "Cuentas", symbol: "creditcard") }
-                Tab(value: 2) { historyPage } label: { Label(thin: "Histórico", symbol: "clock") }
-                Tab(value: 3) { budgetsPage } label: { Label(thin: "Presupuestos", symbol: "target") }
-            }
-            .tabViewStyle(.sidebarAdaptable)
-            .nativeTabBar()
-            .environment(\.symbolVariants, .none)
-        } else {
-            TabView(selection: $selection) {
-                homePage
-                    .tabItem { Label(thin: "Home", symbol: "house") }
-                    .tag(0)
-                accountsPage
-                    .tabItem { Label(thin: "Cuentas", symbol: "creditcard") }
-                    .tag(1)
-                historyPage
-                    .tabItem { Label(thin: "Histórico", symbol: "clock") }
-                    .tag(2)
-                budgetsPage
-                    .tabItem { Label(thin: "Presupuestos", symbol: "target") }
-                    .tag(3)
-            }
-            .environment(\.symbolVariants, .none)
+    private func page(_ id: Int) -> some View {
+        switch id {
+        case 0: homePage
+        case 1: accountsPage
+        case 2: historyPage
+        case 3: budgetsPage
+        case 4: recurringPage
+        default: EmptyView()
         }
     }
 
@@ -242,98 +236,11 @@ struct FinanceTabs: View {
     }
 }
 
-private struct FinanceSidebar: View {
-    @Binding var selection: Int
+private struct FinanceRangeTimeline: View {
     @Binding var range: HomeRange
     let loading: Bool
-    let dark: Bool
-    let onToggleTheme: () -> Void
-    let onOpenSettings: () -> Void
-    let onClose: () -> Void
-
-    private let items: [(id: Int, title: String, symbol: String)] = [
-        (0, "Home", "house"),
-        (4, "Recurrentes", "repeat"),
-        (1, "Cuentas", "creditcard"),
-        (2, "Histórico", "clock"),
-        (3, "Presupuestos", "target"),
-        (11, "Ajustes", "gearshape"),
-    ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            BrandMark(size: \.callout)
-                .padding(.horizontal, 14)
-                .frame(height: 50, alignment: .leading)
-            Hairline()
-            VStack(spacing: 2) {
-                ForEach(items.indices, id: \.self) { index in row(items[index]) }
-            }
-            .padding(8)
-            Spacer(minLength: 0)
-            if selection == 0 {
-                rangeTimeline
-                    .padding(.bottom, 12)
-                    .transition(.opacity)
-            }
-            Hairline()
-            HStack(spacing: 4) {
-                Text("v" + HubCatalog.financeVersion)
-                    .hubFont(\.micro, weight: .medium, digits: true)
-                    .foregroundStyle(Palette.textTertiary)
-                    .padding(.leading, 6)
-                Spacer(minLength: 0)
-                footerButton(dark ? "moon" : "sun.max", label: "Cambiar tema", action: onToggleTheme)
-                footerButton("rectangle.portrait.and.arrow.right", label: "Volver al hub", action: onClose)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-        }
-        .frame(width: 208)
-        .frame(maxHeight: .infinity)
-        .glassCard(radius: 22)
-        .animation(.easeInOut(duration: 0.18), value: selection)
-    }
-
-    private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .hubFont(\.subhead, weight: .light)
-                .foregroundStyle(Palette.textTertiary)
-                .frame(width: 34, height: 34)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    private func row(_ item: (id: Int, title: String, symbol: String)) -> some View {
-        let active = selection == item.id
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
-        return Button {
-            switch item.id {
-            case 11: onOpenSettings()
-            default: withAnimation(.easeInOut(duration: 0.18)) { selection = item.id }
-            }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: item.symbol)
-                    .hubFont(\.subhead, weight: .light)
-                    .frame(width: 18)
-                Text(item.title)
-                    .hubFont(\.footnote, weight: .medium)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(active ? Palette.liquid : Palette.textSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .background(shape.fill(active ? Palette.liquid.opacity(0.14) : Color.clear))
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var rangeTimeline: some View {
         VStack(spacing: 2) {
                 ForEach(HomeRange.allCases) { item in
                     let active = item == range

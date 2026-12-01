@@ -16,8 +16,15 @@ enum GymStyle {
     static let chart = Tokens.Colors.chart4
 }
 
-private let gymNames = ["Inicio", "Rutinas", "Histórico", "Progreso", "Ejercicios"]
-private let gymSymbols = ["house", "list.bullet.rectangle", "clock", "chart.line.uptrend.xyaxis", "books.vertical"]
+private var gymItems: [HubNavItem] {
+    [
+        HubNavItem(id: 0, title: "Inicio", symbol: "house"),
+        HubNavItem(id: 1, title: "Rutinas", symbol: "list.bullet.rectangle"),
+        HubNavItem(id: 2, title: "Histórico", symbol: "clock"),
+        HubNavItem(id: 3, title: "Progreso", symbol: "chart.line.uptrend.xyaxis"),
+        HubNavItem(id: 4, title: "Ejercicios", symbol: "books.vertical"),
+    ]
+}
 
 struct GymRoot: View {
     let webURL: URL
@@ -56,7 +63,6 @@ struct GymTabs: View {
     @StateObject private var store: GymStore
     @State private var showSettings = false
     @State private var selection = 0
-    @State private var visited: Set<Int> = [0]
     @State private var width: CGFloat = 0
     @AppStorage("finance.appearance") private var appearance = "dark"
 
@@ -67,12 +73,12 @@ struct GymTabs: View {
         _store = StateObject(wrappedValue: GymStore(repository: repository))
     }
 
-    private var wide: Bool { width >= FinanceLayout.webBreakpoint }
+    private var wide: Bool { width >= HubLayout.webBreakpoint }
 
     var body: some View {
         Group {
             if width == 0 {
-                FinanceBackground()
+                HubBackground()
             } else if wide {
                 wideLayout
             } else {
@@ -86,12 +92,11 @@ struct GymTabs: View {
                     .onChange(of: proxy.size.width) { value in width = value }
             }
         )
-        .environment(\.financeWide, wide)
+        .environment(\.hubWide, wide)
         .environment(\.gymOpenSettings, { showSettings = true })
         .foregroundStyle(Palette.textPrimary)
         .tint(Palette.accent)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
-        .onChange(of: selection) { value in visited.insert(value) }
         .sheet(isPresented: $showSettings) {
             GymSettingsView(webURL: webURL, onClose: onClose)
         }
@@ -99,69 +104,38 @@ struct GymTabs: View {
 
     private var wideLayout: some View {
         HStack(spacing: 0) {
-            GymSidebar(
+            HubSidebar(
+                app: "Gym",
+                version: HubCatalog.gymVersion,
+                items: gymItems,
                 selection: $selection,
-                dark: appearance != "light",
-                onToggleTheme: { appearance = appearance == "light" ? "dark" : "light" },
-                onOpenSettings: { showSettings = true },
-                onClose: onClose
+                footer: [
+                    HubFooterAction(symbol: "gearshape", label: "Ajustes") { showSettings = true },
+                    HubFooterAction(symbol: appearance != "light" ? "moon" : "sun.max", label: "Cambiar tema") {
+                        appearance = appearance == "light" ? "dark" : "light"
+                    },
+                    HubFooterAction(symbol: "rectangle.portrait.and.arrow.right", label: "Volver al hub", action: onClose),
+                ]
             )
             .padding(16)
-            ZStack {
-                page(0) { homePage }
-                page(1) { routinesPage }
-                page(2) { historyPage }
-                page(3) { progressPage }
-                page(4) { exercisesPage }
-            }
-            .animation(.easeInOut(duration: 0.18), value: selection)
+            HubPageStack(selection: selection, ids: gymItems.map(\.id)) { id in page(id) }
         }
-        .background(FinanceBackground())
+        .background(HubBackground())
     }
 
-    @ViewBuilder
-    private func page<Content: View>(_ index: Int, @ViewBuilder content: () -> Content) -> some View {
-        if visited.contains(index) {
-            content()
-                .opacity(selection == index ? 1 : 0)
-                .allowsHitTesting(selection == index)
-                .accessibilityHidden(selection != index)
-                .zIndex(selection == index ? 1 : 0)
-        }
-    }
-
-    @ViewBuilder
     private var tabs: some View {
-        if #available(iOS 18.0, *) {
-            TabView(selection: $selection) {
-                Tab(value: 0) { homePage } label: { Label(thin: gymNames[0], symbol: gymSymbols[0]) }
-                Tab(value: 1) { routinesPage } label: { Label(thin: gymNames[1], symbol: gymSymbols[1]) }
-                Tab(value: 2) { historyPage } label: { Label(thin: gymNames[2], symbol: gymSymbols[2]) }
-                Tab(value: 3) { progressPage } label: { Label(thin: gymNames[3], symbol: gymSymbols[3]) }
-                Tab(value: 4) { exercisesPage } label: { Label(thin: gymNames[4], symbol: gymSymbols[4]) }
-            }
-            .tabViewStyle(.sidebarAdaptable)
-            .nativeTabBar()
-            .environment(\.symbolVariants, .none)
-        } else {
-            TabView(selection: $selection) {
-                homePage
-                    .tabItem { Label(thin: gymNames[0], symbol: gymSymbols[0]) }
-                    .tag(0)
-                routinesPage
-                    .tabItem { Label(thin: gymNames[1], symbol: gymSymbols[1]) }
-                    .tag(1)
-                historyPage
-                    .tabItem { Label(thin: gymNames[2], symbol: gymSymbols[2]) }
-                    .tag(2)
-                progressPage
-                    .tabItem { Label(thin: gymNames[3], symbol: gymSymbols[3]) }
-                    .tag(3)
-                exercisesPage
-                    .tabItem { Label(thin: gymNames[4], symbol: gymSymbols[4]) }
-                    .tag(4)
-            }
-            .environment(\.symbolVariants, .none)
+        HubTabView(selection: $selection, items: gymItems) { id in page(id) }
+    }
+
+    @ViewBuilder
+    private func page(_ id: Int) -> some View {
+        switch id {
+        case 0: homePage
+        case 1: routinesPage
+        case 2: historyPage
+        case 3: progressPage
+        case 4: exercisesPage
+        default: EmptyView()
         }
     }
 
@@ -183,79 +157,6 @@ struct GymTabs: View {
 
     private var exercisesPage: some View {
         GymExercisesView(store: store, onClose: onClose)
-    }
-}
-
-private struct GymSidebar: View {
-    @Binding var selection: Int
-    let dark: Bool
-    let onToggleTheme: () -> Void
-    let onOpenSettings: () -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            BrandMark(size: \.callout, app: "Gym")
-                .padding(.horizontal, 14)
-                .frame(height: 50, alignment: .leading)
-            Hairline()
-            VStack(spacing: 2) {
-                ForEach(gymNames.indices, id: \.self) { index in row(index) }
-            }
-            .padding(8)
-            Spacer(minLength: 0)
-            Hairline()
-            HStack(spacing: 4) {
-                Text("v" + HubCatalog.gymVersion)
-                    .hubFont(\.micro, weight: .medium, digits: true)
-                    .foregroundStyle(Palette.textTertiary)
-                    .padding(.leading, 6)
-                Spacer(minLength: 0)
-                footerButton("gearshape", label: "Ajustes", action: onOpenSettings)
-                footerButton(dark ? "moon" : "sun.max", label: "Cambiar tema", action: onToggleTheme)
-                footerButton("rectangle.portrait.and.arrow.right", label: "Volver al hub", action: onClose)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-        }
-        .frame(width: 208)
-        .frame(maxHeight: .infinity)
-        .glassCard(radius: 22)
-    }
-
-    private func footerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .hubFont(\.subhead, weight: .light)
-                .foregroundStyle(Palette.textTertiary)
-                .frame(width: 34, height: 34)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    private func row(_ index: Int) -> some View {
-        let active = selection == index
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous)
-        return Button {
-            withAnimation(.easeInOut(duration: 0.18)) { selection = index }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: gymSymbols[index])
-                    .hubFont(\.subhead, weight: .light)
-                    .frame(width: 18)
-                Text(gymNames[index])
-                    .hubFont(\.footnote, weight: .medium)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(active ? Palette.liquid : Palette.textSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .background(shape.fill(active ? Palette.liquid.opacity(0.14) : Color.clear))
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -286,7 +187,7 @@ struct GymHeader<Trailing: View>: View {
     var showBack = true
     let trailing: Trailing
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
     @Environment(\.gymOpenSettings) private var openSettings
 
     init(title: String, subtitle: String?, onClose: @escaping () -> Void, showBack: Bool = true, @ViewBuilder trailing: () -> Trailing) {
