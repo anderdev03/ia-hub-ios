@@ -1,9 +1,10 @@
 import Foundation
 
 public enum HubLogin {
-    public static let loginLabel = " login: "
-    public static let passwordLabel = "password: "
-    public static let pending = "authenticating…"
+    public static let userLabel = "user"
+    public static let passwordLabel = "pass"
+    public static let pending = "entrando…"
+    public static let errorMark = "✗ "
     public static let incorrect = "Login incorrect"
     public static let exit = "exit"
 
