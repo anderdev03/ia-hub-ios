@@ -27,6 +27,7 @@ Regla de fondo: **misma identidad y mismo comportamiento, pero la app nativa apr
 | Distribución | Vercel | Sideloading con Impactor; el certificado caduca a los 7 días. |
 | Cerrar sesión (temporal) | "Cerrar sesión" en Ajustes de Finance y Gym, que lleva al Hub | Solo "Volver al Hub" en Finance y Gym; la sesión se cierra únicamente con `exit` en el Hub (decisión del usuario, nov 2026). La web lo adoptará más adelante; entonces esta fila pasa a "Igual en las dos". |
 | Acceso a la web | — | La app no abre las webs de Finance ni de Gym (decisión del usuario: la web se abre desde la web, en la app solo app). Única excepción: conectar un banco nuevo, porque el retorno OAuth apunta a la web. |
+| Autorrelleno del login del Hub | El navegador asocia la contraseña al dominio | Usuario y contraseña siempre montados a la vez (`.username` y `.password`) para que un solo Face ID rellene los dos. Sin Associated Domains, porque la cuenta gratuita de Impactor no permite ese entitlement: iOS no sugiere la cuenta del dominio arriba del teclado, se elige desde la llave (Contraseñas). Con cuenta de pago haría falta `webcredentials:ia-hub-gym.vercel.app` en el entitlement y el fichero `apple-app-site-association` en la web. |
 | Entrada de Finance | Pase del Hub canjeado en `/sso` por la cuenta compartida (NextAuth) | Token de Gym canjeado por un token de la API de Finance (`HubExchange`), sin credenciales en la app. |
 
 ## Regla para cambiar cosas
