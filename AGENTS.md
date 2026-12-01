@@ -33,7 +33,7 @@ El repo original de las apps web está en `/home/ander/dev-side-projects/finance
 ```
 Package.swift            SwiftPM. xtool exige UN solo producto library (la app).
 xtool.yml                bundleID y ajustes de xtool.
-Sources/HubDesign/       Tokens de diseño generados desde finance-app (scripts/sync-tokens.sh).
+Sources/HubDesign/       Tokens generados desde finance-app (scripts/sync-tokens.sh) y componentes SwiftUI compartidos (Base/, Components/).
 Sources/HubCore/         Lógica pura, sin SwiftUI. Compila y se testea en Linux (`swift test`).
 Sources/IAHub/           UI SwiftUI. Todo envuelto en #if canImport(SwiftUI) para no romper el build en Linux.
 Tests/HubCoreTests/      Tests de la lógica.

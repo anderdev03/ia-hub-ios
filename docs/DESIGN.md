@@ -4,7 +4,9 @@
 
 Los tokens salen de `finance-app/design/tokens.json` (`pnpm tokens`) y viven en el módulo `Sources/HubDesign` (`Tokens.swift` y `TokensSupport.swift`, generados: no se editan a mano). Para traerlos tras un cambio: `scripts/sync-tokens.sh` (lee `../finance-app-main/design/build/ios` o `TOKENS_SRC`). `Palette`, `Theme`, los colores de gráfica y `GymStyle` apuntan a `Tokens.*`.
 
-Tipografía y radios: toda la UI usa `hubFont(\.<token>, weight:, design:, digits:, italic:)` (`Sources/IAHub/HubFont.swift`) y `Tokens.Radius.*`. `hubFont` lee del entorno la escala (`hubFontScale`) y si la vista es ancha (`financeWide`, a partir de `Tokens.Breakpoint.lg`); en vista ancha usa `FontSize.web` (title2 24, title 30, display 36). Los lienzos (`Canvas`: Sankey, mapa muscular, mapa de actividad) usan el tamaño del token sin escala, porque su geometría es fija.
+Tipografía y radios: toda la UI usa `hubFont(\.<token>, weight:, design:, digits:, italic:)` (`Sources/HubDesign/Base/HubFont.swift`) y `Tokens.Radius.*`. `hubFont` lee del entorno la escala (`hubFontScale`) y si la vista es ancha (`hubWide`, a partir de `Tokens.Breakpoint.lg`); en vista ancha usa `FontSize.web` (title2 24, title 30, display 36). Los lienzos (`Canvas`: Sankey, mapa muscular, mapa de actividad) usan el tamaño del token sin escala, porque su geometría es fija.
+
+Componentes: los de Finance y Gym viven en `HubDesign` con nombres neutros, como `@ia/ui` en la web. `Base/` tiene `Palette`, `Haptics`, `hubFont`, `HubLayout` y `hubWide`, el cristal (`glassCard`, `glassCapsule`, `glassCircle`), las animaciones (`SkeletonCard`, `staggerIn`, `revealOnAppear`) y `HubBackground`. `Components/` tiene `FormKit` (`DotTab`, `SoftSegmented`, `AmountField`, `FieldRow`, `PickerButton`, `RoundButton`, `SquareCheck`, `ChipChoice`, `FormSheet`, `UnderlineField`, `GridPickerSheet`, `DateSheet`), `Sheets` (`SheetContainer`, `CaptionLabel`, `MonthBar`, `SoftChip`, `ProgressBar`, `ErrorLine`), `Lists` (`FlowLayout`, `FlatList`, `EmptyNote`, `DotTabRow`), `BrandMark` (con el nombre de la app), `HubLoader`, `FontSizePicker` y `Navigation` (`HubSidebar`, `HubTabView`, `HubPageStack`). Finance y Gym solo pasan items (`HubNavItem`) y acciones (`HubFooterAction`). Lo propio de cada app (categorías, cuentas, rangos de Gym) se queda en `Sources/IAHub/Finance` y `Sources/IAHub/Gym`. Todo lo de `HubDesign` es `public`, va dentro de `#if canImport(SwiftUI) && canImport(UIKit)` y no depende de `FinanceKit` ni de `GymKit`.
 
 Tamaño de letra: selector numérico de 12 a 18 en los Ajustes de Finance y Gym (`FontSizePicker`), 15 es el normal y va en negrita. Se guarda en `@AppStorage("font-size")` (compartido por las dos apps) y el factor es `FontScale.steps` (n/15). `FinanceRoot` y `GymRoot` lo inyectan con `.hubFontScale(_:)`. El Hub no escala.
 
@@ -51,7 +53,7 @@ Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt (ca
 
 ## Finance (tokens de la web, `apps/finance/web/src/styles/globals.css`)
 
-Implementados en `Sources/IAHub/Finance/Palette.swift` a partir de `Tokens.Colors`, dinámicos claro/oscuro.
+Implementados en `Sources/HubDesign/Base/Palette.swift` a partir de `Tokens.Colors`, dinámicos claro/oscuro.
 
 | Token | Oscuro | Claro | Uso |
 |---|---|---|---|
@@ -64,6 +66,6 @@ Implementados en `Sources/IAHub/Finance/Palette.swift` a partir de `Tokens.Color
 
 Tipografía: SF para la interfaz; serif (New York) para la marca y los títulos de página, que van en cursiva y sage. Importes con cifras tabulares.
 
-Norma de UI (formulario de nuevo movimiento como referencia): importe grande sin caja, campos con solo línea inferior, sin títulos ni X de cerrar, pestañas con punto bajo el texto (nunca raya ni píldora con borde), interruptores en píldora suave, selectores en cuadrícula con icono, ✓ redondo para guardar, aire y márgenes laterales antes que ocupar todo el ancho. Piezas en `FormKit.swift`.
+Norma de UI (formulario de nuevo movimiento como referencia): importe grande sin caja, campos con solo línea inferior, sin títulos ni X de cerrar, pestañas con punto bajo el texto (nunca raya ni píldora con borde), interruptores en píldora suave, selectores en cuadrícula con icono, ✓ redondo para guardar, aire y márgenes laterales antes que ocupar todo el ancho. Piezas en `Sources/HubDesign/Components/FormKit.swift`.
 
 Diferencias con la web (material, navegación, hojas): ver `docs/WEB-VS-NATIVE.md`.
