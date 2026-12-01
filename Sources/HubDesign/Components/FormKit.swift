@@ -511,44 +511,59 @@ public struct GridPickerSheet: View {
         .sheetSurface()
     }
 
+    private var iconFont: KeyPath<Tokens.FontSize, CGFloat> {
+        compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline
+    }
+
+    private var labelFont: KeyPath<Tokens.FontSize, CGFloat> {
+        compact ? \Tokens.FontSize.caption2 : \Tokens.FontSize.caption
+    }
+
     private func cell(_ item: GridPickerItem) -> some View {
         let active = item.id == selected
-        let size: CGFloat = compact ? 32 : 40
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous)
+        let fill: Color = active ? Palette.accent.opacity(0.16) : Palette.soft
         return Button {
             onSelect(item.id)
             dismiss()
         } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    Circle().fill(Palette.glassFill)
-                    glyph(item.icon)
-                        .hubFont(compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline, weight: .light)
-                        .foregroundStyle(active ? Palette.accent : Palette.textSecondary)
+            cellLabel(item, active: active)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 4)
+                .padding(.vertical, compact ? 9 : 12)
+                .background(shape.fill(fill))
+                .overlay {
+                    if active { shape.strokeBorder(Palette.accent.opacity(0.55), lineWidth: 1.5) }
                 }
-                .frame(width: size, height: size)
-                Text(item.label)
-                    .hubFont(compact ? \Tokens.FontSize.caption2 : \Tokens.FontSize.caption, weight: .medium)
-                    .foregroundStyle(active ? Palette.accent : Palette.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                if let hint = item.hint {
-                    Text(hint)
-                        .hubFont(\.micro)
-                        .foregroundStyle(Palette.textTertiary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 4)
-            .padding(.vertical, compact ? 9 : 12)
-            .background(shape.fill(active ? Palette.accent.opacity(0.16) : Palette.soft))
-            .overlay {
-                if active { shape.strokeBorder(Palette.accent.opacity(0.55), lineWidth: 1.5) }
-            }
-            .contentShape(shape)
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
+    }
+
+    private func cellLabel(_ item: GridPickerItem, active: Bool) -> some View {
+        let size: CGFloat = compact ? 32 : 40
+        let iconColor: Color = active ? Palette.accent : Palette.textSecondary
+        let textColor: Color = active ? Palette.accent : Palette.textPrimary
+        return VStack(spacing: 6) {
+            ZStack {
+                Circle().fill(Palette.glassFill)
+                glyph(item.icon)
+                    .hubFont(iconFont, weight: .light)
+                    .foregroundStyle(iconColor)
+            }
+            .frame(width: size, height: size)
+            Text(item.label)
+                .hubFont(labelFont, weight: .medium)
+                .foregroundStyle(textColor)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            if let hint = item.hint {
+                Text(hint)
+                    .hubFont(\.micro)
+                    .foregroundStyle(Palette.textTertiary)
+                    .lineLimit(1)
+            }
+        }
     }
 
     @ViewBuilder
@@ -557,9 +572,9 @@ public struct GridPickerSheet: View {
         case .none:
             EmptyView()
         case .symbol(let name):
-            Image(systemName: name).hubFont(compact ? \Tokens.FontSize.subhead : \Tokens.FontSize.headline, weight: .light)
-        case .view(let view):
-            view
+            Image(systemName: name).hubFont(iconFont, weight: .light)
+        case .view(let content):
+            content
         }
     }
 }
