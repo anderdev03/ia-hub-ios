@@ -48,8 +48,8 @@ final class CatalogVersionTests: XCTestCase {
         XCTAssertTrue(apps.filter(\.isEnabled).allSatisfy { $0.version != nil })
         XCTAssertEqual(apps.first { $0.name == "Finance" }?.version, HubCatalog.financeVersion)
         XCTAssertEqual(apps.first { $0.name == "Gym" }?.version, HubCatalog.gymVersion)
-        XCTAssertEqual(apps.first { $0.name == "Finance" }?.commit, "f6b9b86")
-        XCTAssertEqual(apps.first { $0.name == "Gym" }?.commit, "f6b9b86")
+        XCTAssertEqual(apps.first { $0.name == "Finance" }?.commit, "a20b961")
+        XCTAssertEqual(apps.first { $0.name == "Gym" }?.commit, "a20b961")
         XCTAssertEqual(apps.first { $0.name == "Habits" }?.version, "0.0.1")
         XCTAssertEqual(apps.first { $0.name == "Reads" }?.version, "0.0.1")
     }
