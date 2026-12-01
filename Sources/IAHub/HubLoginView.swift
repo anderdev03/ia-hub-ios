@@ -104,7 +104,7 @@ struct HubLoginView: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous))
-                .frame(maxWidth: 272)
+                .frame(maxWidth: 208)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: focused)
             trailing()
         }
