@@ -18,7 +18,7 @@ struct HubLoginView: View {
     var body: some View {
         GeometryReader { proxy in
             let narrow = proxy.size.width <= 480
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 28) {
                 header
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -30,22 +30,18 @@ struct HubLoginView: View {
                                 .autocorrectionDisabled()
                                 .submitLabel(.next)
                                 .onSubmit(next)
-                        } trailing: {
-                            Color.clear.frame(width: 32, height: 32)
                         }
                         row(.password, label: HubLogin.passwordLabel, invalid: hasError) {
                             SecureField("", text: $password)
                                 .textContentType(.password)
                                 .submitLabel(.go)
                                 .onSubmit(submit)
-                        } trailing: {
-                            sendButton
                         }
                     }
                     status
                 }
             }
-            .frame(maxWidth: 416, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, narrow ? 20 : 32)
             .padding(.top, narrow ? proxy.size.height * 0.22 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: narrow ? .top : .center)
@@ -70,17 +66,18 @@ struct HubLoginView: View {
             Text(HubCatalog.promptPath).foregroundColor(Theme.dim)
             Text(HubCatalog.promptSign).foregroundColor(Theme.muted)
             BlinkingCursor()
+            Spacer(minLength: 14)
+            sendButton
         }
         .lineLimit(1)
-        .frame(minHeight: 25.6)
+        .frame(maxWidth: .infinity, minHeight: 25.6)
     }
 
-    private func row<Input: View, Trailing: View>(
+    private func row<Input: View>(
         _ field: Field,
         label: String,
         invalid: Bool,
-        @ViewBuilder input: () -> Input,
-        @ViewBuilder trailing: () -> Trailing
+        @ViewBuilder input: () -> Input
     ) -> some View {
         let focused = focus == field
         return HStack(alignment: .center, spacing: 14) {
@@ -104,9 +101,8 @@ struct HubLoginView: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous))
-                .frame(maxWidth: 208)
+                .frame(width: 208)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: focused)
-            trailing()
         }
     }
 
