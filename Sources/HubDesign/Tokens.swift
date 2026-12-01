@@ -95,24 +95,118 @@ public enum Tokens {
         public static let muted = Color(light: 0xA89984, dark: 0xA89984)
     }
 
-    public enum FontSize {
-        public static let caption: CGFloat = 12
-        public static let footnote: CGFloat = 13
-        public static let body: CGFloat = 15
-        public static let title3: CGFloat = 18
-        public static let title2: CGFloat = 22
-        public static let title: CGFloat = 26
-        public static let display: CGFloat = 34
+    public struct FontSize: Sendable {
+        public let micro: CGFloat
+        public let caption2: CGFloat
+        public let caption: CGFloat
+        public let footnote: CGFloat
+        public let subhead: CGFloat
+        public let body: CGFloat
+        public let callout: CGFloat
+        public let headline: CGFloat
+        public let title3: CGFloat
+        public let title2: CGFloat
+        public let title: CGFloat
+        public let display: CGFloat
+        public let hero: CGFloat
+
+        public static let mobile = FontSize(
+            micro: 10,
+            caption2: 11,
+            caption: 12,
+            footnote: 13,
+            subhead: 14,
+            body: 15,
+            callout: 16,
+            headline: 17,
+            title3: 20,
+            title2: 22,
+            title: 28,
+            display: 34,
+            hero: 56
+        )
+
+        public static let web = FontSize(
+            micro: 10,
+            caption2: 11,
+            caption: 12,
+            footnote: 13,
+            subhead: 14,
+            body: 15,
+            callout: 16,
+            headline: 17,
+            title3: 20,
+            title2: 24,
+            title: 30,
+            display: 36,
+            hero: 56
+        )
+
+        public func scaled(by factor: CGFloat) -> FontSize {
+            FontSize(
+                micro: micro * factor,
+                caption2: caption2 * factor,
+                caption: caption * factor,
+                footnote: footnote * factor,
+                subhead: subhead * factor,
+                body: body * factor,
+                callout: callout * factor,
+                headline: headline * factor,
+                title3: title3 * factor,
+                title2: title2 * factor,
+                title: title * factor,
+                display: display * factor,
+                hero: hero * factor
+            )
+        }
+    }
+
+    public enum FontScale {
+        public static let size12: CGFloat = 0.8
+        public static let size13: CGFloat = 0.8667
+        public static let size14: CGFloat = 0.9333
+        public static let size15: CGFloat = 1
+        public static let size16: CGFloat = 1.0667
+        public static let size17: CGFloat = 1.1333
+        public static let size18: CGFloat = 1.2
+        public static let normal: CGFloat = size15
+        public static let steps: [(body: Int, factor: CGFloat)] = [(12, size12), (13, size13), (14, size14), (15, size15), (16, size16), (17, size17), (18, size18)]
+    }
+
+    public enum Leading {
+        public static let micro: CGFloat = 1.4
+        public static let caption2: CGFloat = 1.4
+        public static let caption: CGFloat = 1.4
+        public static let footnote: CGFloat = 1.4
+        public static let subhead: CGFloat = 1.45
+        public static let body: CGFloat = 1.5
+        public static let callout: CGFloat = 1.5
+        public static let headline: CGFloat = 1.4
+        public static let title3: CGFloat = 1.35
+        public static let title2: CGFloat = 1.3
+        public static let title: CGFloat = 1.2
+        public static let display: CGFloat = 1.1
+        public static let hero: CGFloat = 1
     }
 
     public enum Typography {
-        public static let caption = Font.system(size: FontSize.caption)
-        public static let footnote = Font.system(size: FontSize.footnote)
-        public static let body = Font.system(size: FontSize.body)
-        public static let title3 = Font.system(size: FontSize.title3)
-        public static let title2 = Font.system(size: FontSize.title2)
-        public static let title = Font.system(size: FontSize.title)
-        public static let display = Font.system(size: FontSize.display)
+        public static let micro = Font.system(size: FontSize.mobile.micro)
+        public static let caption2 = Font.system(size: FontSize.mobile.caption2)
+        public static let caption = Font.system(size: FontSize.mobile.caption)
+        public static let footnote = Font.system(size: FontSize.mobile.footnote)
+        public static let subhead = Font.system(size: FontSize.mobile.subhead)
+        public static let body = Font.system(size: FontSize.mobile.body)
+        public static let callout = Font.system(size: FontSize.mobile.callout)
+        public static let headline = Font.system(size: FontSize.mobile.headline)
+        public static let title3 = Font.system(size: FontSize.mobile.title3)
+        public static let title2 = Font.system(size: FontSize.mobile.title2)
+        public static let title = Font.system(size: FontSize.mobile.title)
+        public static let display = Font.system(size: FontSize.mobile.display)
+        public static let hero = Font.system(size: FontSize.mobile.hero)
+
+        public static func font(_ size: KeyPath<FontSize, CGFloat>, scale factor: CGFloat = FontScale.normal, web: Bool = false) -> Font {
+            Font.system(size: (web ? FontSize.web : FontSize.mobile)[keyPath: size] * factor)
+        }
 
         public static func serif(_ size: CGFloat, italic: Bool = false) -> Font {
             let font = Font.system(size: size, design: .serif)
@@ -134,8 +228,12 @@ public enum Tokens {
     }
 
     public enum Radius {
+        public static let xxs: CGFloat = 4
+        public static let xs: CGFloat = 6
         public static let sm: CGFloat = 10
+        public static let chip: CGFloat = 12
         public static let md: CGFloat = 14
+        public static let card: CGFloat = 16
         public static let control: CGFloat = 18
         public static let glass: CGFloat = 20
         public static let lg: CGFloat = 28
