@@ -63,6 +63,18 @@ final class ManagementTests: XCTestCase {
         XCTAssertEqual(CategoryTree.roots(tree, kind: .expense).map(\.id), ["r"])
     }
 
+    func testSameNameCategoryInExpenseAndIncomeStaysInItsKind() throws {
+        let income = FinanceCategory(id: "inv-in", name: "Inversiones", type: "income")
+        let expense = FinanceCategory(id: "inv-out", name: "Inversiones", type: "expense")
+        let tree = [income, expense]
+        XCTAssertEqual(CategoryTree.roots(tree, kind: .expense).map(\.id), ["inv-out"])
+        XCTAssertEqual(CategoryTree.roots(tree, kind: .income).map(\.id), ["inv-in"])
+        let body = try encoded(NewCategory(name: "Inversiones", parentCategoryId: nil, icon: "TrendingUp", type: "expense"))
+        XCTAssertEqual(body["type"] as? String, "expense")
+        XCTAssertEqual(body["name"] as? String, "Inversiones")
+        XCTAssertTrue(body["parent_category_id"] is NSNull)
+    }
+
     func testPropertyOverviewDecodes() throws {
         let text = """
         {"property":{"id":"p1","user_id":"u","name":"Piso","target_price":200000,"initial_paid":5000,"initial_paid_date":null},
