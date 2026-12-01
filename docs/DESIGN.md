@@ -4,11 +4,15 @@
 
 Los tokens salen de `finance-app/design/tokens.json` (`pnpm tokens`) y viven en el módulo `Sources/HubDesign` (`Tokens.swift` y `TokensSupport.swift`, generados: no se editan a mano). Para traerlos tras un cambio: `scripts/sync-tokens.sh` (lee `../finance-app-main/design/build/ios` o `TOKENS_SRC`). `Palette`, `Theme`, los colores de gráfica y `GymStyle` apuntan a `Tokens.*`.
 
-Pendiente de pasar a tokens (no coinciden con ningún token o no se han tocado aún):
-- Tamaños sin token en GymLiveView, FormKit y GymLibraryViews: 10, 11, 14, 16, 17, 20, 24, 30 y 56 pt. Fuentes del Hub (`Theme`): 16 y 13,6 pt.
-- Radios sin token en FormKit: 6 y 16.
+Tipografía y radios: toda la UI usa `hubFont(\.<token>, weight:, design:, digits:, italic:)` (`Sources/IAHub/HubFont.swift`) y `Tokens.Radius.*`. `hubFont` lee del entorno la escala (`hubFontScale`) y si la vista es ancha (`financeWide`, a partir de `Tokens.Breakpoint.lg`); en vista ancha usa `FontSize.web` (title2 24, title 30, display 36). Los lienzos (`Canvas`: Sankey, mapa muscular, mapa de actividad) usan el tamaño del token sin escala, porque su geometría es fija.
+
+Tamaño de letra: selector numérico de 12 a 18 en los Ajustes de Finance y Gym (`FontSizePicker`), 15 es el normal y va en negrita. Se guarda en `@AppStorage("font-size")` (compartido por las dos apps) y el factor es `FontScale.steps` (n/15). `FinanceRoot` y `GymRoot` lo inyectan con `.hubFontScale(_:)`. El Hub no escala.
+
+Sin token a propósito:
+- Hub (`Theme`): fecha y nota a 13,6 pt, como en la web del Hub.
+- Barras de gráfica con `.cornerRadius(7)` y el radio 9 del donut del panel.
+- `glassCard(radius: 22)` y `glassCard(radius: 26)` (no hay token de 22 ni de 26).
 - `Palette.configureChrome` y el fondo de `WebScreen` siguen con `UIColor` en hex (mismos valores que `textTertiary`, `accent` y `bg0`).
-- El resto de vistas aún usa `.system(size:)` y `cornerRadius` sueltos.
 
 Fuente: `finance-app/apps/hub/src/app/globals.css` y `terminal.tsx` (solo lectura).
 
@@ -27,7 +31,7 @@ Siempre modo oscuro.
 
 ## Tipografía
 
-Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt, fecha 13,6 pt, versión y commit 12 pt.
+Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt (callout), fecha 13,6 pt, versión y commit 12 pt (caption).
 
 ## Comportamiento
 
