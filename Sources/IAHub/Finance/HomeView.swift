@@ -175,6 +175,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var timingLabel: some View {
+        #if DEBUG
         if let millis = model.lastLoadMillis {
             Text(model.fromCache ? "caché" : "\(millis) ms")
                 .hubFont(\.micro, design: .monospaced)
@@ -188,6 +189,7 @@ struct HomeView: View {
                 .padding(8)
                 .allowsHitTesting(false)
         }
+        #endif
     }
 
     private func openCashflow() {
