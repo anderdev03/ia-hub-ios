@@ -12,6 +12,8 @@ struct ReaderControllerView: UIViewControllerRepresentable {
     let initialLocator: String?
     let settings: ReaderSettings
     let model: ReaderChromeModel
+    let prefs: ReaderPrefs
+    let syncModel: ReaderSyncModel
     let handle: ReaderHandle
     let onPosition: (ReaderPosition) -> Void
 
@@ -23,7 +25,7 @@ struct ReaderControllerView: UIViewControllerRepresentable {
         reader.onTap = { model.onBookTap() }
         handle.reader = reader
         model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
-        return ReaderContainerController(reader: reader, model: model)
+        return ReaderContainerController(reader: reader, model: model, prefs: prefs, syncModel: syncModel)
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
@@ -43,10 +45,8 @@ struct ReaderScreen: View {
     @StateObject private var model: ReaderChromeModel
     @State private var opened: OpenedBook?
     @State private var failed = false
-    @State private var showSettings = false
     @State private var offering = false
     @State private var remote: RemoteProgress?
-    @State private var showSync = false
     @StateObject private var syncModel = ReaderSyncModel()
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
@@ -66,17 +66,15 @@ struct ReaderScreen: View {
 
     var body: some View {
         ZStack {
-            Color(hex: theme.background)
-                .ignoresSafeArea()
-                .sheet(isPresented: $showSync) {
-                    ReaderSyncSheet(model: syncModel)
-                }
+            Color(hex: theme.background).ignoresSafeArea()
             if let opened {
                 ReaderControllerView(
                     opened: opened,
                     initialLocator: library.state.book(id: book.id)?.locator,
                     settings: prefs.value,
                     model: model,
+                    prefs: prefs,
+                    syncModel: syncModel,
                     handle: handle,
                     onPosition: handlePosition
                 )
@@ -91,11 +89,11 @@ struct ReaderScreen: View {
             model.onClose = { closeReader() }
             model.onSettings = {
                 model.visible = false
-                showSettings = true
+                model.panel = .settings
             }
             model.onSync = { openSync() }
             model.onBookTap = {
-                if showSettings { showSettings = false } else { model.visible.toggle() }
+                if model.panel != nil { model.panel = nil } else { model.visible.toggle() }
             }
             model.canSync = true
             await open()
@@ -111,9 +109,6 @@ struct ReaderScreen: View {
             if phase != .active { Task { _ = await coordinator?.pushCurrent(force: true) } }
         }
         .onDisappear { library.flush() }
-        .sheet(isPresented: $showSettings) {
-            ReaderSettingsSheet(prefs: prefs)
-        }
 
     }
 
@@ -170,13 +165,13 @@ struct ReaderScreen: View {
             syncModel.canPull = false
             syncModel.message = nil
             model.visible = false
-            showSync = true
+            model.panel = .sync
             return
         }
         syncModel.onPush = { Task { await runPush() } }
         syncModel.onPull = { Task { await runPull() } }
         model.visible = false
-        showSync = true
+        model.panel = .sync
         Task { await refreshSync() }
     }
 
@@ -235,7 +230,7 @@ struct ReaderScreen: View {
         let moved = await handle.reader?.go(toRemote: target.progress, percentage: target.percentage) ?? false
         if moved {
             syncModel.message = "Saltado a la posición del servidor."
-            showSync = false
+            model.panel = nil
         } else {
             syncModel.failed = true
             syncModel.message = "No se pudo saltar a esa posición."

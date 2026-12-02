@@ -5,9 +5,15 @@ import Combine
 import HubDesign
 import ReadsKit
 
+enum ReaderPanel {
+    case settings
+    case sync
+}
+
 @MainActor
 final class ReaderChromeModel: ObservableObject {
     @Published var visible = false
+    @Published var panel: ReaderPanel?
     @Published private(set) var chapter = ""
     @Published private(set) var progress = 0.0
     @Published var dragging = false
@@ -105,19 +111,62 @@ struct ReaderBottomBar: View {
     }
 }
 
+struct ReaderPanelView: View {
+    @ObservedObject var model: ReaderChromeModel
+    @ObservedObject var prefs: ReaderPrefs
+    @ObservedObject var syncModel: ReaderSyncModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(Palette.textTertiary.opacity(0.5))
+                .frame(width: 36, height: 4)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+            content
+                .padding(.horizontal, 18)
+                .padding(.bottom, 16)
+        }
+        .glassCard(radius: 24)
+        .foregroundStyle(Palette.textPrimary)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12).onEnded { value in
+                if value.translation.height > 50 { model.panel = nil }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.panel {
+        case .settings?:
+            ReaderSettingsForm(prefs: prefs)
+        case .sync?:
+            ReaderSyncContent(model: syncModel)
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
 @MainActor
 final class ReaderContainerController: UIViewController {
     let reader: EPUBReaderController
     private let model: ReaderChromeModel
     private let top: UIHostingController<ReaderTopBar>
     private let bottom: UIHostingController<ReaderBottomBar>
+    private let panel: UIHostingController<ReaderPanelView>
     private var cancellable: AnyCancellable?
+    private var panelCancellable: AnyCancellable?
 
-    init(reader: EPUBReaderController, model: ReaderChromeModel) {
+    init(reader: EPUBReaderController, model: ReaderChromeModel, prefs: ReaderPrefs, syncModel: ReaderSyncModel) {
         self.reader = reader
         self.model = model
         top = UIHostingController(rootView: ReaderTopBar(model: model))
         bottom = UIHostingController(rootView: ReaderBottomBar(model: model))
+        panel = UIHostingController(rootView: ReaderPanelView(model: model, prefs: prefs, syncModel: syncModel))
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -134,7 +183,14 @@ final class ReaderContainerController: UIViewController {
 
         setup(top)
         setup(bottom)
+        setup(panel)
+        let panelWidth = panel.view.widthAnchor.constraint(equalTo: view.widthAnchor)
+        panelWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            panel.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            panel.view.widthAnchor.constraint(lessThanOrEqualToConstant: 660),
+            panelWidth,
+            panel.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             top.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             top.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             top.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -144,6 +200,9 @@ final class ReaderContainerController: UIViewController {
         ])
         cancellable = model.$visible.removeDuplicates().sink { [weak self] visible in
             self?.setBars(visible)
+        }
+        panelCancellable = model.$panel.map { $0 != nil }.removeDuplicates().sink { [weak self] shown in
+            self?.setPanel(shown)
         }
     }
 
@@ -160,6 +219,17 @@ final class ReaderContainerController: UIViewController {
         addChild(child)
         view.addSubview(child.view)
         child.didMove(toParent: self)
+    }
+
+    private func setPanel(_ shown: Bool) {
+        let host = panel.view
+        guard let host else { return }
+        if shown { host.isHidden = false }
+        UIView.animate(withDuration: 0.2, animations: {
+            host.alpha = shown ? 1 : 0
+        }, completion: { _ in
+            if !shown { host.isHidden = true }
+        })
     }
 
     private func setBars(_ visible: Bool) {

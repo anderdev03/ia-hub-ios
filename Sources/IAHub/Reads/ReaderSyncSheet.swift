@@ -17,9 +17,8 @@ final class ReaderSyncModel: ObservableObject {
     var onPull: () -> Void = {}
 }
 
-struct ReaderSyncSheet: View {
+struct ReaderSyncContent: View {
     @ObservedObject var model: ReaderSyncModel
-    @State private var height: CGFloat = 300
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -50,23 +49,6 @@ struct ReaderSyncSheet: View {
                     .foregroundStyle(model.failed ? Palette.rose : Palette.sage)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 16)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: SheetHeightKey.self, value: proxy.size.height)
-            }
-        )
-        .onPreferenceChange(SheetHeightKey.self) { value in
-            if value > 0 { height = value }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .foregroundStyle(Palette.textPrimary)
-        .modifier(CompactSheet(height: height, interactiveBackground: false))
-        .sheetSurface()
     }
 
     private func row(_ title: String, _ value: String) -> some View {

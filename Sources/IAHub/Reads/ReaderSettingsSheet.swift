@@ -4,61 +4,6 @@ import HubCore
 import HubDesign
 import ReadsKit
 
-struct SheetHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
-struct CompactSheet: ViewModifier {
-    let height: CGFloat
-    var interactiveBackground = true
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 16.4, *), interactiveBackground {
-            content
-                .presentationDetents([.height(height)])
-                .presentationDragIndicator(.visible)
-                .presentationBackgroundInteraction(.enabled)
-        } else {
-            content
-                .presentationDetents([.height(height)])
-                .presentationDragIndicator(.visible)
-        }
-    }
-}
-
-struct ReaderSettingsSheet: View {
-    @ObservedObject var prefs: ReaderPrefs
-    @State private var height: CGFloat = 400
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ReaderSettingsForm(prefs: prefs)
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: SheetHeightKey.self, value: proxy.size.height)
-            }
-        )
-        .onPreferenceChange(SheetHeightKey.self) { value in
-            if value > 0 { height = value }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .foregroundStyle(Palette.textPrimary)
-        .modifier(CompactSheet(height: height))
-        .sheetSurface()
-    }
-}
-
 struct ReaderSettingsForm: View {
     @ObservedObject var prefs: ReaderPrefs
 
