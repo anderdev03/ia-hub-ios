@@ -1,0 +1,102 @@
+import Foundation
+
+public enum ReaderTheme: String, Codable, CaseIterable, Sendable {
+    case paper
+    case sepia
+    case dark
+    case black
+
+    public var label: String {
+        switch self {
+        case .paper: return "Papel"
+        case .sepia: return "Sepia"
+        case .dark: return "Oscuro"
+        case .black: return "Negro"
+        }
+    }
+
+    public var background: UInt32 {
+        switch self {
+        case .paper: return 0xF4F1EA
+        case .sepia: return 0xF1E7D0
+        case .dark: return 0x202021
+        case .black: return 0x000000
+        }
+    }
+
+    public var text: UInt32 {
+        switch self {
+        case .paper: return 0x2B2A28
+        case .sepia: return 0x5B4636
+        case .dark: return 0xD5C4A1
+        case .black: return 0xB8AB92
+        }
+    }
+
+    public var isDark: Bool { self == .dark || self == .black }
+}
+
+public enum ReaderFont: String, Codable, CaseIterable, Sendable {
+    case book
+    case serif
+    case sans
+    case dyslexic
+
+    public var label: String {
+        switch self {
+        case .book: return "Original"
+        case .serif: return "Serif"
+        case .sans: return "Sans"
+        case .dyslexic: return "Legible"
+        }
+    }
+}
+
+public struct ReaderSettings: Codable, Equatable, Sendable {
+    public var theme: ReaderTheme = .dark
+    public var font: ReaderFont = .serif
+    public var fontScale: Double = 1.0
+    public var lineHeight: Double = 1.4
+    public var margins: Double = 1.0
+    public var justify: Bool = true
+    public var hyphens: Bool = true
+    public var scroll: Bool = false
+    public var publisherStyles: Bool = false
+
+    public static let fontScaleRange = 0.7...2.4
+    public static let lineHeightRange = 1.0...2.0
+    public static let marginsRange = 0.0...3.0
+
+    public init() {}
+
+    public mutating func stepFont(_ direction: Int) {
+        fontScale = ReaderSettings.step(fontScale, direction, 0.1, ReaderSettings.fontScaleRange)
+    }
+
+    public mutating func stepLineHeight(_ direction: Int) {
+        lineHeight = ReaderSettings.step(lineHeight, direction, 0.1, ReaderSettings.lineHeightRange)
+    }
+
+    public mutating func stepMargins(_ direction: Int) {
+        margins = ReaderSettings.step(margins, direction, 0.25, ReaderSettings.marginsRange)
+    }
+
+    public var fontPercent: Int { Int((fontScale * 100).rounded()) }
+
+    public static func step(_ value: Double, _ direction: Int, _ amount: Double, _ range: ClosedRange<Double>) -> Double {
+        let next = ((value + Double(direction) * amount) * 100).rounded() / 100
+        return min(max(next, range.lowerBound), range.upperBound)
+    }
+
+    public func encoded() -> String? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    public static func decode(_ text: String?) -> ReaderSettings {
+        guard let data = text?.data(using: .utf8),
+              let value = try? JSONDecoder().decode(ReaderSettings.self, from: data)
+        else { return ReaderSettings() }
+        return value
+    }
+}

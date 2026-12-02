@@ -1,0 +1,189 @@
+import Foundation
+
+public enum LibraryFilter: Hashable, Sendable {
+    case all
+    case status(ReadingStatus)
+    case collection(String)
+}
+
+public enum LibrarySort: String, Codable, Sendable, CaseIterable {
+    case recent
+    case added
+    case title
+    case author
+    case progress
+
+    public var label: String {
+        switch self {
+        case .recent: return "Reciente"
+        case .added: return "Añadido"
+        case .title: return "Título"
+        case .author: return "Autor"
+        case .progress: return "Progreso"
+        }
+    }
+}
+
+public struct LibraryState: Codable, Equatable, Sendable {
+    public var books: [Book]
+    public var collections: [BookCollection]
+
+    public init(books: [Book] = [], collections: [BookCollection] = []) {
+        self.books = books
+        self.collections = collections
+    }
+
+    public func book(id: String) -> Book? {
+        books.first { $0.id == id }
+    }
+
+    public func book(fileName: String) -> Book? {
+        books.first { $0.fileName == fileName }
+    }
+
+    public func collection(id: String) -> BookCollection? {
+        collections.first { $0.id == id }
+    }
+
+    public func list(filter: LibraryFilter, sort: LibrarySort, query: String = "") -> [Book] {
+        var result = books
+        switch filter {
+        case .all:
+            break
+        case .status(let status):
+            result = result.filter { $0.status == status }
+        case .collection(let id):
+            let ids = Set(collection(id: id)?.bookIDs ?? [])
+            result = result.filter { ids.contains($0.id) }
+        }
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !needle.isEmpty {
+            result = result.filter {
+                $0.title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                    || $0.author.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+        }
+        return result.sorted { LibraryState.ordered($0, $1, by: sort) }
+    }
+
+    public func count(filter: LibraryFilter) -> Int {
+        list(filter: filter, sort: .title).count
+    }
+
+    public mutating func upsert(_ book: Book) {
+        if let index = books.firstIndex(where: { $0.id == book.id }) {
+            var merged = book
+            merged.addedAt = books[index].addedAt
+            merged.lastOpenedAt = books[index].lastOpenedAt
+            merged.progress = books[index].progress
+            merged.locator = books[index].locator
+            merged.markedFinished = books[index].markedFinished
+            books[index] = merged
+        } else {
+            books.append(book)
+        }
+    }
+
+    public mutating func recordProgress(id: String, progress: Double, locator: String?, at date: Date = Date()) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].progress = min(max(progress, 0), 1)
+        if let locator { books[index].locator = locator }
+        books[index].lastOpenedAt = date
+        if progress < Book.finishedThreshold { books[index].markedFinished = false }
+    }
+
+    public mutating func markOpened(id: String, at date: Date = Date()) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].lastOpenedAt = date
+    }
+
+    public mutating func setFinished(id: String, _ finished: Bool) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].markedFinished = finished
+        if !finished {
+            books[index].progress = 0
+            books[index].locator = nil
+        }
+    }
+
+    public mutating func remove(id: String) {
+        books.removeAll { $0.id == id }
+        for index in collections.indices {
+            collections[index].bookIDs.removeAll { $0 == id }
+        }
+    }
+
+    @discardableResult
+    public mutating func addCollection(name: String) -> String? {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        if let existing = collections.first(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) {
+            return existing.id
+        }
+        let collection = BookCollection(name: clean)
+        collections.append(collection)
+        return collection.id
+    }
+
+    public mutating func renameCollection(id: String, to name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, let index = collections.firstIndex(where: { $0.id == id }) else { return }
+        collections[index].name = clean
+    }
+
+    public mutating func deleteCollection(id: String) {
+        collections.removeAll { $0.id == id }
+    }
+
+    public mutating func toggle(book bookID: String, in collectionID: String) {
+        guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
+        if let position = collections[index].bookIDs.firstIndex(of: bookID) {
+            collections[index].bookIDs.remove(at: position)
+        } else {
+            collections[index].bookIDs.append(bookID)
+        }
+    }
+
+    public func isBook(_ bookID: String, in collectionID: String) -> Bool {
+        collection(id: collectionID)?.bookIDs.contains(bookID) ?? false
+    }
+
+    private static func ordered(_ a: Book, _ b: Book, by sort: LibrarySort) -> Bool {
+        switch sort {
+        case .recent:
+            let left = a.lastOpenedAt ?? a.addedAt
+            let right = b.lastOpenedAt ?? b.addedAt
+            return left == right ? titleBefore(a, b) : left > right
+        case .added:
+            return a.addedAt == b.addedAt ? titleBefore(a, b) : a.addedAt > b.addedAt
+        case .title:
+            return titleBefore(a, b)
+        case .author:
+            let order = a.author.compare(b.author, options: [.caseInsensitive, .diacriticInsensitive, .numeric])
+            return order == .orderedSame ? titleBefore(a, b) : order == .orderedAscending
+        case .progress:
+            return a.progress == b.progress ? titleBefore(a, b) : a.progress > b.progress
+        }
+    }
+
+    private static func titleBefore(_ a: Book, _ b: Book) -> Bool {
+        a.title.compare(b.title, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) == .orderedAscending
+    }
+}
+
+public enum LibraryStorage {
+    public static func load(from url: URL) -> LibraryState {
+        guard let data = try? Data(contentsOf: url) else { return LibraryState() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode(LibraryState.self, from: data)) ?? LibraryState()
+    }
+
+    public static func save(_ state: LibraryState, to url: URL) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(state) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+}

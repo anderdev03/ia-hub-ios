@@ -1,0 +1,65 @@
+import Foundation
+
+public enum ReadingStatus: String, Codable, Sendable, CaseIterable {
+    case unread
+    case reading
+    case finished
+}
+
+public struct Book: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var fileName: String
+    public var title: String
+    public var author: String
+    public var addedAt: Date
+    public var lastOpenedAt: Date?
+    public var progress: Double
+    public var locator: String?
+    public var markedFinished: Bool
+
+    public init(
+        id: String,
+        fileName: String,
+        title: String,
+        author: String,
+        addedAt: Date = Date(),
+        lastOpenedAt: Date? = nil,
+        progress: Double = 0,
+        locator: String? = nil,
+        markedFinished: Bool = false
+    ) {
+        self.id = id
+        self.fileName = fileName
+        self.title = title
+        self.author = author
+        self.addedAt = addedAt
+        self.lastOpenedAt = lastOpenedAt
+        self.progress = progress
+        self.locator = locator
+        self.markedFinished = markedFinished
+    }
+
+    public static let finishedThreshold = 0.99
+
+    public var status: ReadingStatus {
+        if markedFinished || progress >= Book.finishedThreshold { return .finished }
+        return progress > 0 ? .reading : .unread
+    }
+
+    public var percentText: String {
+        let value = status == .finished ? 100 : Int((progress * 100).rounded(.down))
+        return "\(value) %"
+    }
+}
+
+public struct BookCollection: Codable, Identifiable, Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var bookIDs: [String]
+
+    public init(id: String = UUID().uuidString, name: String, bookIDs: [String] = []) {
+        self.id = id
+        self.name = name
+        self.bookIDs = bookIDs
+    }
+}
