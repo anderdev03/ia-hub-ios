@@ -108,7 +108,11 @@ struct ReaderScreen: View {
         .onChange(of: scenePhase) { phase in
             if phase != .active { Task { _ = await coordinator?.pushCurrent(force: true) } }
         }
-        .onDisappear { library.flush() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            library.flush()
+        }
 
     }
 
@@ -170,6 +174,14 @@ struct ReaderScreen: View {
         }
         syncModel.onPush = { Task { await runPush() } }
         syncModel.onPull = { Task { await runPull() } }
+        syncModel.onUseCandidate = { id in
+            sync.useDocument(id, for: book)
+            Task { await refreshSync() }
+        }
+        syncModel.onClearForced = {
+            sync.clearOverride(for: book)
+            Task { await refreshSync() }
+        }
         model.visible = false
         model.panel = .sync
         Task { await refreshSync() }
@@ -177,6 +189,7 @@ struct ReaderScreen: View {
 
     private func refreshSync() async {
         syncModel.loading = true
+        syncModel.failed = false
         syncModel.message = nil
         syncModel.local = PercentFormat.text(model.progress)
         switch await sync.remoteResult(for: book, file: library.fileURL(for: book)) {
@@ -195,6 +208,31 @@ struct ReaderScreen: View {
             syncModel.server = sync.lastCheck ?? "No se pudo consultar el servidor."
             syncModel.canPull = false
             syncModel.failed = true
+        }
+        let rows = await sync.devices(for: book, file: library.fileURL(for: book))
+        syncModel.devices = rows.map { row in
+            let name = row.device.isEmpty ? "Dispositivo" : row.device
+            let when = row.timestamp.map { " · \(StampFormat.text($0))" } ?? ""
+            let mine = row.deviceID == sync.deviceID
+            return ReaderSyncModel.DeviceRow(
+                id: row.deviceID + name,
+                title: mine ? "\(name) (este)" : name,
+                detail: "\(PercentFormat.text(row.percentage))\(when)",
+                isThisDevice: mine
+            )
+        }
+        syncModel.usingForced = sync.hasOverride(for: book)
+        if syncModel.devices.isEmpty {
+            let found = await sync.candidates(for: book)
+            syncModel.candidates = found.prefix(3).map { document in
+                ReaderSyncModel.CandidateRow(
+                    id: document.document,
+                    title: document.title ?? document.filename ?? document.document,
+                    detail: "\(PercentFormat.text(document.percentage)) · \(document.device)"
+                )
+            }
+        } else {
+            syncModel.candidates = []
         }
         syncModel.loading = false
     }

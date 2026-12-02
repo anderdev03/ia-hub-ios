@@ -11,6 +11,7 @@ final class ReadsSync: ObservableObject {
         static let matching = "reads.sync.matching"
         static let device = "reads.sync.deviceID"
         static let account = "reads.kosync"
+        static let overrides = "reads.sync.documentOverrides"
     }
 
     @Published var server: String
@@ -91,6 +92,7 @@ final class ReadsSync: ObservableObject {
     }
 
     func documentID(for book: Book, file: URL) -> String? {
+        if let forced = overrides[book.id] { return forced }
         switch matching {
         case .binary: return book.id
         case .filename: return DocumentHash.filenameMD5(of: file)
@@ -129,6 +131,37 @@ final class ReadsSync: ObservableObject {
             lastCheck = "No se pudo consultar el servidor."
         }
         return .failed
+    }
+
+    private var overrides: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: Keys.overrides) as? [String: String]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Keys.overrides) }
+    }
+
+    func hasOverride(for book: Book) -> Bool {
+        overrides[book.id] != nil
+    }
+
+    func useDocument(_ document: String, for book: Book) {
+        var current = overrides
+        current[book.id] = document
+        overrides = current
+    }
+
+    func clearOverride(for book: Book) {
+        var current = overrides
+        current.removeValue(forKey: book.id)
+        overrides = current
+    }
+
+    func devices(for book: Book, file: URL) async -> [DeviceProgress] {
+        guard let client = client(), let document = documentID(for: book, file: file) else { return [] }
+        return (try? await client.fetchDevices(document: document)) ?? []
+    }
+
+    func candidates(for book: Book) async -> [RemoteDocument] {
+        guard let client = client(), let documents = try? await client.listDocuments() else { return [] }
+        return BookMatcher.candidates(title: book.title, author: book.author, fileName: book.fileName, in: documents)
     }
 
     func shouldPush(progress: Double, force: Bool) -> Bool {

@@ -274,6 +274,38 @@ final class KOSyncTests: XCTestCase {
         XCTAssertFalse(throttle.shouldPush(progress: 0.1, now: start.addingTimeInterval(5), force: true))
     }
 
+    func testDecodeDevices() {
+        let body = Data(#"{"document":"abc","devices":[{"device_id":"K1","device":"Kindle","percentage":0.468,"progress":"/body/DocFragment[3]/body/p[1]","position":null,"timestamp":1796217408},{"device_id":"P1","device":"iPhone","percentage":0.492,"progress":"/x","timestamp":1796200000}]}"#.utf8)
+        let devices = KOSyncClient.decodeDevices(body)
+        XCTAssertEqual(devices.count, 2)
+        XCTAssertEqual(devices[0].device, "Kindle")
+        XCTAssertEqual(devices[0].percentage, 0.468)
+        XCTAssertEqual(devices[1].timestamp, Date(timeIntervalSince1970: 1796200000))
+        XCTAssertTrue(KOSyncClient.decodeDevices(Data("{}".utf8)).isEmpty)
+        XCTAssertTrue(KOSyncClient.decodeDevices(Data("basura".utf8)).isEmpty)
+    }
+
+    func testFetchDevicesUsesExtendedEndpoint() async throws {
+        let transport = MockTransport()
+        transport.body = Data(#"{"document":"abc","devices":[]}"#.utf8)
+        let devices = try await client(transport).fetchDevices(document: "abc")
+        XCTAssertTrue(devices.isEmpty)
+        XCTAssertEqual(transport.requests.first?.url?.absoluteString, "https://sync.example.com/api/v1/progress/abc")
+    }
+
+    func testMatchBooksByTitleAndFilename() {
+        let docs = [
+            RemoteDocument(document: "d1", title: "El héroe de las eras", author: "Brandon Sanderson", filename: "El heroe de las eras - Brandon Sanderson.epub", percentage: 0.47, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d2", title: "Dune", author: "Frank Herbert", filename: nil, percentage: 0.1, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d3", title: nil, author: nil, filename: nil, percentage: 0.2, device: "Kindle", timestamp: nil),
+        ]
+        let found = BookMatcher.candidates(title: "El héroe de las eras", author: "Brandon Sanderson", fileName: "heroe.epub", in: docs)
+        XCTAssertEqual(found.map(\.document), ["d1"])
+        let byFile = BookMatcher.candidates(title: "???", author: "", fileName: "El heroe de las eras - Brandon Sanderson.epub", in: docs)
+        XCTAssertEqual(byFile.map(\.document), ["d1"])
+        XCTAssertTrue(BookMatcher.candidates(title: "Otro libro", author: "", fileName: "otro.epub", in: docs).isEmpty)
+    }
+
     func testDecision() {
         let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
         XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))

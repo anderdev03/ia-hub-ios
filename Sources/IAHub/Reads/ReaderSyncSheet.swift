@@ -12,7 +12,25 @@ final class ReaderSyncModel: ObservableObject {
     @Published var message: String?
     @Published var canPull = false
     @Published var failed = false
+    @Published var devices: [DeviceRow] = []
+    @Published var candidates: [CandidateRow] = []
+    @Published var usingForced = false
 
+    struct DeviceRow: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+        let isThisDevice: Bool
+    }
+
+    struct CandidateRow: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+    }
+
+    var onUseCandidate: (String) -> Void = { _ in }
+    var onClearForced: () -> Void = {}
     var onPush: () -> Void = {}
     var onPull: () -> Void = {}
 }
@@ -28,6 +46,66 @@ struct ReaderSyncContent: View {
             VStack(alignment: .leading, spacing: 10) {
                 row("Servidor", model.loading ? "Consultando…" : model.server)
                 row("Este dispositivo", model.local)
+            }
+            if !model.devices.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Dispositivos")
+                        .hubFont(\.caption2)
+                        .foregroundStyle(Palette.textTertiary)
+                    ForEach(model.devices) { device in
+                        HStack(spacing: 8) {
+                            Image(systemName: device.isThisDevice ? "ipad" : "book.closed")
+                                .hubFont(\.caption, weight: .light)
+                                .foregroundStyle(Palette.textTertiary)
+                                .frame(width: 18)
+                            Text(device.title)
+                                .hubFont(\.footnote, weight: device.isThisDevice ? .semibold : .regular)
+                            Spacer(minLength: 6)
+                            Text(device.detail)
+                                .hubFont(\.caption, digits: true)
+                                .foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+            }
+            if !model.candidates.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Este libro no está en el servidor con este id. ¿Es alguno de estos?")
+                        .hubFont(\.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                    ForEach(model.candidates) { candidate in
+                        Button {
+                            Haptics.tap()
+                            model.onUseCandidate(candidate.id)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(candidate.title).hubFont(\.footnote, weight: .semibold).lineLimit(1)
+                                    Text(candidate.detail).hubFont(\.caption2).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 6)
+                                Text("Usar")
+                                    .hubFont(\.caption, weight: .semibold)
+                                    .foregroundStyle(Palette.accent)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .softFill(radius: 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if model.usingForced {
+                Button {
+                    model.onClearForced()
+                } label: {
+                    Text("Volver al id automático del libro")
+                        .hubFont(\.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                .buttonStyle(.plain)
             }
             VStack(spacing: 10) {
                 action(

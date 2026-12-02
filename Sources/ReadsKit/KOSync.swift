@@ -35,6 +35,72 @@ public struct RemoteProgress: Equatable, Sendable {
     }
 }
 
+public struct DeviceProgress: Equatable, Sendable {
+    public var deviceID: String
+    public var device: String
+    public var percentage: Double
+    public var progress: String
+    public var timestamp: Date?
+
+    public init(deviceID: String, device: String, percentage: Double, progress: String, timestamp: Date?) {
+        self.deviceID = deviceID
+        self.device = device
+        self.percentage = percentage
+        self.progress = progress
+        self.timestamp = timestamp
+    }
+}
+
+public struct RemoteDocument: Equatable, Sendable {
+    public var document: String
+    public var title: String?
+    public var author: String?
+    public var filename: String?
+    public var percentage: Double
+    public var device: String
+    public var timestamp: Date?
+
+    public init(document: String, title: String?, author: String?, filename: String?, percentage: Double, device: String, timestamp: Date?) {
+        self.document = document
+        self.title = title
+        self.author = author
+        self.filename = filename
+        self.percentage = percentage
+        self.device = device
+        self.timestamp = timestamp
+    }
+}
+
+public enum BookMatcher {
+    public static func normalize(_ text: String?) -> String {
+        guard let text else { return "" }
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
+        return folded.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
+    }
+
+    public static func candidates(title: String, author: String, fileName: String, in documents: [RemoteDocument]) -> [RemoteDocument] {
+        let wantedTitle = normalize(title)
+        let wantedAuthor = normalize(author)
+        let wantedFile = normalize((fileName as NSString).deletingPathExtension)
+        var scored = [(score: Int, document: RemoteDocument)]()
+        for document in documents {
+            var score = 0
+            let remoteFile = normalize((document.filename.map { ($0 as NSString).deletingPathExtension }) ?? "")
+            let remoteTitle = normalize(document.title)
+            let remoteAuthor = normalize(document.author)
+            if !wantedFile.isEmpty, wantedFile == remoteFile { score += 4 }
+            if !wantedTitle.isEmpty, !remoteTitle.isEmpty {
+                if wantedTitle == remoteTitle { score += 3 }
+                else if wantedTitle.contains(remoteTitle) || remoteTitle.contains(wantedTitle) { score += 2 }
+            }
+            if score > 0, !wantedAuthor.isEmpty, !remoteAuthor.isEmpty,
+               wantedAuthor.contains(remoteAuthor) || remoteAuthor.contains(wantedAuthor) { score += 1 }
+            if score >= 2 { scored.append((score, document)) }
+        }
+        return scored.sorted { $0.score == $1.score ? ($0.document.timestamp ?? .distantPast) > ($1.document.timestamp ?? .distantPast) : $0.score > $1.score }.map(\.document)
+    }
+}
+
 public enum KOSyncError: Error, Equatable, Sendable {
     case invalidServer
     case unauthorized
@@ -104,6 +170,65 @@ public struct KOSyncClient: Sendable {
         case 401: throw KOSyncError.unauthorized
         default: throw KOSyncError.server(status)
         }
+    }
+
+    public func fetchDevices(document: String) async throws -> [DeviceProgress] {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        let (data, status) = try await perform(path: "/api/v1/progress/\(encoded)")
+        switch status {
+        case 200: return KOSyncClient.decodeDevices(data)
+        case 404: return []
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
+        let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
+        switch status {
+        case 200: return KOSyncClient.decodeDocuments(data)
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    public static func decodeDevices(_ data: Data) -> [DeviceProgress] {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = object["devices"] as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard let percentage = number(row["percentage"]) else { return nil }
+            return DeviceProgress(
+                deviceID: row["device_id"] as? String ?? "",
+                device: row["device"] as? String ?? "",
+                percentage: min(max(percentage, 0), 1),
+                progress: row["progress"] as? String ?? "",
+                timestamp: number(row["timestamp"]).map { Date(timeIntervalSince1970: $0) }
+            )
+        }
+    }
+
+    public static func decodeDocuments(_ data: Data) -> [RemoteDocument] {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = object["items"] as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard let document = row["document"] as? String, !document.isEmpty else { return nil }
+            return RemoteDocument(
+                document: document,
+                title: row["title"] as? String,
+                author: row["author"] as? String,
+                filename: row["filename"] as? String,
+                percentage: number(row["percentage"]) ?? 0,
+                device: row["device"] as? String ?? "",
+                timestamp: number(row["timestamp"]).map { Date(timeIntervalSince1970: $0) }
+            )
+        }
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        if let value = value as? Double { return value }
+        if let value = value as? Int { return Double(value) }
+        if let text = value as? String { return Double(text) }
+        return nil
     }
 
     public static func decodeProgress(_ data: Data) -> RemoteProgress? {
