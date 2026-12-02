@@ -103,15 +103,25 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             if order.indices.contains(index),
                let data = await chapterData(order[index]),
                let chapter = ChapterIndex(xhtml: data),
-               let fraction = chapter.fraction(for: pointer),
+               let anchor = chapter.anchor(for: pointer),
                let base = await publication.locate(order[index])
             {
-                let candidate = base.copy(locations: { $0.progression = fraction })
+                let candidate = base.copy(locations: { $0.progression = anchor.fraction })
                 let resolved = await publication.locate(candidate) ?? candidate
+                let plausible: Bool
                 if let total = resolved.locations.totalProgression {
-                    if SyncDecision.isPlausible(estimated: total, remote: percentage) { return candidate }
+                    plausible = SyncDecision.isPlausible(estimated: total, remote: percentage)
                 } else {
-                    return candidate
+                    plausible = true
+                }
+                if plausible {
+                    return candidate.copy(
+                        locations: { $0.otherLocations["cssSelector"] = .string(anchor.cssSelector) },
+                        text: {
+                            $0.highlight = anchor.highlight
+                            $0.before = anchor.before
+                        }
+                    )
                 }
             }
         }
@@ -133,7 +143,12 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func go(toRemote progress: String, percentage: Double) async -> Bool {
         guard let target = await resolve(progress: progress, percentage: percentage) else { return false }
-        return await navigator.go(to: target)
+        if await navigator.go(to: target) { return true }
+        let plain = target.copy(
+            locations: { $0.otherLocations["cssSelector"] = nil },
+            text: { $0 = Locator.Text() }
+        )
+        return await navigator.go(to: plain)
     }
 
     func remotePlacement(progress: String, percentage: Double) async -> RemotePlacement? {

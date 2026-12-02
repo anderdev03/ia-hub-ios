@@ -102,6 +102,29 @@ final class ChapterIndexTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(chapter.fraction(for: pointer)), 35.0 / 53.0, accuracy: 0.0001)
     }
 
+    func testAnchorGivesSelectorAndSnippet() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div/p[2]/text().5"))
+        let anchor = try XCTUnwrap(index().anchor(for: pointer))
+        XCTAssertEqual(anchor.cssSelector, "body > div:nth-of-type(1) > p:nth-of-type(2)")
+        XCTAssertEqual(anchor.highlight, "bbbbb")
+        XCTAssertEqual(anchor.before, "bbbbb")
+        XCTAssertEqual(anchor.fraction, 15.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testAnchorForElementOnlyPointerUsesFirstText() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div[2]/p"))
+        let anchor = try XCTUnwrap(index().anchor(for: pointer))
+        XCTAssertEqual(anchor.cssSelector, "body > div:nth-of-type(2) > p:nth-of-type(1)")
+        XCTAssertEqual(anchor.highlight, "ffffffffff")
+        XCTAssertEqual(anchor.before, "")
+    }
+
+    func testAnchorWithUnknownPathFallsBackToDeepestElement() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div[2]/section/p/text().3"))
+        let anchor = try XCTUnwrap(index().anchor(for: pointer))
+        XCTAssertEqual(anchor.cssSelector, "body > div:nth-of-type(2) > p:nth-of-type(1)")
+    }
+
     func testBrokenXMLReturnsNil() {
         XCTAssertNil(ChapterIndex(xhtml: Data("<html><body><p>hola&nbsp;</body>".utf8)))
     }

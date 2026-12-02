@@ -9,6 +9,7 @@ public struct ChapterIndex: Sendable {
         let textIndex: Int
         let start: Int
         let length: Int
+        let text: String
     }
 
     private let runs: [TextRun]
@@ -44,6 +45,57 @@ public struct ChapterIndex: Sendable {
         return XPointer(fragment: fragment, steps: run.steps, textIndex: run.textIndex > 1 ? run.textIndex : nil, offset: offset)
     }
 
+    public struct Anchor: Equatable, Sendable {
+        public let cssSelector: String
+        public let highlight: String
+        public let before: String
+        public let fraction: Double
+    }
+
+    public static let snippetLength = 48
+    public static let contextLength = 24
+
+    public func anchor(for pointer: XPointer) -> Anchor? {
+        guard totalCharacters > 0, let first = pointer.steps.first, first.name == "body" else { return nil }
+        var resolved = [XPointer.Step]()
+        for step in pointer.steps {
+            let candidate = resolved + [step]
+            guard elements[candidate] != nil else { break }
+            resolved = candidate
+        }
+        guard !resolved.isEmpty else { return nil }
+        var run: TextRun?
+        var offset = 0
+        if resolved.count == pointer.steps.count, let wanted = pointer.offset,
+           let exact = runs.first(where: { $0.steps == resolved && $0.textIndex == (pointer.textIndex ?? 1) }) {
+            run = exact
+            offset = min(max(wanted, 0), exact.length)
+        } else {
+            run = runs.first { $0.steps.starts(with: resolved) }
+        }
+        guard let run else { return nil }
+        let characters = Array(run.text)
+        var from = min(offset, max(characters.count - 1, 0))
+        if from < 0 { from = 0 }
+        let end = min(from + ChapterIndex.snippetLength, characters.count)
+        let highlight = String(characters[from..<end])
+        let contextStart = max(from - ChapterIndex.contextLength, 0)
+        let before = String(characters[contextStart..<from])
+        let fraction = min(max(Double(run.start + offset) / Double(totalCharacters), 0), 1)
+        return Anchor(
+            cssSelector: ChapterIndex.cssSelector(for: run.steps),
+            highlight: highlight,
+            before: before,
+            fraction: fraction
+        )
+    }
+
+    public static func cssSelector(for steps: [XPointer.Step]) -> String {
+        steps.enumerated().map { position, step in
+            position == 0 ? step.name : "\(step.name):nth-of-type(\(step.index))"
+        }.joined(separator: " > ")
+    }
+
     private func characterPosition(for pointer: XPointer) -> Int? {
         guard let first = pointer.steps.first, first.name == "body" else { return nil }
         var resolved = [XPointer.Step]()
@@ -77,7 +129,7 @@ public struct ChapterIndex: Sendable {
             switch child {
             case .text(let value):
                 textCount += 1
-                runs.append(TextRun(steps: steps, textIndex: textCount, start: cursor, length: value.count))
+                runs.append(TextRun(steps: steps, textIndex: textCount, start: cursor, length: value.count, text: value))
                 cursor += value.count
             case .element(let element):
                 counts[element.name, default: 0] += 1
