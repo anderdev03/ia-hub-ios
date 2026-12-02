@@ -259,7 +259,10 @@ struct CashflowSankeyView: View {
             ScrollViewReader { proxy in
                 VStack(spacing: 12) {
                     if boxWidth > 0 {
-                        stage(height: height, carousel: carousel)
+                        Color.clear
+                            .frame(maxWidth: .infinity)
+                            .frame(height: height)
+                            .overlay(alignment: .topLeading) { stage(height: height, carousel: carousel) }
                     } else {
                         Color.clear.frame(height: height)
                     }
