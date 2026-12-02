@@ -191,3 +191,4 @@ Ander usa la app Panels para leer cómic y manga y quiere tenerlo dentro de Read
 - Formatos candidatos: CBZ (Readium trae `CBZNavigatorViewController`), y quizá CBR y PDF.
 - Mismo Home y mismas colecciones; portada y progreso por página.
 - Preguntas abiertas: dirección de lectura (manga de derecha a izquierda), página doble en iPad, zoom, y si el sync kosync aplica (KOReader también lee CBZ).
+- Home con selector Libros / Cómics (pedido por Ander) para que no se mezclen. Cada uno con sus filtros, orden y colecciones. Implica un campo `kind` en `Book` (por defecto libro) y filtrar la biblioteca por él; los EPUB actuales quedan como libros.
