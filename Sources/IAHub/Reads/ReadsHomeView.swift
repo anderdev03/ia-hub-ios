@@ -6,7 +6,6 @@ import ReadsKit
 
 struct ReadsHomeView: View {
     @ObservedObject var library: ReadsLibrary
-    @ObservedObject var prefs: ReaderPrefs
     let onOpen: (Book) -> Void
     let onClose: () -> Void
 
@@ -52,7 +51,7 @@ struct ReadsHomeView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            ReadsSettingsSheet(prefs: prefs)
+            ReadsSettingsSheet()
         }
         .alert("Nueva colección", isPresented: $newCollection) {
             TextField("Nombre", text: $collectionName)

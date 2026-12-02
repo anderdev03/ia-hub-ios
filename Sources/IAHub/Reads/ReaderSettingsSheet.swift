@@ -122,8 +122,6 @@ struct ReaderSettingsForm: View {
 }
 
 struct ReadsSettingsSheet: View {
-    @ObservedObject var prefs: ReaderPrefs
-
     var body: some View {
         SheetContainer(title: "Ajustes") {
             VStack(alignment: .leading, spacing: 26) {
@@ -142,10 +140,6 @@ struct ReadsSettingsSheet: View {
                             .foregroundStyle(Palette.accent)
                     }
                     .buttonStyle(.plain)
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    CaptionLabel(text: "Lectura")
-                    ReaderSettingsForm(prefs: prefs)
                 }
             }
         }

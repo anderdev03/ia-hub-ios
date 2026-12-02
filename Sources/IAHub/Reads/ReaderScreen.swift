@@ -65,10 +65,15 @@ struct ReaderScreen: View {
                     onTap: toggleChrome
                 )
                 .ignoresSafeArea()
+                .allowsHitTesting(!chrome)
             } else if failed {
                 failure
             }
             if chrome, opened != nil {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .onTapGesture { toggleChrome() }
                 VStack {
                     topBar
                     Spacer()
