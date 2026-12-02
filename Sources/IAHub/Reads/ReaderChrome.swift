@@ -32,8 +32,7 @@ final class ReaderChromeModel: ObservableObject {
     }
 
     var percent: String {
-        let value = dragging ? sliderValue : progress
-        return "\(Int((value * 100).rounded(.down))) %"
+        PercentFormat.text(dragging ? sliderValue : progress)
     }
 }
 

@@ -83,6 +83,15 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertEqual(LibraryStorage.load(from: url.appendingPathExtension("no")), LibraryState())
     }
 
+    func testPercentFormat() {
+        XCTAssertEqual(PercentFormat.text(0.476), "47,6 %")
+        XCTAssertEqual(PercentFormat.text(0.4769), "47,6 %")
+        XCTAssertEqual(PercentFormat.text(0.99999), "99,9 %")
+        XCTAssertEqual(PercentFormat.text(1), "100,0 %")
+        XCTAssertEqual(PercentFormat.text(0.476, decimals: 0), "47 %")
+        XCTAssertEqual(PercentFormat.text(-1), "0,0 %")
+    }
+
     func testReaderSettings() {
         var settings = ReaderSettings()
         settings.stepFont(1)

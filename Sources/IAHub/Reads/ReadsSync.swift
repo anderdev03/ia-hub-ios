@@ -106,9 +106,8 @@ final class ReadsSync: ObservableObject {
                 lastCheck = "El servidor no tiene este libro (id \(short)…). Si KOReader usa otro método o el archivo es distinto, no coincidirá."
                 return nil
             }
-            let percent = Int((remote.percentage * 100).rounded(.down))
             let device = remote.device.isEmpty ? "otro dispositivo" : remote.device
-            lastCheck = "Servidor: \(percent) % desde \(device) (id \(short)…)."
+            lastCheck = "Servidor: \(PercentFormat.text(remote.percentage)) desde \(device) (id \(short)…)."
             return remote
         } catch KOSyncError.unauthorized {
             lastCheck = "El servidor rechazó el usuario o la contraseña."

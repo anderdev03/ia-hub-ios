@@ -90,12 +90,12 @@ struct ReaderScreen: View {
         }
         .task(id: opened != nil) { await checkRemote() }
         .alert("Progreso en otro dispositivo", isPresented: $offering) {
-            Button("Ir al \(remotePercent) %") { goToRemote() }
+            Button("Ir al \(remotePercent)") { goToRemote() }
             Button("Seguir aquí", role: .cancel) {}
         } message: {
             Text(remoteBehind
-                ? "\(remote?.device ?? "Otro dispositivo") se quedó en el \(remotePercent) %, por detrás de ti. ¿Quieres volver ahí?"
-                : "\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent) %. ¿Quieres ir ahí?")
+                ? "\(remote?.device ?? "Otro dispositivo") se quedó en el \(remotePercent), por detrás de ti. ¿Quieres volver ahí?"
+                : "\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
         }
         .alert("Sincronización", isPresented: Binding(get: { syncNote != nil }, set: { if !$0 { syncNote = nil } })) {
             Button("Vale", role: .cancel) {}
@@ -119,8 +119,8 @@ struct ReaderScreen: View {
         }
     }
 
-    private var remotePercent: Int {
-        Int(((remote?.percentage ?? 0) * 100).rounded(.down))
+    private var remotePercent: String {
+        PercentFormat.text(remote?.percentage ?? 0)
     }
 
     private func checkRemote(manual: Bool = false) async {

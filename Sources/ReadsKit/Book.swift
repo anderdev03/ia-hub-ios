@@ -63,3 +63,15 @@ public struct BookCollection: Codable, Identifiable, Equatable, Sendable {
         self.bookIDs = bookIDs
     }
 }
+
+public enum PercentFormat {
+    public static func text(_ fraction: Double, decimals: Int = 1) -> String {
+        let clamped = min(max(fraction, 0), 1)
+        let scale = pow(10.0, Double(max(decimals, 0)))
+        let floored = (clamped * 100 * scale + 1e-6).rounded(.down) / scale
+        if decimals <= 0 { return "\(Int(floored)) %" }
+        var text = String(format: "%.\(decimals)f", floored)
+        text = text.replacingOccurrences(of: ".", with: ",")
+        return "\(text) %"
+    }
+}
