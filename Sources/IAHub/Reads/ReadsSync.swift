@@ -107,7 +107,8 @@ final class ReadsSync: ObservableObject {
                 return nil
             }
             let device = remote.device.isEmpty ? "otro dispositivo" : remote.device
-            lastCheck = "Servidor: \(PercentFormat.text(remote.percentage)) desde \(device) (id \(short)…)."
+            let saved = remote.timestamp.map { ", guardado el \(StampFormat.text($0))" } ?? ""
+            lastCheck = "Servidor: \(PercentFormat.text(remote.percentage)) desde \(device)\(saved) (id \(short)…)."
             return remote
         } catch KOSyncError.unauthorized {
             lastCheck = "El servidor rechazó el usuario o la contraseña."

@@ -92,6 +92,10 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertEqual(PercentFormat.text(-1), "0,0 %")
     }
 
+    func testStampFormat() {
+        XCTAssertEqual(StampFormat.text(Date(timeIntervalSince1970: 1796217408)), "2 dic 14:16:48")
+    }
+
     func testReaderSettings() {
         var settings = ReaderSettings()
         settings.stepFont(1)

@@ -75,3 +75,14 @@ public enum PercentFormat {
         return "\(text) %"
     }
 }
+
+public enum StampFormat {
+    public static func text(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "es_ES")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(identifier: "Europe/Madrid")
+        formatter.dateFormat = "d MMM HH:mm:ss"
+        return formatter.string(from: date)
+    }
+}
