@@ -3,33 +3,27 @@ import SwiftUI
 import HubDesign
 import ReadsKit
 
-final class ReaderHandle {
-    weak var controller: EPUBReaderController?
-}
-
 struct ReaderControllerView: UIViewControllerRepresentable {
     let opened: OpenedBook
     let initialLocator: String?
     let settings: ReaderSettings
-    let handle: ReaderHandle
+    let model: ReaderChromeModel
     let onPosition: (ReaderPosition) -> Void
-    let onTap: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
-        guard let controller = try? EPUBReaderController(book: opened, initialLocator: initialLocator, settings: settings) else {
+        guard let reader = try? EPUBReaderController(book: opened, initialLocator: initialLocator, settings: settings) else {
             return UIViewController()
         }
-        controller.onPosition = onPosition
-        controller.onTap = onTap
-        handle.controller = controller
-        return controller
+        reader.onPosition = onPosition
+        reader.onTap = { model.visible.toggle() }
+        model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
+        return ReaderContainerController(reader: reader, model: model)
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
-        guard let reader = controller as? EPUBReaderController else { return }
-        reader.onPosition = onPosition
-        reader.onTap = onTap
-        reader.apply(settings)
+        guard let container = controller as? ReaderContainerController else { return }
+        container.reader.onPosition = onPosition
+        container.reader.apply(settings)
     }
 }
 
@@ -39,52 +33,44 @@ struct ReaderScreen: View {
     @ObservedObject var prefs: ReaderPrefs
     let onClose: () -> Void
 
+    @StateObject private var model: ReaderChromeModel
     @State private var opened: OpenedBook?
     @State private var failed = false
-    @State private var chrome = false
     @State private var showSettings = false
-    @State private var position: ReaderPosition?
-    @State private var dragging = false
-    @State private var sliderValue = 0.0
-    @State private var handle = ReaderHandle()
+
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, onClose: @escaping () -> Void) {
+        self.book = book
+        self.library = library
+        self.prefs = prefs
+        self.onClose = onClose
+        _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
+    }
 
     private var theme: ReaderTheme { prefs.value.theme }
-    private var background: Color { Color(hex: theme.background) }
-    private var foreground: Color { Color(hex: theme.text) }
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
+            Color(hex: theme.background).ignoresSafeArea()
             if let opened {
                 ReaderControllerView(
                     opened: opened,
                     initialLocator: library.state.book(id: book.id)?.locator,
                     settings: prefs.value,
-                    handle: handle,
-                    onPosition: handlePosition,
-                    onTap: toggleChrome
+                    model: model,
+                    onPosition: handlePosition
                 )
                 .ignoresSafeArea()
-                .allowsHitTesting(!chrome)
             } else if failed {
                 failure
             }
-            if chrome, opened != nil {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .ignoresSafeArea()
-                    .onTapGesture { toggleChrome() }
-                VStack {
-                    topBar
-                    Spacer()
-                    bottomBar
-                }
-                .transition(.opacity)
-            }
         }
-        .statusBarHidden(!chrome)
+        .statusBarHidden(!model.visible)
         .preferredColorScheme(theme.isDark ? ColorScheme.dark : ColorScheme.light)
-        .task { await open() }
+        .task {
+            model.onClose = onClose
+            model.onSettings = { showSettings = true }
+            await open()
+        }
         .onDisappear { library.flush() }
         .sheet(isPresented: $showSettings) {
             ReaderSettingsSheet(prefs: prefs)
@@ -103,81 +89,18 @@ struct ReaderScreen: View {
     }
 
     private func handlePosition(_ value: ReaderPosition) {
-        position = value
-        if !dragging { sliderValue = value.progress }
+        model.update(chapter: value.chapter, progress: value.progress)
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
-    }
-
-    private func toggleChrome() {
-        withAnimation(.easeOut(duration: 0.18)) { chrome.toggle() }
     }
 
     private var failure: some View {
         VStack(spacing: 14) {
             Text("No se pudo abrir el libro")
                 .hubFont(\.body, design: .serif, italic: true)
-                .foregroundStyle(foreground)
+                .foregroundStyle(Color(hex: theme.text))
             Button("Volver", action: onClose)
                 .tint(Palette.accent)
         }
-    }
-
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            circleButton("chevron.left", label: "Cerrar libro", action: onClose)
-            Text(book.title)
-                .hubFont(\.subhead, weight: .semibold)
-                .lineLimit(1)
-                .foregroundStyle(Palette.textPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .glassCapsule()
-            Spacer(minLength: 0)
-            circleButton("textformat.size", label: "Ajustes de lectura") { showSettings = true }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-    }
-
-    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .hubFont(\.body, weight: .light)
-                .foregroundStyle(Palette.textPrimary)
-                .frame(width: 40, height: 40)
-                .glassCapsule(interactive: true)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    private var bottomBar: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(position?.chapter ?? "")
-                    .lineLimit(1)
-                Spacer()
-                Text(percent)
-                    .monospacedDigit()
-            }
-            .hubFont(\.caption)
-            .foregroundStyle(Palette.textSecondary)
-            Slider(value: $sliderValue, in: 0...1) { editing in
-                dragging = editing
-                if !editing { handle.controller?.seek(toProgression: sliderValue) }
-            }
-            .tint(Palette.accent)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .glassCard(radius: 22)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-    }
-
-    private var percent: String {
-        let value = dragging ? sliderValue : (position?.progress ?? book.progress)
-        return "\(Int((value * 100).rounded(.down))) %"
     }
 }
 #endif
