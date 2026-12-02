@@ -50,6 +50,7 @@ struct ReaderScreen: View {
     @ObservedObject var prefs: ReaderPrefs
     @ObservedObject var sync: ReadsSync
     @ObservedObject var bookmarks: ReadsBookmarks
+    @ObservedObject var sessions: ReadsSessions
     let onClose: () -> Void
 
     @StateObject private var model: ReaderChromeModel
@@ -65,12 +66,13 @@ struct ReaderScreen: View {
     @State private var coordinator: ReaderSyncCoordinator?
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, sessions: ReadsSessions, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.prefs = prefs
         self.sync = sync
         self.bookmarks = bookmarks
+        self.sessions = sessions
         self.onClose = onClose
         _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
     }
@@ -149,11 +151,17 @@ struct ReaderScreen: View {
             Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
         }
         .onChange(of: scenePhase) { phase in
-            if phase != .active { Task { _ = await coordinator?.pushCurrent(force: true) } }
+            if phase == .active {
+                startSession()
+            } else {
+                finishSession()
+                Task { _ = await coordinator?.pushCurrent(force: true) }
+            }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            finishSession()
             library.flush()
         }
 
@@ -164,6 +172,7 @@ struct ReaderScreen: View {
         do {
             opened = try await ReadiumEngine.open(library.fileURL(for: book))
             library.markOpened(book.id)
+            startSession()
         } catch {
             failed = true
         }
@@ -206,6 +215,19 @@ struct ReaderScreen: View {
                 present(fetched)
             }
         }
+    }
+
+    private func startSession() {
+        guard opened != nil else { return }
+        let document = sync.documentID(for: book, file: library.fileURL(for: book)) ?? book.id
+        sessions.begin(bookID: book.id, document: document)
+    }
+
+    private func finishSession() {
+        sessions.end()
+        let sessions = sessions
+        let sync = sync
+        Task { await sessions.uploadPending(sync: sync) }
     }
 
     private func refreshBookmarkRows() {
@@ -401,6 +423,7 @@ struct ReaderScreen: View {
             bookLeft: value.bookLeft
         )
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
+        sessions.activity()
         if let sessionCoordinator = coordinator, sessionCoordinator.ready {
             Task { _ = await sessionCoordinator.pushCurrent(force: false) }
         }

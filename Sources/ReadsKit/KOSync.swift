@@ -247,6 +247,41 @@ public struct KOSyncClient: Sendable {
         return BookmarkPage(items: items, until: until, more: (object["more"] as? Bool) ?? false)
     }
 
+    public func pushSessions(deviceID: String, sessions: [ReadingSession]) async throws -> Set<String> {
+        var accepted = Set<String>()
+        var index = 0
+        while index < sessions.count {
+            let batch = Array(sessions[index..<min(index + 20, sessions.count)])
+            index += 20
+            let items: [[String: Any]] = batch.map { session in
+                [
+                    "session_id": session.id,
+                    "document": session.document,
+                    "started_at": Int(session.startedAt.timeIntervalSince1970),
+                    "ended_at": Int(session.endedAt.timeIntervalSince1970),
+                    "seconds": session.seconds,
+                    "utc_offset_minutes": session.utcOffsetMinutes,
+                ]
+            }
+            guard let body = try? JSONSerialization.data(withJSONObject: ["device_id": deviceID, "items": items]) else {
+                throw KOSyncError.invalidResponse
+            }
+            let (data, status) = try await perform(path: "/api/v1/stats/sessions", method: "PUT", body: body)
+            switch status {
+            case 200, 202:
+                let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                let ids = (object?["accepted_session_ids"] as? [String]) ?? []
+                accepted.formUnion(ids)
+                if let refused = object?["refused"] as? [Any], !refused.isEmpty {
+                    accepted.formUnion(batch.map(\.id))
+                }
+            case 401: throw KOSyncError.unauthorized
+            default: throw KOSyncError.server(status)
+            }
+        }
+        return accepted
+    }
+
     public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
         let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
         switch status {

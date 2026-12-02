@@ -370,6 +370,43 @@ final class KOSyncTests: XCTestCase {
         XCTAssertNil(items[1]["xpath"])
     }
 
+    func testSessionClockCountsActiveTimeAndCapsIdle() throws {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var clock = SessionClock(start: start)
+        clock.activity(at: start.addingTimeInterval(60))
+        clock.activity(at: start.addingTimeInterval(120))
+        clock.activity(at: start.addingTimeInterval(120 + 1000))
+        XCTAssertEqual(clock.activeSeconds, 120 + 180)
+        let session = try XCTUnwrap(clock.finish(bookID: "b", document: "d", now: start.addingTimeInterval(1200), timeZone: TimeZone(identifier: "Europe/Madrid")!))
+        XCTAssertEqual(session.seconds, 300 + 80)
+        XCTAssertEqual(session.utcOffsetMinutes, 60)
+        XCTAssertEqual(session.id.count, 24)
+        XCTAssertEqual(session.id, SessionClock.makeID(bookID: "b", start: start))
+    }
+
+    func testSessionTooShortIsDropped() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let clock = SessionClock(start: start)
+        XCTAssertNil(clock.finish(bookID: "b", document: "d", now: start.addingTimeInterval(5)))
+    }
+
+    func testPushSessions() async throws {
+        let transport = MockTransport()
+        transport.body = Data(#"{"until":1,"accepted_session_ids":["s1"],"refused":[]}"#.utf8)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let session = ReadingSession(id: "s1", bookID: "b", document: "abc", startedAt: start, endedAt: start.addingTimeInterval(600), seconds: 600, utcOffsetMinutes: 60)
+        let accepted = try await client(transport).pushSessions(deviceID: "dev", sessions: [session])
+        XCTAssertEqual(accepted, ["s1"])
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/api/v1/stats/sessions")
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(object["device_id"] as? String, "dev")
+        let items = try XCTUnwrap(object["items"] as? [[String: Any]])
+        XCTAssertEqual(items.first?["seconds"] as? Int, 600)
+        XCTAssertEqual(items.first?["started_at"] as? Int, 1_000_000)
+        XCTAssertEqual(items.first?["utc_offset_minutes"] as? Int, 60)
+    }
+
     func testDecision() {
         let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
         XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))
