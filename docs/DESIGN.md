@@ -41,7 +41,7 @@ Monoespaciada (SF Mono en iOS: `.system(design: .monospaced)`). Cuerpo 16 pt (ca
 - Cursor: bloque tan de 0,6 em de ancho y 1,15 em de alto, parpadeo de 1,1 s (50 % encendido). Con "reducir movimiento" fijo.
 - Entrada: título y fecha quietos desde el primer frame; solo la lista entra con fade y 4 pt hacia arriba, 360 ms ease-out, 70 ms de escalonado por ítem más 80 ms iniciales. Con "reducir movimiento" aparece sin animar.
 - Menú: lista vertical; cada ítem es `>` + nombre en minúsculas + a la derecha versión (6 ch, alineada a la derecha) y commit (7 ch) en 12 pt dim, como en `HubCatalog`. Activo: texto fg, chevron tan desplazado 3 px a la derecha y versión en muted; transición de 120 ms. Inactivo: texto muted, chevron dim.
-- Apps sin URL (`habits`, `reads`, v0.0.1): todo en dim y no seleccionables, sin etiqueta.
+- Apps sin URL (`habits`, `tasks`, `reads`, v0.0.1): todo en dim y no seleccionables, sin etiqueta.
 - Web: flechas y j/k navegan, Enter abre. En iOS: tocar abre la app (no hay hover). Con teclado externo en iPad se puede añadir la navegación con `MenuNavigator` más adelante.
 - Layout: caja de 26 rem (416 pt) como máximo, centrada en pantalla, `padding` de 2 rem.
 

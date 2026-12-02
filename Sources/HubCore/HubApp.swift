@@ -37,12 +37,14 @@ public enum HubCatalog {
     public static let financeCommit = "a20b961"
     public static let gymCommit = "a20b961"
     public static let habitsVersion = "0.0.1"
+    public static let tasksVersion = "0.0.1"
     public static let readsVersion = "0.0.1"
 
     public static let apps: [HubApp] = [
         HubApp(name: "Finance", url: URL(string: "https://ia-hub-finance.vercel.app"), native: .finance, version: financeVersion, commit: financeCommit),
         HubApp(name: "Gym", url: URL(string: "https://ia-hub-gym.vercel.app"), native: .gym, version: gymVersion, commit: gymCommit),
         HubApp(name: "Habits", url: nil, version: habitsVersion),
+        HubApp(name: "Tasks", url: nil, version: tasksVersion),
         HubApp(name: "Reads", url: nil, version: readsVersion),
     ]
 }

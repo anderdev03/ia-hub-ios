@@ -35,7 +35,7 @@ final class MenuNavigatorTests: XCTestCase {
     }
 
     func testCatalogLabelsAreLowercase() {
-        XCTAssertEqual(HubCatalog.apps.map(\.label), ["finance", "gym", "habits", "reads"])
+        XCTAssertEqual(HubCatalog.apps.map(\.label), ["finance", "gym", "habits", "tasks", "reads"])
         XCTAssertFalse(HubCatalog.apps[2].isEnabled)
         XCTAssertFalse(HubCatalog.apps[3].isEnabled)
         XCTAssertEqual(HubCatalog.apps[1].native, .gym)
@@ -51,6 +51,7 @@ final class CatalogVersionTests: XCTestCase {
         XCTAssertEqual(apps.first { $0.name == "Finance" }?.commit, "a20b961")
         XCTAssertEqual(apps.first { $0.name == "Gym" }?.commit, "a20b961")
         XCTAssertEqual(apps.first { $0.name == "Habits" }?.version, "0.0.1")
+        XCTAssertEqual(apps.first { $0.name == "Tasks" }?.version, "0.0.1")
         XCTAssertEqual(apps.first { $0.name == "Reads" }?.version, "0.0.1")
     }
 }
