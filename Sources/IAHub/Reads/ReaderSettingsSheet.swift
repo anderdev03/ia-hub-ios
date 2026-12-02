@@ -14,10 +14,11 @@ struct SheetHeightKey: PreferenceKey {
 
 struct CompactSheet: ViewModifier {
     let height: CGFloat
+    var interactiveBackground = true
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 16.4, *) {
+        if #available(iOS 16.4, *), interactiveBackground {
             content
                 .presentationDetents([.height(height)])
                 .presentationDragIndicator(.visible)
@@ -32,25 +33,10 @@ struct CompactSheet: ViewModifier {
 
 struct ReaderSettingsSheet: View {
     @ObservedObject var prefs: ReaderPrefs
-    @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 400
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .hubFont(\.subhead, weight: .semibold)
-                        .foregroundStyle(Palette.textSecondary)
-                        .frame(width: 36, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Cerrar ajustes de lectura")
-            }
             ReaderSettingsForm(prefs: prefs)
         }
         .padding(.horizontal, 18)

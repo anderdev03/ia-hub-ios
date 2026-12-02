@@ -19,28 +19,13 @@ final class ReaderSyncModel: ObservableObject {
 
 struct ReaderSyncSheet: View {
     @ObservedObject var model: ReaderSyncModel
-    @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 300
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Sincronizar")
-                    .hubFont(\.headline, design: .serif, italic: true)
-                    .foregroundStyle(Palette.sage)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .hubFont(\.subhead, weight: .semibold)
-                        .foregroundStyle(Palette.textSecondary)
-                        .frame(width: 36, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Cerrar")
-            }
+            Text("Sincronizar")
+                .hubFont(\.headline, design: .serif, italic: true)
+                .foregroundStyle(Palette.sage)
             VStack(alignment: .leading, spacing: 10) {
                 row("Servidor", model.loading ? "Consultando…" : model.server)
                 row("Este dispositivo", model.local)
@@ -80,7 +65,7 @@ struct ReaderSyncSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Palette.textPrimary)
-        .modifier(CompactSheet(height: height))
+        .modifier(CompactSheet(height: height, interactiveBackground: false))
         .sheetSurface()
     }
 

@@ -20,7 +20,7 @@ struct ReaderControllerView: UIViewControllerRepresentable {
             return UIViewController()
         }
         reader.onPosition = onPosition
-        reader.onTap = { model.visible.toggle() }
+        reader.onTap = { model.onBookTap() }
         handle.reader = reader
         model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
         return ReaderContainerController(reader: reader, model: model)
@@ -94,6 +94,9 @@ struct ReaderScreen: View {
                 showSettings = true
             }
             model.onSync = { openSync() }
+            model.onBookTap = {
+                if showSettings { showSettings = false } else { model.visible.toggle() }
+            }
             model.canSync = true
             await open()
         }

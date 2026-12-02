@@ -17,6 +17,7 @@ final class ReaderChromeModel: ObservableObject {
     var onClose: () -> Void = {}
     var onSettings: () -> Void = {}
     var onSync: () -> Void = {}
+    var onBookTap: () -> Void = {}
     @Published var canSync = false
     var onSeek: (Double) -> Void = { _ in }
 
