@@ -192,3 +192,15 @@ Ander usa la app Panels para leer cómic y manga y quiere tenerlo dentro de Read
 - Mismo Home y mismas colecciones; portada y progreso por página.
 - Preguntas abiertas: dirección de lectura (manga de derecha a izquierda), página doble en iPad, zoom, y si el sync kosync aplica (KOReader también lee CBZ).
 - Home con selector Libros / Cómics (pedido por Ander) para que no se mezclen. Cada uno con sus filtros, orden y colecciones. Implica un campo `kind` en `Book` (por defecto libro) y filtrar la biblioteca por él; los EPUB actuales quedan como libros.
+
+### Servidor de sincronización (CrossPoint Sync) y futuro de Reads
+
+- El servidor (`sync.crosspointreader.com`) es de código abierto (MIT, repo `crosspoint-reader/crosspoint-sync`), autoalojable con Docker. Su contrato está en `docs/API.md` de ese repo.
+- Guarda **una fila por (usuario, libro, dispositivo)**; `GET /syncs/progress/{doc}` devuelve la más reciente por `timestamp` entre todos los dispositivos. `GET /api/v1/progress/{doc}` devuelve todas las filas (una por dispositivo). `GET /api/v1/progress` lista todos los libros con título y nombre de archivo.
+- Estadísticas: el plugin de KOReader `crosspoint.koplugin` sube historial, subrayados y marcadores. Se leen con `GET /api/v1/stats/overview` y se pueden subir sesiones de la app con `PUT /api/v1/stats/sessions`.
+- Los ids de libro no se unifican entre métodos (contenido o nombre de archivo): un libro con los dos métodos son dos documentos.
+- Pendiente: mostrar en la hoja de sincronización todos los dispositivos con su posición y hora (diagnóstico).
+- Pendiente: estadísticas de lectura (modal), leyendo del servidor y subiendo las sesiones del iPad.
+- Idea: Home estilo "Mistbook" (app de lectura muy completa). Sin diseñar; hay que ver referencias.
+- Idea: modificar KOReader (plugins en Lua) con el Kindle conectado al PC.
+- Pendiente: animaciones, después del pase de UI/UX.
