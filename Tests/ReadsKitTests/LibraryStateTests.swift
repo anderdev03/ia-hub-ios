@@ -94,5 +94,8 @@ final class LibraryStateTests: XCTestCase {
         settings.theme = .sepia
         XCTAssertEqual(ReaderSettings.decode(settings.encoded()), settings)
         XCTAssertEqual(ReaderSettings.decode("basura"), ReaderSettings())
+        let old = ReaderSettings.decode(#"{"theme":"paper","font":"serif","fontScale":1.2}"#)
+        XCTAssertEqual(old.theme, .sepia)
+        XCTAssertEqual(old.fontScale, 1.2)
     }
 }

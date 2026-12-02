@@ -113,7 +113,6 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         }
         let theme: ReadiumNavigator.Theme
         switch settings.theme {
-        case .paper: theme = .light
         case .sepia: theme = .sepia
         case .dark, .black: theme = .dark
         }

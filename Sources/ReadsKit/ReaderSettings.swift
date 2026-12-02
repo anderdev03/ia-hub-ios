@@ -1,14 +1,12 @@
 import Foundation
 
 public enum ReaderTheme: String, Codable, CaseIterable, Sendable {
-    case paper
     case sepia
     case dark
     case black
 
     public var label: String {
         switch self {
-        case .paper: return "Papel"
         case .sepia: return "Sepia"
         case .dark: return "Oscuro"
         case .black: return "Negro"
@@ -17,7 +15,6 @@ public enum ReaderTheme: String, Codable, CaseIterable, Sendable {
 
     public var background: UInt32 {
         switch self {
-        case .paper: return 0xF4F1EA
         case .sepia: return 0xF1E7D0
         case .dark: return 0x202021
         case .black: return 0x000000
@@ -26,7 +23,6 @@ public enum ReaderTheme: String, Codable, CaseIterable, Sendable {
 
     public var text: UInt32 {
         switch self {
-        case .paper: return 0x2B2A28
         case .sepia: return 0x5B4636
         case .dark: return 0xD5C4A1
         case .black: return 0xB8AB92
@@ -34,6 +30,11 @@ public enum ReaderTheme: String, Codable, CaseIterable, Sendable {
     }
 
     public var isDark: Bool { self == .dark || self == .black }
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = ReaderTheme(rawValue: raw) ?? .sepia
+    }
 }
 
 public enum ReaderFont: String, Codable, CaseIterable, Sendable {
@@ -83,6 +84,25 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public static let marginsRange = 0.0...3.0
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case theme, font, fontScale, lineHeight, margins, justify, hyphens, scroll, publisherStyles, imageMode
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        theme = (try? values.decodeIfPresent(ReaderTheme.self, forKey: .theme)) ?? theme
+        font = (try? values.decodeIfPresent(ReaderFont.self, forKey: .font)) ?? font
+        fontScale = (try? values.decodeIfPresent(Double.self, forKey: .fontScale)) ?? fontScale
+        lineHeight = (try? values.decodeIfPresent(Double.self, forKey: .lineHeight)) ?? lineHeight
+        margins = (try? values.decodeIfPresent(Double.self, forKey: .margins)) ?? margins
+        justify = (try? values.decodeIfPresent(Bool.self, forKey: .justify)) ?? justify
+        hyphens = (try? values.decodeIfPresent(Bool.self, forKey: .hyphens)) ?? hyphens
+        scroll = (try? values.decodeIfPresent(Bool.self, forKey: .scroll)) ?? scroll
+        publisherStyles = (try? values.decodeIfPresent(Bool.self, forKey: .publisherStyles)) ?? publisherStyles
+        imageMode = (try? values.decodeIfPresent(ReaderImageMode.self, forKey: .imageMode)) ?? imageMode
+    }
 
     public mutating func stepFont(_ direction: Int) {
         fontScale = ReaderSettings.step(fontScale, direction, 0.1, ReaderSettings.fontScaleRange)
