@@ -7,7 +7,7 @@ import FinanceKit
 private struct PresentedApp: Identifiable {
     let id = UUID()
     let name: String
-    let url: URL
+    let url: URL?
     let native: NativeModule?
 }
 
@@ -63,11 +63,13 @@ struct TerminalView: View {
         .fullScreenCover(item: $presented) { item in
             switch item.native {
             case .finance:
-                FinanceRoot(webURL: item.url) { presented = nil }
+                if let url = item.url { FinanceRoot(webURL: url) { presented = nil } }
             case .gym:
-                GymRoot(webURL: item.url, session: hub) { presented = nil }
+                if let url = item.url { GymRoot(webURL: url, session: hub) { presented = nil } }
+            case .reads:
+                ReadsRoot { presented = nil }
             case nil:
-                WebScreen(title: item.name, url: item.url) { presented = nil }
+                if let url = item.url { WebScreen(title: item.name, url: url) { presented = nil } }
             }
         }
     }
@@ -143,9 +145,9 @@ struct TerminalView: View {
     private func row(index: Int, app: HubApp) -> some View {
         if app.isEnabled {
             Button {
-                guard navigator.select(index), let url = app.url else { return }
+                guard navigator.select(index) else { return }
                 Haptics.tap()
-                presented = PresentedApp(name: app.name, url: url, native: app.native)
+                presented = PresentedApp(name: app.name, url: app.url, native: app.native)
             } label: {
                 rowContent(app: app, active: navigator.isActive(index))
             }

@@ -173,3 +173,13 @@ Pendiente (misma norma de UI, pantalla a pantalla):
   1. Gym `POST /api/mobile/auth/pass` con `Authorization: Bearer <token móvil de Gym>` y `{"aud":"finance"}` → `{"pass":"<body>.<sig>"}`. Mismo pase que `apps/hub/src/lib/pass.ts` (`HUB_PASS_SECRET`, `sub:"hub"`, 60 s, `jti`). 401 si el token no es válido.
   2. Finance web `POST /api/mobile/hub-token` con `{"pass":"..."}` → `verifyPass(pass, "finance")` y `apiLogin(FINANCE_HUB_EMAIL, FINANCE_HUB_PASSWORD)` → `{"access_token","user"}` (mismo formato que `/auth/login` de la API). 401 si el pase no vale; `Cache-Control: no-store`.
 - [ ] Siguiente (más adelante): conectar un banco nuevo sin salir de la app. Hoy abre la web, que ya no tiene sesión porque la app no guarda credenciales.
+
+## Reads nativo (rama `feat/reads-ios`)
+
+Biblioteca EPUB local, lector propio y sync kosync con KOReader (sync.crosspointreader.com). Solo iOS por ahora.
+
+- Motor: Readium Swift Toolkit 3.11.1 (iOS 15+, SPM). Solo lo enlaza `project.yml`; `Package.swift` no lo declara para que `swift test` siga corriendo en Linux.
+- `ReadsKit` (Linux): MD5, hash parcial de KOReader (`DocumentHash`), estado de biblioteca (filtros, orden, colecciones, búsqueda) y ajustes del lector.
+- `Sources/IAHub/Reads`: Home con portadas, importación (carpeta Reads visible en Archivos y selector), lector y ajustes de lectura (papel, sepia, oscuro, negro; tamaño, fuente, interlineado, márgenes, justificado, guionización, scroll).
+- Hecho: fase 1 (biblioteca) y fase 2 (lector con ajustes). Pendiente: fase 3 (sync de lectura), fase 4 (sync de escritura), modal de estadísticas y ajustes de sync.
+- Sin compilar SwiftUI ni Readium en Linux: la validación real es build-ipa.

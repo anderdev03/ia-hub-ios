@@ -1,0 +1,215 @@
+#if canImport(SwiftUI) && canImport(UIKit)
+import Foundation
+import SwiftUI
+import UIKit
+import ReadsKit
+
+enum ReadsPaths {
+    static var documents: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    static var booksFolder: URL {
+        documents.appendingPathComponent("Reads", isDirectory: true)
+    }
+
+    static var support: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Reads", isDirectory: true)
+    }
+
+    static var libraryFile: URL {
+        support.appendingPathComponent("library.json")
+    }
+
+    static var covers: URL {
+        support.appendingPathComponent("Covers", isDirectory: true)
+    }
+
+    static func cover(for id: String) -> URL {
+        covers.appendingPathComponent("\(id).jpg")
+    }
+
+    static func ensureFolders() {
+        let manager = FileManager.default
+        for folder in [booksFolder, support, covers] {
+            try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+    }
+}
+
+@MainActor
+final class ReadsLibrary: ObservableObject {
+    @Published private(set) var state: LibraryState
+    @Published private(set) var available: Set<String> = []
+    @Published private(set) var scanning = false
+    @Published var notice: String?
+
+    private var saveTask: Task<Void, Never>?
+    private let coverCache = NSCache<NSString, UIImage>()
+
+    init() {
+        ReadsPaths.ensureFolders()
+        state = LibraryStorage.load(from: ReadsPaths.libraryFile)
+        refreshAvailability()
+    }
+
+    func books(filter: LibraryFilter, sort: LibrarySort, query: String = "") -> [Book] {
+        state.list(filter: filter, sort: sort, query: query).filter { available.contains($0.id) }
+    }
+
+    func count(_ filter: LibraryFilter) -> Int {
+        books(filter: filter, sort: .title).count
+    }
+
+    func fileURL(for book: Book) -> URL {
+        ReadsPaths.booksFolder.appendingPathComponent(book.fileName)
+    }
+
+    func scan() async {
+        guard !scanning else { return }
+        scanning = true
+        defer { scanning = false }
+        ReadsPaths.ensureFolders()
+        let files = (try? FileManager.default.contentsOfDirectory(at: ReadsPaths.booksFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension.lowercased() == "epub" {
+            if state.book(fileName: file.lastPathComponent) != nil { continue }
+            await register(file)
+        }
+        refreshAvailability()
+        persist()
+    }
+
+    func importFiles(_ urls: [URL]) async {
+        ReadsPaths.ensureFolders()
+        var failed = 0
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let target = ReadsPaths.booksFolder.appendingPathComponent(url.lastPathComponent)
+            if target.standardizedFileURL != url.standardizedFileURL {
+                if FileManager.default.fileExists(atPath: target.path) {
+                    try? FileManager.default.removeItem(at: target)
+                }
+                do {
+                    try FileManager.default.copyItem(at: url, to: target)
+                } catch {
+                    failed += 1
+                }
+            }
+        }
+        await scan()
+        if failed > 0 { notice = "No se pudieron importar \(failed) archivos." }
+    }
+
+    func cover(for id: String) async -> UIImage? {
+        if let cached = coverCache.object(forKey: id as NSString) { return cached }
+        let url = ReadsPaths.cover(for: id)
+        let image = await Task.detached(priority: .utility) { UIImage(contentsOfFile: url.path) }.value
+        if let image { coverCache.setObject(image, forKey: id as NSString) }
+        return image
+    }
+
+    func markOpened(_ id: String) {
+        state.markOpened(id: id)
+        persist()
+    }
+
+    func recordProgress(id: String, progress: Double, locator: String?) {
+        state.recordProgress(id: id, progress: progress, locator: locator)
+        scheduleSave()
+    }
+
+    func flush() {
+        saveTask?.cancel()
+        saveTask = nil
+        persist()
+    }
+
+    func setFinished(_ id: String, _ finished: Bool) {
+        state.setFinished(id: id, finished)
+        persist()
+    }
+
+    func delete(_ book: Book) {
+        try? FileManager.default.removeItem(at: fileURL(for: book))
+        try? FileManager.default.removeItem(at: ReadsPaths.cover(for: book.id))
+        coverCache.removeObject(forKey: book.id as NSString)
+        state.remove(id: book.id)
+        refreshAvailability()
+        persist()
+    }
+
+    @discardableResult
+    func addCollection(_ name: String) -> String? {
+        let id = state.addCollection(name: name)
+        persist()
+        return id
+    }
+
+    func renameCollection(_ id: String, to name: String) {
+        state.renameCollection(id: id, to: name)
+        persist()
+    }
+
+    func deleteCollection(_ id: String) {
+        state.deleteCollection(id: id)
+        persist()
+    }
+
+    func toggle(_ bookID: String, in collectionID: String) {
+        state.toggle(book: bookID, in: collectionID)
+        persist()
+    }
+
+    private func register(_ file: URL) async {
+        guard let id = DocumentHash.partialMD5(of: file) else { return }
+        let meta = await ReadiumEngine.metadata(of: file)
+        let fallback = file.deletingPathExtension().lastPathComponent
+        let title = meta?.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let book = Book(
+            id: id,
+            fileName: file.lastPathComponent,
+            title: (title?.isEmpty == false ? title : nil) ?? fallback,
+            author: meta?.author ?? ""
+        )
+        if let data = meta?.cover?.jpegData(compressionQuality: 0.82) {
+            try? data.write(to: ReadsPaths.cover(for: id), options: .atomic)
+            coverCache.removeObject(forKey: id as NSString)
+        }
+        state.upsert(book)
+    }
+
+    private func refreshAvailability() {
+        let manager = FileManager.default
+        available = Set(state.books.filter { manager.fileExists(atPath: fileURL(for: $0).path) }.map(\.id))
+    }
+
+    private func persist() {
+        LibraryStorage.save(state, to: ReadsPaths.libraryFile)
+    }
+
+    private func scheduleSave() {
+        guard saveTask == nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.saveTask = nil
+            self?.persist()
+        }
+    }
+}
+
+@MainActor
+final class ReaderPrefs: ObservableObject {
+    private static let key = "reads.reader.settings"
+
+    @Published var value: ReaderSettings {
+        didSet { UserDefaults.standard.set(value.encoded(), forKey: ReaderPrefs.key) }
+    }
+
+    init() {
+        value = ReaderSettings.decode(UserDefaults.standard.string(forKey: ReaderPrefs.key))
+    }
+}
+#endif

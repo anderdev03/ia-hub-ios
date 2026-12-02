@@ -1,0 +1,137 @@
+#if canImport(UIKit)
+import Foundation
+import UIKit
+import ReadiumShared
+import ReadiumNavigator
+import ReadsKit
+
+struct ReaderPosition {
+    let progress: Double
+    let chapterProgress: Double
+    let chapter: String?
+    let position: Int?
+    let locator: String?
+}
+
+@MainActor
+final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
+    var onPosition: ((ReaderPosition) -> Void)?
+    var onTap: (() -> Void)?
+    private(set) var totalPositions = 0
+
+    private let publication: Publication
+    private let navigator: EPUBNavigatorViewController
+    private var applied: ReaderSettings
+    private var adapter: DirectionalNavigationAdapter?
+
+    init(book: OpenedBook, initialLocator: String?, settings: ReaderSettings) throws {
+        publication = book.publication
+        applied = settings
+        let initial = initialLocator.flatMap { try? Locator(jsonString: $0) }
+        navigator = try EPUBNavigatorViewController(
+            publication: book.publication,
+            initialLocation: initial,
+            config: EPUBNavigatorViewController.Configuration(
+                preferences: EPUBReaderController.preferences(settings)
+            )
+        )
+        super.init(nibName: nil, bundle: nil)
+        navigator.delegate = self
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = Color(rawValue: Int(applied.theme.background)).uiColor
+        addChild(navigator)
+        navigator.view.frame = view.bounds
+        navigator.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(navigator.view)
+        navigator.didMove(toParent: self)
+
+        adapter = DirectionalNavigationAdapter(
+            pointerPolicy: .init(types: [.mouse, .touch]),
+            animatedTransition: false
+        )
+        adapter?.bind(to: navigator)
+        navigator.addObserver(.activate { [weak self] _ in
+            self?.onTap?()
+            return true
+        })
+
+        let publication = publication
+        Task { [weak self] in
+            if case .success(let list) = await publication.positions() {
+                self?.totalPositions = list.count
+            }
+        }
+    }
+
+    func apply(_ settings: ReaderSettings) {
+        guard settings != applied else { return }
+        applied = settings
+        view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
+        navigator.submitPreferences(EPUBReaderController.preferences(settings))
+    }
+
+    func seek(toProgression value: Double) {
+        let publication = publication
+        let navigator = navigator
+        Task {
+            if let locator = await publication.locate(progression: min(max(value, 0), 1)) {
+                _ = await navigator.go(to: locator)
+            }
+        }
+    }
+
+    func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
+        let json = try? locator.jsonString()
+        onPosition?(
+            ReaderPosition(
+                progress: locator.locations.totalProgression ?? 0,
+                chapterProgress: locator.locations.progression ?? 0,
+                chapter: locator.title,
+                position: locator.locations.position,
+                locator: json
+            )
+        )
+    }
+
+    func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
+
+    private static func preferences(_ settings: ReaderSettings) -> EPUBPreferences {
+        let family: FontFamily?
+        switch settings.font {
+        case .book: family = nil
+        case .serif: family = .serif
+        case .sans: family = .sansSerif
+        case .dyslexic: family = .accessibleDfA
+        }
+        let theme: ReadiumNavigator.Theme
+        switch settings.theme {
+        case .paper: theme = .light
+        case .sepia: theme = .sepia
+        case .dark, .black: theme = .dark
+        }
+        return EPUBPreferences(
+            backgroundColor: Color(rawValue: Int(settings.theme.background)),
+            columnCount: .one,
+            fontFamily: family,
+            fontSize: settings.fontScale,
+            hyphens: settings.hyphens,
+            imageFilter: settings.theme.isDark ? .darken : nil,
+            lineHeight: settings.lineHeight,
+            pageMargins: settings.margins,
+            publisherStyles: settings.publisherStyles,
+            scroll: settings.scroll,
+            textAlign: settings.justify ? .justify : .start,
+            textColor: Color(rawValue: Int(settings.theme.text)),
+            theme: theme
+        )
+    }
+}
+#endif

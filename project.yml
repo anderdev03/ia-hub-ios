@@ -6,6 +6,9 @@ options:
 packages:
   IAHubPackage:
     path: .
+  Readium:
+    url: https://github.com/readium/swift-toolkit.git
+    from: 3.11.1
 targets:
   IAHubApp:
     type: application
@@ -21,6 +24,14 @@ targets:
         product: FinanceKit
       - package: IAHubPackage
         product: GymKit
+      - package: IAHubPackage
+        product: ReadsKit
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
     info:
       path: build/Info.plist
       properties:
@@ -35,6 +46,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         IAHubCommit: "$(GIT_SHA)"
         NSFaceIDUsageDescription: "Protege tus datos financieros al abrir Finance."
         CFBundleShortVersionString: "$(MARKETING_VERSION)"

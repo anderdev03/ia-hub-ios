@@ -39,6 +39,9 @@ final class MenuNavigatorTests: XCTestCase {
         XCTAssertFalse(HubCatalog.apps[2].isEnabled)
         XCTAssertFalse(HubCatalog.apps[3].isEnabled)
         XCTAssertEqual(HubCatalog.apps[1].native, .gym)
+        XCTAssertTrue(HubCatalog.apps[4].isEnabled)
+        XCTAssertEqual(HubCatalog.apps[4].native, .reads)
+        XCTAssertNil(HubCatalog.apps[4].url)
     }
 }
 
@@ -52,6 +55,6 @@ final class CatalogVersionTests: XCTestCase {
         XCTAssertEqual(apps.first { $0.name == "Gym" }?.commit, "a20b961")
         XCTAssertEqual(apps.first { $0.name == "Habits" }?.version, "0.0.1")
         XCTAssertEqual(apps.first { $0.name == "Tasks" }?.version, "0.0.1")
-        XCTAssertEqual(apps.first { $0.name == "Reads" }?.version, "0.0.1")
+        XCTAssertEqual(apps.first { $0.name == "Reads" }?.version, HubCatalog.readsVersion)
     }
 }
