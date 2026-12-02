@@ -20,7 +20,7 @@ El usuario quiere usar un servicio de sideload (AltStore, Sideloadly o Signulous
 - AltStore PAL: solo UE, exige notarización y cuenta de pago.
 - Verificar precios y condiciones actuales antes de decidir; lo anterior es de memoria.
 
-Camino recomendado por tener que trabajar desde Linux: **compilar un .ipa sin firmar en un runner macOS de GitHub Actions** y subirlo al servicio de firma. No necesita `Xcode.xip` ni Apple ID en esta máquina. Requiere repo privado en GitHub (lo crea el usuario) y un `.xcodeproj` o esquema para `xcodebuild`, que hoy no existe. xtool queda como vía de desarrollo rápido opcional.
+Camino recomendado por tener que trabajar desde Linux: **compilar un .ipa sin firmar en un runner macOS de GitHub Actions** y subirlo al servicio de firma. No necesita `Xcode.xip` ni Apple ID en esta máquina. Repo en GitHub (hoy público, para no gastar cuota de Actions) y un `.xcodeproj` o esquema para `xcodebuild`, que hoy no existe. xtool queda como vía de desarrollo rápido opcional.
 
 ## Fase 0 — Toolchain (bloqueante)
 
