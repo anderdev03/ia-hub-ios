@@ -111,6 +111,26 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertEqual(ReaderSettings.decode(#"{"imageMode":"warm"}"#).imageMode, .darken)
     }
 
+    func testReadingTime() {
+        XCTAssertEqual(ReadingTime.text(minutes: 0), "menos de 1 min")
+        XCTAssertEqual(ReadingTime.text(minutes: 45), "45 min")
+        XCTAssertEqual(ReadingTime.text(minutes: 60), "1 h")
+        XCTAssertEqual(ReadingTime.text(minutes: 200), "3 h 20 min")
+        XCTAssertEqual(ReadingTime.minutes(positionsLeft: 0), 0)
+        XCTAssertEqual(ReadingTime.minutes(positionsLeft: 100, charactersPerMinute: 1024), 100)
+        XCTAssertEqual(ReadingTime.minutes(positionsLeft: 1, charactersPerMinute: 1), 6)
+    }
+
+    func testChapterPositions() {
+        let chapters = ChapterPositions(counts: [10, 5, 20])
+        XCTAssertEqual(chapters.starts, [1, 11, 16])
+        XCTAssertEqual(chapters.positionsLeft(inChapter: 0, at: 1), 9)
+        XCTAssertEqual(chapters.positionsLeft(inChapter: 0, at: 10), 0)
+        XCTAssertEqual(chapters.positionsLeft(inChapter: 1, at: 11), 4)
+        XCTAssertEqual(chapters.positionsLeft(inChapter: 2, at: 16), 19)
+        XCTAssertNil(chapters.positionsLeft(inChapter: 7, at: 1))
+    }
+
     func testReaderSettings() {
         var settings = ReaderSettings()
         settings.stepFont(1)

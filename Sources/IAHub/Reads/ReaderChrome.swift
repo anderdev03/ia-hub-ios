@@ -8,6 +8,8 @@ import ReadsKit
 enum ReaderPanel {
     case settings
     case sync
+    case toc
+    case search
 }
 
 @MainActor
@@ -16,6 +18,10 @@ final class ReaderChromeModel: ObservableObject {
     @Published var panel: ReaderPanel?
     @Published private(set) var chapter = ""
     @Published private(set) var progress = 0.0
+    @Published private(set) var position: Int?
+    @Published private(set) var totalPositions = 0
+    @Published private(set) var chapterLeft = ""
+    @Published private(set) var bookLeft = ""
     @Published var dragging = false
     @Published var sliderValue = 0.0
 
@@ -24,6 +30,8 @@ final class ReaderChromeModel: ObservableObject {
     var onSettings: () -> Void = {}
     var onSync: () -> Void = {}
     var onBookTap: () -> Void = {}
+    var onToc: () -> Void = {}
+    var onSearch: () -> Void = {}
     @Published var canSync = false
     var onSeek: (Double) -> Void = { _ in }
 
@@ -33,9 +41,13 @@ final class ReaderChromeModel: ObservableObject {
         sliderValue = progress
     }
 
-    func update(chapter: String?, progress: Double) {
+    func update(chapter: String?, progress: Double, position: Int?, totalPositions: Int, chapterLeft: String, bookLeft: String) {
         self.chapter = chapter ?? ""
         self.progress = progress
+        self.position = position
+        self.totalPositions = totalPositions
+        self.chapterLeft = chapterLeft
+        self.bookLeft = bookLeft
         if !dragging { sliderValue = progress }
     }
 
@@ -58,6 +70,7 @@ struct ReaderTopBar: View {
                 .padding(.vertical, 9)
                 .glassCapsule()
             Spacer(minLength: 0)
+            button("magnifyingglass", label: "Buscar en el libro") { model.onSearch() }
             if model.canSync {
                 button("arrow.triangle.2.circlepath", label: "Sincronizar ahora") { model.onSync() }
             }
@@ -88,10 +101,19 @@ struct ReaderBottomBar: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
-                Text(model.chapter).lineLimit(1)
-                Spacer()
-                Text(model.percent).monospacedDigit()
+            HStack(spacing: 10) {
+                Button {
+                    model.onToc()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(model.chapter.isEmpty ? "Índice" : model.chapter).lineLimit(1)
+                        Image(systemName: "list.bullet").hubFont(\.caption2, weight: .light)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 6)
+                Text(pageText).monospacedDigit().lineLimit(1)
             }
             .hubFont(\.caption)
             .foregroundStyle(Palette.textSecondary)
@@ -100,6 +122,12 @@ struct ReaderBottomBar: View {
                 if !editing { model.onSeek(model.sliderValue) }
             }
             .tint(Palette.accent)
+            if !leftText.isEmpty {
+                Text(leftText)
+                    .hubFont(\.caption2, digits: true)
+                    .foregroundStyle(Palette.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
@@ -109,12 +137,26 @@ struct ReaderBottomBar: View {
         .padding(.bottom, 10)
         .foregroundStyle(Palette.textPrimary)
     }
+
+    private var pageText: String {
+        guard let position = model.position, model.totalPositions > 0 else { return model.percent }
+        return "Pág. \(position) de \(model.totalPositions) · \(model.percent)"
+    }
+
+    private var leftText: String {
+        var parts = [String]()
+        if !model.chapterLeft.isEmpty { parts.append("\(model.chapterLeft) en el capítulo") }
+        if !model.bookLeft.isEmpty { parts.append("\(model.bookLeft) en el libro") }
+        return parts.isEmpty ? "" : "Quedan " + parts.joined(separator: " · ")
+    }
 }
 
 struct ReaderPanelView: View {
     @ObservedObject var model: ReaderChromeModel
     @ObservedObject var prefs: ReaderPrefs
     @ObservedObject var syncModel: ReaderSyncModel
+    @ObservedObject var tocModel: ReaderTocModel
+    @ObservedObject var searchModel: ReaderSearchModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,6 +187,10 @@ struct ReaderPanelView: View {
             ReaderSettingsForm(prefs: prefs)
         case .sync?:
             ReaderSyncContent(model: syncModel)
+        case .toc?:
+            ReaderTocContent(model: tocModel)
+        case .search?:
+            ReaderSearchContent(model: searchModel)
         case nil:
             EmptyView()
         }
@@ -161,12 +207,21 @@ final class ReaderContainerController: UIViewController {
     private var cancellable: AnyCancellable?
     private var panelCancellable: AnyCancellable?
 
-    init(reader: EPUBReaderController, model: ReaderChromeModel, prefs: ReaderPrefs, syncModel: ReaderSyncModel) {
+    init(
+        reader: EPUBReaderController,
+        model: ReaderChromeModel,
+        prefs: ReaderPrefs,
+        syncModel: ReaderSyncModel,
+        tocModel: ReaderTocModel,
+        searchModel: ReaderSearchModel
+    ) {
         self.reader = reader
         self.model = model
         top = UIHostingController(rootView: ReaderTopBar(model: model))
         bottom = UIHostingController(rootView: ReaderBottomBar(model: model))
-        panel = UIHostingController(rootView: ReaderPanelView(model: model, prefs: prefs, syncModel: syncModel))
+        panel = UIHostingController(
+            rootView: ReaderPanelView(model: model, prefs: prefs, syncModel: syncModel, tocModel: tocModel, searchModel: searchModel)
+        )
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -190,7 +245,7 @@ final class ReaderContainerController: UIViewController {
             panel.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             panel.view.widthAnchor.constraint(lessThanOrEqualToConstant: 660),
             panelWidth,
-            panel.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            panel.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             top.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             top.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             top.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),

@@ -11,6 +11,9 @@ struct ReaderPosition {
     let chapterProgress: Double
     let chapter: String?
     let position: Int?
+    let totalPositions: Int
+    let chapterLeft: String
+    let bookLeft: String
     let locator: String?
 }
 
@@ -19,6 +22,9 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     var onPosition: ((ReaderPosition) -> Void)?
     var onTap: (() -> Void)?
     private(set) var totalPositions = 0
+    private var chapterPositions: ChapterPositions?
+    private var tocLinks = [Int: Link]()
+    private var hitLocators = [Int: Locator]()
 
     private let publication: Publication
     private let navigator: EPUBNavigatorViewController
@@ -66,8 +72,9 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
         let publication = publication
         Task { [weak self] in
-            if case .success(let list) = await publication.positions() {
-                self?.totalPositions = list.count
+            if case .success(let groups) = await publication.positionsByReadingOrder() {
+                self?.chapterPositions = ChapterPositions(counts: groups.map { $0.count })
+                self?.totalPositions = groups.reduce(0) { $0 + $1.count }
             }
         }
     }
@@ -203,15 +210,81 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
         let json = try? locator.jsonString()
+        let position = locator.locations.position
+        var chapterLeft = ""
+        var bookLeft = ""
+        if let position {
+            if let chapterPositions, let index = publication.readingOrder.firstIndexWithHREF(locator.href),
+               let left = chapterPositions.positionsLeft(inChapter: index, at: position) {
+                chapterLeft = ReadingTime.leftText(positionsLeft: left)
+            }
+            if totalPositions > 0 {
+                bookLeft = ReadingTime.leftText(positionsLeft: max(totalPositions - position, 0))
+            }
+        }
         onPosition?(
             ReaderPosition(
                 progress: locator.locations.totalProgression ?? 0,
                 chapterProgress: locator.locations.progression ?? 0,
                 chapter: locator.title,
-                position: locator.locations.position,
+                position: position,
+                totalPositions: totalPositions,
+                chapterLeft: chapterLeft,
+                bookLeft: bookLeft,
                 locator: json
             )
         )
+    }
+
+    func tableOfContents() async -> [TocItem] {
+        guard case .success(let links) = await publication.tableOfContents() else { return [] }
+        tocLinks = [:]
+        var items = [TocItem]()
+        func walk(_ links: [Link], level: Int) {
+            for link in links {
+                let id = items.count
+                tocLinks[id] = link
+                let title = (link.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                items.append(TocItem(id: id, title: title.isEmpty ? "Sin título" : title, level: level))
+                walk(link.children, level: level + 1)
+            }
+        }
+        walk(links, level: 0)
+        return items
+    }
+
+    func goToToc(_ id: Int) async -> Bool {
+        guard let link = tocLinks[id] else { return false }
+        return await navigator.go(to: link)
+    }
+
+    func search(_ query: String) async -> [SearchHit] {
+        hitLocators = [:]
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 2, case .success(let iterator) = await publication.search(query: text) else { return [] }
+        var hits = [SearchHit]()
+        while hits.count < 60, case .success(let collection?) = await iterator.next() {
+            for locator in collection.locators where hits.count < 60 {
+                let id = hits.count
+                hitLocators[id] = locator
+                hits.append(
+                    SearchHit(
+                        id: id,
+                        chapter: locator.title ?? "",
+                        before: String((locator.text.before ?? "").suffix(40)),
+                        match: locator.text.highlight ?? "",
+                        after: String((locator.text.after ?? "").prefix(70))
+                    )
+                )
+            }
+        }
+        iterator.close()
+        return hits
+    }
+
+    func goToHit(_ id: Int) async -> Bool {
+        guard let locator = hitLocators[id] else { return false }
+        return await navigator.go(to: locator)
     }
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}

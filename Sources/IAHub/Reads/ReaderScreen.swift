@@ -14,6 +14,8 @@ struct ReaderControllerView: UIViewControllerRepresentable {
     let model: ReaderChromeModel
     let prefs: ReaderPrefs
     let syncModel: ReaderSyncModel
+    let tocModel: ReaderTocModel
+    let searchModel: ReaderSearchModel
     let handle: ReaderHandle
     let onPosition: (ReaderPosition) -> Void
 
@@ -25,7 +27,14 @@ struct ReaderControllerView: UIViewControllerRepresentable {
         reader.onTap = { model.onBookTap() }
         handle.reader = reader
         model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
-        return ReaderContainerController(reader: reader, model: model, prefs: prefs, syncModel: syncModel)
+        return ReaderContainerController(
+            reader: reader,
+            model: model,
+            prefs: prefs,
+            syncModel: syncModel,
+            tocModel: tocModel,
+            searchModel: searchModel
+        )
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
@@ -48,6 +57,8 @@ struct ReaderScreen: View {
     @State private var offering = false
     @State private var remote: RemoteProgress?
     @StateObject private var syncModel = ReaderSyncModel()
+    @StateObject private var tocModel = ReaderTocModel()
+    @StateObject private var searchModel = ReaderSearchModel()
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
     @State private var coordinator: ReaderSyncCoordinator?
@@ -75,6 +86,8 @@ struct ReaderScreen: View {
                     model: model,
                     prefs: prefs,
                     syncModel: syncModel,
+                    tocModel: tocModel,
+                    searchModel: searchModel,
                     handle: handle,
                     onPosition: handlePosition
                 )
@@ -92,6 +105,21 @@ struct ReaderScreen: View {
                 model.panel = .settings
             }
             model.onSync = { openSync() }
+            model.onToc = { openToc() }
+            model.onSearch = { openSearch() }
+            tocModel.onSelect = { id in
+                Task {
+                    _ = await handle.reader?.goToToc(id)
+                    model.panel = nil
+                }
+            }
+            searchModel.onSearch = { query in Task { await runSearch(query) } }
+            searchModel.onSelect = { id in
+                Task {
+                    _ = await handle.reader?.goToHit(id)
+                    model.panel = nil
+                }
+            }
             model.onBookTap = {
                 if model.panel != nil { model.panel = nil } else { model.visible.toggle() }
             }
@@ -159,6 +187,28 @@ struct ReaderScreen: View {
                 present(fetched)
             }
         }
+    }
+
+    private func openToc() {
+        model.visible = false
+        model.panel = .toc
+        tocModel.loading = true
+        Task {
+            tocModel.items = await handle.reader?.tableOfContents() ?? []
+            tocModel.loading = false
+        }
+    }
+
+    private func openSearch() {
+        model.visible = false
+        model.panel = .search
+    }
+
+    private func runSearch(_ query: String) async {
+        searchModel.searching = true
+        searchModel.hits = await handle.reader?.search(query) ?? []
+        searchModel.searched = true
+        searchModel.searching = false
     }
 
     private func openSync() {
@@ -300,7 +350,14 @@ struct ReaderScreen: View {
     }
 
     private func handlePosition(_ value: ReaderPosition) {
-        model.update(chapter: value.chapter, progress: value.progress)
+        model.update(
+            chapter: value.chapter,
+            progress: value.progress,
+            position: value.position,
+            totalPositions: value.totalPositions,
+            chapterLeft: value.chapterLeft,
+            bookLeft: value.bookLeft
+        )
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
         if let sessionCoordinator = coordinator, sessionCoordinator.ready {
             Task { _ = await sessionCoordinator.pushCurrent(force: false) }
