@@ -17,6 +17,13 @@ struct SearchHit: Identifiable {
     let after: String
 }
 
+struct HighlightRow: Identifiable {
+    let id: String
+    let text: String
+    let note: String
+    let hex: UInt32
+}
+
 struct BookmarkRow: Identifiable {
     let id: String
     let title: String
@@ -26,6 +33,7 @@ struct BookmarkRow: Identifiable {
 enum ReaderListTab: Hashable {
     case toc
     case bookmarks
+    case highlights
 }
 
 @MainActor
@@ -34,9 +42,22 @@ final class ReaderTocModel: ObservableObject {
     @Published var loading = true
     @Published var tab: ReaderListTab = .toc
     @Published var bookmarks: [BookmarkRow] = []
+    @Published var highlights: [HighlightRow] = []
     var onSelect: (Int) -> Void = { _ in }
     var onSelectBookmark: (String) -> Void = { _ in }
     var onDeleteBookmark: (String) -> Void = { _ in }
+    var onSelectHighlight: (String) -> Void = { _ in }
+}
+
+@MainActor
+final class ReaderHighlightModel: ObservableObject {
+    @Published var id = ""
+    @Published var text = ""
+    @Published var note = ""
+    @Published var color: HighlightColor = .yellow
+    var onNote: (String) -> Void = { _ in }
+    var onColor: (HighlightColor) -> Void = { _ in }
+    var onDelete: () -> Void = {}
 }
 
 @MainActor
@@ -55,13 +76,17 @@ struct ReaderTocContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SoftSegmented(
-                options: [(key: ReaderListTab.toc, label: "Índice"), (key: ReaderListTab.bookmarks, label: "Marcadores")],
+                options: [
+                    (key: ReaderListTab.toc, label: "Índice"),
+                    (key: ReaderListTab.bookmarks, label: "Marcadores"),
+                    (key: ReaderListTab.highlights, label: "Subrayados"),
+                ],
                 selection: $model.tab
             )
-            if model.tab == .toc {
-                tocList
-            } else {
-                bookmarkList
+            switch model.tab {
+            case .toc: tocList
+            case .bookmarks: bookmarkList
+            case .highlights: highlightList
             }
         }
     }
@@ -147,6 +172,49 @@ struct ReaderTocContent: View {
         }
     }
 
+    @ViewBuilder
+    private var highlightList: some View {
+        if model.highlights.isEmpty {
+            note("Aún no hay subrayados. Selecciona texto en el libro y elige Subrayar.")
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.highlights) { row in
+                        Button {
+                            Haptics.selection()
+                            model.onSelectHighlight(row.id)
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                    .fill(Color(hex: row.hex))
+                                    .frame(width: 4)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(row.text)
+                                        .hubFont(\.subhead)
+                                        .lineLimit(3)
+                                        .multilineTextAlignment(.leading)
+                                    if !row.note.isEmpty {
+                                        Text(row.note)
+                                            .hubFont(\.caption)
+                                            .foregroundStyle(Palette.textSecondary)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Hairline()
+                    }
+                }
+            }
+            .frame(maxHeight: 340)
+        }
+    }
+
     private func note(_ text: String) -> some View {
         Text(text)
             .hubFont(\.subhead)
@@ -169,6 +237,62 @@ struct ReaderNoteContent: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 260)
+        }
+    }
+}
+
+struct ReaderHighlightContent: View {
+    @ObservedObject var model: ReaderHighlightModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(model.text)
+                .hubFont(\.subhead)
+                .lineLimit(4)
+                .padding(.leading, 10)
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Color(hex: model.color.hex))
+                        .frame(width: 4)
+                }
+            TextField("Añadir una nota", text: $model.note, axis: .vertical)
+                .hubFont(\.subhead)
+                .lineLimit(1...4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .softFill(radius: 12)
+                .onChange(of: model.note) { value in model.onNote(value) }
+            HStack(spacing: 10) {
+                ForEach(HighlightColor.allCases, id: \.self) { color in
+                    Button {
+                        Haptics.selection()
+                        model.color = color
+                        model.onColor(color)
+                    } label: {
+                        Circle()
+                            .fill(Color(hex: color.hex))
+                            .frame(width: 28, height: 28)
+                            .overlay(
+                                Circle().strokeBorder(Palette.textPrimary.opacity(model.color == color ? 0.9 : 0), lineWidth: 2)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(color.label)
+                }
+                Spacer()
+                Button {
+                    Haptics.tap()
+                    model.onDelete()
+                } label: {
+                    Image(systemName: "trash")
+                        .hubFont(\.subhead, weight: .light)
+                        .foregroundStyle(Palette.rose)
+                        .frame(width: 36, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Borrar subrayado")
+            }
         }
     }
 }

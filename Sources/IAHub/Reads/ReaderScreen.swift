@@ -16,6 +16,7 @@ struct ReaderControllerView: UIViewControllerRepresentable {
     let syncModel: ReaderSyncModel
     let tocModel: ReaderTocModel
     let searchModel: ReaderSearchModel
+    let highlightModel: ReaderHighlightModel
     let handle: ReaderHandle
     let onPosition: (ReaderPosition) -> Void
 
@@ -25,6 +26,8 @@ struct ReaderControllerView: UIViewControllerRepresentable {
         }
         reader.onPosition = onPosition
         reader.onTap = { model.onBookTap() }
+        reader.onHighlightCreated = { draft in model.onHighlightCreated(draft) }
+        reader.onHighlightTapped = { id in model.onHighlightTapped(id) }
         reader.onNote = { text in
             model.note = text
             model.visible = false
@@ -38,7 +41,8 @@ struct ReaderControllerView: UIViewControllerRepresentable {
             prefs: prefs,
             syncModel: syncModel,
             tocModel: tocModel,
-            searchModel: searchModel
+            searchModel: searchModel,
+            highlightModel: highlightModel
         )
     }
 
@@ -55,6 +59,7 @@ struct ReaderScreen: View {
     @ObservedObject var prefs: ReaderPrefs
     @ObservedObject var sync: ReadsSync
     @ObservedObject var bookmarks: ReadsBookmarks
+    @ObservedObject var highlights: ReadsHighlights
     @ObservedObject var sessions: ReadsSessions
     let onClose: () -> Void
 
@@ -66,17 +71,19 @@ struct ReaderScreen: View {
     @StateObject private var syncModel = ReaderSyncModel()
     @StateObject private var tocModel = ReaderTocModel()
     @StateObject private var searchModel = ReaderSearchModel()
+    @StateObject private var highlightModel = ReaderHighlightModel()
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
     @State private var coordinator: ReaderSyncCoordinator?
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, sessions: ReadsSessions, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, highlights: ReadsHighlights, sessions: ReadsSessions, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.prefs = prefs
         self.sync = sync
         self.bookmarks = bookmarks
+        self.highlights = highlights
         self.sessions = sessions
         self.onClose = onClose
         _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
@@ -97,6 +104,7 @@ struct ReaderScreen: View {
                     syncModel: syncModel,
                     tocModel: tocModel,
                     searchModel: searchModel,
+                    highlightModel: highlightModel,
                     handle: handle,
                     onPosition: handlePosition
                 )
@@ -115,6 +123,14 @@ struct ReaderScreen: View {
             }
             model.onSync = { openSync() }
             model.onToc = { openToc() }
+            model.onHighlightCreated = { draft in createHighlight(draft) }
+            model.onHighlightTapped = { id in openHighlight(id) }
+            tocModel.onSelectHighlight = { id in
+                Task {
+                    _ = await handle.reader?.goToHighlight(id)
+                    model.panel = nil
+                }
+            }
             model.onBookmark = { Task { await toggleBookmark() } }
             tocModel.onSelectBookmark = { id in
                 guard let target = bookmarks.items(for: book.id).first(where: { $0.id == id }) else { return }
@@ -148,12 +164,25 @@ struct ReaderScreen: View {
             model.canSync = true
             await open()
         }
-        .task(id: opened != nil) { await checkRemote() }
+        .task(id: opened != nil) {
+            guard opened != nil else { return }
+            for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            applyHighlights()
+            await checkRemote()
+        }
         .alert("Progreso en otro dispositivo", isPresented: $offering) {
             Button("Ir al \(remotePercent)") { goToRemote() }
             Button("Seguir aquí", role: .cancel) {}
         } message: {
             Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
+        }
+        .onChange(of: model.panel) { panel in
+            if panel == nil, highlightModel.id.isEmpty == false {
+                highlightModel.id = ""
+                Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+            }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
@@ -202,6 +231,9 @@ struct ReaderScreen: View {
         Task {
             _ = await bookmarks.sync(book: book, file: library.fileURL(for: book), sync: sync)
             refreshBookmarkRows()
+            _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync)
+            refreshHighlightRows()
+            applyHighlights()
         }
         let result = await sync.remoteResult(for: book, file: library.fileURL(for: book))
         for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
@@ -235,6 +267,54 @@ struct ReaderScreen: View {
         Task { await sessions.uploadPending(sync: sync) }
     }
 
+    private func applyHighlights() {
+        handle.reader?.applyHighlights(highlights.decorations(for: book.id))
+    }
+
+    private func refreshHighlightRows() {
+        tocModel.highlights = highlights.items(for: book.id).map { item in
+            HighlightRow(id: item.id, text: item.text, note: item.note, hex: item.color.hex)
+        }
+    }
+
+    private func createHighlight(_ draft: HighlightDraft) {
+        guard highlights.add(bookID: book.id, draft: draft) != nil else { return }
+        applyHighlights()
+        refreshHighlightRows()
+        model.toast = "Subrayado añadido"
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            model.toast = nil
+        }
+        Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+    }
+
+    private func openHighlight(_ id: String) {
+        guard let item = highlights.highlight(bookID: book.id, id: id) else { return }
+        highlightModel.id = id
+        highlightModel.text = item.text
+        highlightModel.note = item.note
+        highlightModel.color = item.color
+        highlightModel.onNote = { note in
+            highlights.update(bookID: book.id, id: id, note: note)
+            refreshHighlightRows()
+        }
+        highlightModel.onColor = { color in
+            highlights.update(bookID: book.id, id: id, color: color)
+            applyHighlights()
+            refreshHighlightRows()
+        }
+        highlightModel.onDelete = {
+            highlights.remove(bookID: book.id, id: id)
+            applyHighlights()
+            refreshHighlightRows()
+            model.panel = nil
+            Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+        }
+        model.visible = false
+        model.panel = .highlight
+    }
+
     private func refreshBookmarkRows() {
         tocModel.bookmarks = bookmarks.items(for: book.id).map { item in
             BookmarkRow(
@@ -259,6 +339,7 @@ struct ReaderScreen: View {
 
     private func openToc() {
         refreshBookmarkRows()
+        refreshHighlightRows()
         model.visible = false
         model.panel = .toc
         tocModel.loading = true

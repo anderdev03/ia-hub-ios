@@ -210,3 +210,9 @@ Ander usa la app Panels para leer cómic y manga y quiere tenerlo dentro de Read
 - Hecho: hoja de sincronización con los dispositivos y enlace por título; índice y marcadores; pág. X de Y y tiempo restante; búsqueda; notas a pie; marcadores sincronizados con el servidor; registro de sesiones subido al servidor; fuentes del sistema, grosor y dos columnas; pantalla encendida mientras se lee.
 - Fuera por decisión de Ander: brillo propio y diccionario.
 - Pendiente: modal de estadísticas (lee `/api/v1/stats/overview` y las sesiones locales), subrayados con notas, selector Libros/Cómics, Home tipo Mistbook, animaciones, plugin de KOReader.
+
+### Reads: subrayados y estadísticas (dic 2026)
+
+- Subrayados: menú "Subrayar" al seleccionar texto, nota y color (amarillo, verde, azul, rosa), pestaña "Subrayados" en el índice y sincronización con los clippings del servidor (`/api/v1/clippings`).
+- Estadísticas: modal con tiempo por día, racha, calendario de lectura, libros con más tiempo y datos del servidor (`/api/v1/stats/overview`).
+- Pendiente: sección de cómics (CBZ), Home tipo Mistbook, animaciones, plugin de KOReader.

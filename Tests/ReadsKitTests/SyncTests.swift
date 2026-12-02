@@ -407,6 +407,77 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(items.first?["utc_offset_minutes"] as? Int, 60)
     }
 
+    func testHighlightIDAndColors() {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertEqual(Highlight.makeID(createdAt: date, text: "hola"), String(SHA256.hex("1700000000hola").prefix(16)))
+        XCTAssertEqual(HighlightColor(server: "GREEN"), .green)
+        XCTAssertEqual(HighlightColor(server: "#ff0"), .yellow)
+        XCTAssertEqual(HighlightColor(server: nil), .yellow)
+    }
+
+    func testHighlightSetLifecycle() {
+        var set = HighlightSet()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let first = set.add(locator: "{}", spine: 3, chapter: "Cap 3", text: "  Era el mejor  ", now: now)
+        XCTAssertEqual(first?.text, "Era el mejor")
+        XCTAssertNil(set.add(locator: "{}", spine: 3, chapter: "", text: "   "))
+        XCTAssertEqual(set.add(locator: "{}", spine: 3, chapter: "Cap 3", text: "Era el mejor", now: now.addingTimeInterval(5))?.id, first?.id)
+        XCTAssertEqual(set.active.count, 1)
+        set.update(id: first!.id, note: "idea", color: .blue)
+        XCTAssertEqual(set.highlight(id: first!.id)?.note, "idea")
+        XCTAssertEqual(set.highlight(id: first!.id)?.color, .blue)
+        XCTAssertEqual(set.pending.count, 1)
+        set.markPushed([first!.id])
+        XCTAssertTrue(set.pending.isEmpty)
+        set.remove(id: first!.id)
+        XCTAssertTrue(set.active.isEmpty)
+        XCTAssertEqual(set.pending.first?.deleted, true)
+    }
+
+    func testHighlightMerge() {
+        var set = HighlightSet()
+        let remote = [
+            RemoteHighlight(id: "r1", spine: 2, chapter: "Cap 2", text: "texto uno", note: "n", color: "green", createdAt: Date(timeIntervalSince1970: 1_000), deleted: false),
+            RemoteHighlight(id: "r2", spine: 2, chapter: "", text: "borrado", note: "", color: nil, createdAt: Date(), deleted: true),
+            RemoteHighlight(id: "r3", spine: 1, chapter: "", text: "", note: "", color: nil, createdAt: Date(), deleted: false),
+        ]
+        set.merge(remote)
+        XCTAssertEqual(set.active.map(\.id), ["r1"])
+        XCTAssertEqual(set.highlight(id: "r1")?.color, .green)
+        XCTAssertTrue(set.pending.isEmpty)
+        set.update(id: "r1", note: "mío")
+        set.merge([RemoteHighlight(id: "r1", spine: 2, chapter: "", text: "texto uno", note: "servidor", color: "blue", createdAt: Date(), deleted: false)])
+        XCTAssertEqual(set.highlight(id: "r1")?.note, "mío")
+    }
+
+    func testPushAndDecodeHighlights() async throws {
+        let transport = MockTransport()
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let items = [
+            Highlight(id: "aaaaaaaaaaaaaaaa", locator: "{}", spine: 4, chapter: "Capítulo cuatro", text: "una frase", note: "nota", color: .rose, createdAt: date),
+            Highlight(id: "bbbbbbbbbbbbbbbb", locator: "", spine: 1, chapter: "", text: "x", createdAt: date, deleted: true),
+        ]
+        try await client(transport).pushHighlights(document: "abc", items: items)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/api/v1/clippings/abc")
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let sent = try XCTUnwrap(object["items"] as? [[String: Any]])
+        XCTAssertEqual(sent[0]["spine"] as? Int, 4)
+        XCTAssertEqual(sent[0]["color"] as? String, "rose")
+        XCTAssertEqual(sent[0]["created_at"] as? Int, 1_700_000_000)
+        XCTAssertEqual(sent[0]["note"] as? String, "nota")
+        XCTAssertEqual(sent[1]["deleted"] as? Int, 1)
+        XCTAssertNil(sent[1]["text"])
+
+        let body = Data(#"{"document":"abc","until":99,"more":false,"items":[{"id":"c1","spine":5,"chapter":"C","text":"hola","note":null,"color":"green","created_at":1700000000,"deleted":0}]}"#.utf8)
+        let page = KOSyncClient.decodeHighlights(body, since: 0)
+        XCTAssertEqual(page.items.count, 1)
+        XCTAssertEqual(page.items[0].spine, 5)
+        XCTAssertEqual(page.items[0].note, "")
+        XCTAssertEqual(page.until, 99)
+    }
+
     func testDecision() {
         let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
         XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))

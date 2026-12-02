@@ -22,6 +22,10 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     var onPosition: ((ReaderPosition) -> Void)?
     var onTap: (() -> Void)?
     var onNote: ((String) -> Void)?
+    var onHighlightCreated: ((HighlightDraft) -> Void)?
+    var onHighlightTapped: ((String) -> Void)?
+    private var highlightLocators = [String: Locator]()
+    private static let highlightGroup = "reads-highlights"
     private(set) var totalPositions = 0
     private var chapterPositions: ChapterPositions?
     private var tocLinks = [Int: Link]()
@@ -40,7 +44,10 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             publication: book.publication,
             initialLocation: initial,
             config: EPUBNavigatorViewController.Configuration(
-                preferences: EPUBReaderController.preferences(settings)
+                preferences: EPUBReaderController.preferences(settings),
+                editingActions: EditingAction.defaultActions + [
+                    EditingAction(title: "Subrayar", action: #selector(EPUBReaderController.highlightSelection)),
+                ]
             )
         )
         super.init(nibName: nil, bundle: nil)
@@ -70,6 +77,10 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             self?.onTap?()
             return true
         })
+
+        navigator.observeDecorationInteractions(inGroup: EPUBReaderController.highlightGroup) { [weak self] event in
+            self?.onHighlightTapped?(event.decoration.id)
+        }
 
         let publication = publication
         Task { [weak self] in
@@ -238,6 +249,47 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                 locator: json
             )
         )
+    }
+
+    @objc func highlightSelection() {
+        guard let selection = navigator.currentSelection else { return }
+        let locator = selection.locator
+        let text = locator.text.highlight ?? ""
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let spine = publication.readingOrder.firstIndexWithHREF(locator.href) ?? 0
+        let json = (try? locator.jsonString()) ?? ""
+        navigator.clearSelection()
+        onHighlightCreated?(HighlightDraft(locator: json, spine: spine, chapter: locator.title ?? "", text: text))
+    }
+
+    func applyHighlights(_ list: [HighlightDecoration]) {
+        highlightLocators = [:]
+        var decorations = [Decoration]()
+        for item in list {
+            guard let locator = highlightLocator(for: item) else { continue }
+            highlightLocators[item.id] = locator
+            decorations.append(
+                Decoration(
+                    id: item.id,
+                    locator: locator,
+                    style: .highlight(tint: UIColor(rgb: item.hex), isActive: false)
+                )
+            )
+        }
+        navigator.apply(decorations: decorations, in: EPUBReaderController.highlightGroup)
+    }
+
+    func goToHighlight(_ id: String) async -> Bool {
+        guard let locator = highlightLocators[id] else { return false }
+        return await navigator.go(to: locator)
+    }
+
+    private func highlightLocator(for item: HighlightDecoration) -> Locator? {
+        if let json = item.locator, !json.isEmpty, let locator = try? Locator(jsonString: json) { return locator }
+        let order = publication.readingOrder
+        guard order.indices.contains(item.spine) else { return nil }
+        let link = order[item.spine]
+        return Locator(href: link.url(), mediaType: link.mediaType ?? .xhtml, text: Locator.Text(highlight: item.text))
     }
 
     func tableOfContents() async -> [TocItem] {
@@ -430,6 +482,17 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             scroll: settings.scroll,
             textColor: Color(rawValue: Int(settings.theme.text)),
             theme: theme
+        )
+    }
+}
+
+private extension UIColor {
+    convenience init(rgb: UInt32) {
+        self.init(
+            red: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
         )
     }
 }

@@ -11,6 +11,7 @@ enum ReaderPanel {
     case toc
     case search
     case note
+    case highlight
 }
 
 @MainActor
@@ -35,6 +36,8 @@ final class ReaderChromeModel: ObservableObject {
     var onBookTap: () -> Void = {}
     var onToc: () -> Void = {}
     var onBookmark: () -> Void = {}
+    var onHighlightCreated: (HighlightDraft) -> Void = { _ in }
+    var onHighlightTapped: (String) -> Void = { _ in }
     var onSearch: () -> Void = {}
     @Published var canSync = false
     var onSeek: (Double) -> Void = { _ in }
@@ -177,6 +180,7 @@ struct ReaderPanelView: View {
     @ObservedObject var syncModel: ReaderSyncModel
     @ObservedObject var tocModel: ReaderTocModel
     @ObservedObject var searchModel: ReaderSearchModel
+    @ObservedObject var highlightModel: ReaderHighlightModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -213,6 +217,8 @@ struct ReaderPanelView: View {
             ReaderSearchContent(model: searchModel)
         case .note?:
             ReaderNoteContent(text: model.note)
+        case .highlight?:
+            ReaderHighlightContent(model: highlightModel)
         case nil:
             EmptyView()
         }
@@ -235,14 +241,22 @@ final class ReaderContainerController: UIViewController {
         prefs: ReaderPrefs,
         syncModel: ReaderSyncModel,
         tocModel: ReaderTocModel,
-        searchModel: ReaderSearchModel
+        searchModel: ReaderSearchModel,
+        highlightModel: ReaderHighlightModel
     ) {
         self.reader = reader
         self.model = model
         top = UIHostingController(rootView: ReaderTopBar(model: model))
         bottom = UIHostingController(rootView: ReaderBottomBar(model: model))
         panel = UIHostingController(
-            rootView: ReaderPanelView(model: model, prefs: prefs, syncModel: syncModel, tocModel: tocModel, searchModel: searchModel)
+            rootView: ReaderPanelView(
+                model: model,
+                prefs: prefs,
+                syncModel: syncModel,
+                tocModel: tocModel,
+                searchModel: searchModel,
+                highlightModel: highlightModel
+            )
         )
         super.init(nibName: nil, bundle: nil)
     }

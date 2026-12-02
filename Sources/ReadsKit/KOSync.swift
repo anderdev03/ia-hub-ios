@@ -293,6 +293,73 @@ public struct KOSyncClient: Sendable {
         }
     }
 
+    public struct HighlightPage: Equatable, Sendable {
+        public var items: [RemoteHighlight]
+        public var until: Int
+        public var more: Bool
+    }
+
+    public func fetchHighlights(document: String, since: Int, limit: Int = 100) async throws -> HighlightPage {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        let (data, status) = try await perform(path: "/api/v1/clippings/\(encoded)?since=\(since)&limit=\(min(max(limit, 1), 100))")
+        switch status {
+        case 200: return KOSyncClient.decodeHighlights(data, since: since)
+        case 404: return HighlightPage(items: [], until: since, more: false)
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    public func pushHighlights(document: String, items: [Highlight]) async throws {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        var index = 0
+        while index < items.count {
+            let batch = Array(items[index..<min(index + 50, items.count)])
+            index += 50
+            let payload: [[String: Any]] = batch.map { highlight in
+                if highlight.deleted { return ["id": highlight.id, "deleted": 1] }
+                return [
+                    "id": highlight.id,
+                    "spine": max(highlight.spine, 0),
+                    "chapter": String(highlight.chapter.prefix(64)),
+                    "text": highlight.text,
+                    "note": highlight.note,
+                    "color": highlight.color.rawValue,
+                    "created_at": Int(highlight.createdAt.timeIntervalSince1970),
+                ]
+            }
+            guard let body = try? JSONSerialization.data(withJSONObject: ["items": payload]) else { throw KOSyncError.invalidResponse }
+            let (_, status) = try await perform(path: "/api/v1/clippings/\(encoded)", method: "PUT", body: body)
+            switch status {
+            case 200, 202: continue
+            case 401: throw KOSyncError.unauthorized
+            default: throw KOSyncError.server(status)
+            }
+        }
+    }
+
+    public static func decodeHighlights(_ data: Data, since: Int) -> HighlightPage {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return HighlightPage(items: [], until: since, more: false)
+        }
+        let rows = (object["items"] as? [[String: Any]]) ?? []
+        let items: [RemoteHighlight] = rows.compactMap { row in
+            guard let id = row["id"] as? String else { return nil }
+            return RemoteHighlight(
+                id: id,
+                spine: number(row["spine"]).map { Int($0) } ?? 0,
+                chapter: row["chapter"] as? String ?? "",
+                text: row["text"] as? String ?? "",
+                note: row["note"] as? String ?? "",
+                color: row["color"] as? String,
+                createdAt: number(row["created_at"]).map { Date(timeIntervalSince1970: $0) } ?? Date(),
+                deleted: (number(row["deleted"]) ?? 0) != 0
+            )
+        }
+        let until = number(object["until"]).map { Int($0) } ?? since
+        return HighlightPage(items: items, until: until, more: (object["more"] as? Bool) ?? false)
+    }
+
     public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
         let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
         switch status {
