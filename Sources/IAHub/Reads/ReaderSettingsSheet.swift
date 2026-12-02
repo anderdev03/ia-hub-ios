@@ -4,7 +4,7 @@ import HubCore
 import HubDesign
 import ReadsKit
 
-private struct SheetHeightKey: PreferenceKey {
+struct SheetHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -12,7 +12,7 @@ private struct SheetHeightKey: PreferenceKey {
     }
 }
 
-private struct CompactSheet: ViewModifier {
+struct CompactSheet: ViewModifier {
     let height: CGFloat
 
     @ViewBuilder

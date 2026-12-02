@@ -46,7 +46,8 @@ struct ReaderScreen: View {
     @State private var showSettings = false
     @State private var offering = false
     @State private var remote: RemoteProgress?
-    @State private var syncNote: String?
+    @State private var showSync = false
+    @StateObject private var syncModel = ReaderSyncModel()
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
     @State private var coordinator: ReaderSyncCoordinator?
@@ -65,7 +66,11 @@ struct ReaderScreen: View {
 
     var body: some View {
         ZStack {
-            Color(hex: theme.background).ignoresSafeArea()
+            Color(hex: theme.background)
+                .ignoresSafeArea()
+                .sheet(isPresented: $showSync) {
+                    ReaderSyncSheet(model: syncModel)
+                }
             if let opened {
                 ReaderControllerView(
                     opened: opened,
@@ -88,8 +93,8 @@ struct ReaderScreen: View {
                 model.visible = false
                 showSettings = true
             }
-            model.onSync = { Task { await checkRemote(manual: true) } }
-            model.canSync = sync.isConfigured
+            model.onSync = { openSync() }
+            model.canSync = true
             await open()
         }
         .task(id: opened != nil) { await checkRemote() }
@@ -99,11 +104,6 @@ struct ReaderScreen: View {
         } message: {
             Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
         }
-        .alert("Sincronización", isPresented: Binding(get: { syncNote != nil }, set: { if !$0 { syncNote = nil } })) {
-            Button("Vale", role: .cancel) {}
-        } message: {
-            Text(syncNote ?? "")
-        }
         .onChange(of: scenePhase) { phase in
             if phase != .active { Task { _ = await coordinator?.pushCurrent(force: true) } }
         }
@@ -111,6 +111,7 @@ struct ReaderScreen: View {
         .sheet(isPresented: $showSettings) {
             ReaderSettingsSheet(prefs: prefs)
         }
+
     }
 
     private func open() async {
@@ -127,55 +128,114 @@ struct ReaderScreen: View {
         PercentFormat.text(remote?.percentage ?? 0)
     }
 
-    private func checkRemote(manual: Bool = false) async {
-        guard opened != nil, sync.isConfigured, manual || !checkedRemote else { return }
+    private func makeCoordinator() -> ReaderSyncCoordinator {
+        if let coordinator { return coordinator }
+        let created = ReaderSyncCoordinator(book: book, file: library.fileURL(for: book), sync: sync, handle: handle)
+        coordinator = created
+        return created
+    }
+
+    private func checkRemote() async {
+        guard opened != nil, sync.isConfigured, !checkedRemote else { return }
         checkedRemote = true
-        let sessionCoordinator = coordinator ?? ReaderSyncCoordinator(
-            book: book, file: library.fileURL(for: book), sync: sync, handle: handle
-        )
-        coordinator = sessionCoordinator
+        let sessionCoordinator = makeCoordinator()
         defer { sessionCoordinator.markReady() }
         let result = await sync.remoteResult(for: book, file: library.fileURL(for: book))
         for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        switch result {
-        case .failed:
-            if manual { syncNote = sync.lastCheck ?? "No se pudo consultar el servidor." }
-        case .missing:
-            if manual { await pushNote(sessionCoordinator) }
-        case .found(let fetched):
-            if fetched.deviceID == sync.deviceID {
-                if manual { await pushNote(sessionCoordinator) }
-                return
-            }
-            let placement = await handle.reader?.remotePlacement(progress: fetched.progress, percentage: fetched.percentage)
-            switch placement {
-            case .ahead?:
+        guard case .found(let fetched) = result, fetched.deviceID != sync.deviceID else { return }
+        let placement = await handle.reader?.remotePlacement(progress: fetched.progress, percentage: fetched.percentage)
+        switch placement {
+        case .ahead?:
+            present(fetched)
+        case .behind?, .same?:
+            break
+        case nil:
+            let local = library.state.book(id: book.id)?.progress ?? 0
+            if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
                 present(fetched)
-            case .behind?:
-                if manual { await pushNote(sessionCoordinator) }
-            case .same?:
-                if manual { syncNote = "Ya estás en la misma posición. \(sync.lastCheck ?? "")" }
-            case nil:
-                let local = library.state.book(id: book.id)?.progress ?? 0
-                if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
-                    present(fetched)
-                } else if manual {
-                    await pushNote(sessionCoordinator)
-                }
             }
         }
     }
 
-    private func pushNote(_ sessionCoordinator: ReaderSyncCoordinator) async {
-        switch await sessionCoordinator.pushCurrent(force: true) {
-        case .pushed(let percent): syncNote = "Progreso enviado: \(percent). Ya puedes sincronizar desde el Kindle."
-        case .throttled: syncNote = "No hay cambios desde el último envío."
-        case .remoteAhead: syncNote = "El servidor va por delante de ti: no se envía nada."
-        case .same: syncNote = "Ya estás en la misma posición que el servidor."
-        case .failed(let message): syncNote = message
-        case .unavailable: syncNote = "No se pudo leer la posición actual."
+    private func openSync() {
+        guard sync.isConfigured else {
+            syncModel.loading = false
+            syncModel.server = "Sin cuenta: configúrala en Ajustes de Reads."
+            syncModel.local = PercentFormat.text(model.progress)
+            syncModel.canPull = false
+            syncModel.message = nil
+            model.visible = false
+            showSync = true
+            return
+        }
+        syncModel.onPush = { Task { await runPush() } }
+        syncModel.onPull = { Task { await runPull() } }
+        model.visible = false
+        showSync = true
+        Task { await refreshSync() }
+    }
+
+    private func refreshSync() async {
+        syncModel.loading = true
+        syncModel.message = nil
+        syncModel.local = PercentFormat.text(model.progress)
+        switch await sync.remoteResult(for: book, file: library.fileURL(for: book)) {
+        case .found(let fetched):
+            remote = fetched
+            let device = fetched.device.isEmpty ? "otro dispositivo" : fetched.device
+            let saved = fetched.timestamp.map { " · \(StampFormat.text($0))" } ?? ""
+            syncModel.server = "\(PercentFormat.text(fetched.percentage)) · \(device)\(saved)"
+            syncModel.canPull = true
+        case .missing:
+            remote = nil
+            syncModel.server = "Sin progreso guardado para este libro"
+            syncModel.canPull = false
+        case .failed:
+            remote = nil
+            syncModel.server = sync.lastCheck ?? "No se pudo consultar el servidor."
+            syncModel.canPull = false
+            syncModel.failed = true
+        }
+        syncModel.loading = false
+    }
+
+    private func runPush() async {
+        syncModel.working = true
+        syncModel.failed = false
+        defer { syncModel.working = false }
+        switch await makeCoordinator().pushCurrent(force: true, override: true) {
+        case .pushed(let percent):
+            syncModel.message = "Enviado: \(percent). El servidor puede ignorarlo si ya tenía un punto más avanzado."
+            await refreshSyncKeepingMessage()
+        case .failed(let text):
+            syncModel.failed = true
+            syncModel.message = text
+        default:
+            syncModel.failed = true
+            syncModel.message = "No se pudo leer la posición actual."
+        }
+    }
+
+    private func refreshSyncKeepingMessage() async {
+        let keep = syncModel.message
+        await refreshSync()
+        syncModel.message = keep
+    }
+
+    private func runPull() async {
+        guard let target = remote else { return }
+        syncModel.working = true
+        syncModel.failed = false
+        defer { syncModel.working = false }
+        let moved = await handle.reader?.go(toRemote: target.progress, percentage: target.percentage) ?? false
+        if moved {
+            syncModel.message = "Saltado a la posición del servidor."
+            showSync = false
+        } else {
+            syncModel.failed = true
+            syncModel.message = "No se pudo saltar a esa posición."
         }
     }
 

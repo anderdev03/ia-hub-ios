@@ -31,20 +31,24 @@ final class ReaderSyncCoordinator {
         ready = true
     }
 
-    func pushCurrent(force: Bool) async -> Outcome {
+    func pushCurrent(force: Bool, override: Bool = false) async -> Outcome {
         guard sync.isConfigured, let reader = handle.reader else { return .unavailable }
         if !force, let progress = reader.currentProgress, !sync.shouldPush(progress: progress, force: false) {
             return .throttled
         }
         guard let payload = await reader.currentPushPayload() else { return .unavailable }
-        return await push(payload, reader: reader, force: force)
+        return await push(payload, reader: reader, force: force, override: override)
     }
 
-    func push(_ payload: EPUBReaderController.PushPayload, reader: EPUBReaderController, force: Bool) async -> Outcome {
+    func push(_ payload: EPUBReaderController.PushPayload, reader: EPUBReaderController, force: Bool, override: Bool = false) async -> Outcome {
         guard sync.isConfigured, !running else { return .unavailable }
         guard sync.shouldPush(progress: payload.percentage, force: force) else { return .throttled }
         running = true
         defer { running = false }
+        if override {
+            let sent = await sync.push(book: book, file: file, progress: payload.progress, percentage: payload.percentage)
+            return sent ? .pushed(PercentFormat.text(payload.percentage)) : .failed(sync.lastPush ?? "No se pudo enviar el progreso.")
+        }
         switch await sync.remoteResult(for: book, file: file) {
         case .failed:
             return .failed(sync.lastCheck ?? "No se pudo consultar el servidor.")
