@@ -3,7 +3,7 @@ import XCTest
 
 final class HubLoginTests: XCTestCase {
     func testAddsGmailWhenThereIsNoAt() {
-        XCTAssertEqual(HubLogin.email("  Ana "), "ana@gmail.com")
+        XCTAssertEqual(HubLogin.email("  Zen "), "zen@gmail.com")
     }
 
     func testKeepsFullEmail() {
@@ -15,7 +15,7 @@ final class HubLoginTests: XCTestCase {
     }
 
     func testPromptUsesFirstNameLowercased() {
-        XCTAssertEqual(HubLogin.promptUser(name: "Ana Pérez", email: "x@y.z"), "ana@ia-hub")
+        XCTAssertEqual(HubLogin.promptUser(name: "Zen Prueba", email: "x@y.z"), "zen@ia-hub")
     }
 
     func testPromptFallsBackToEmailLocalPart() {
