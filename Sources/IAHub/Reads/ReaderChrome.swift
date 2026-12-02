@@ -15,6 +15,8 @@ final class ReaderChromeModel: ObservableObject {
     let title: String
     var onClose: () -> Void = {}
     var onSettings: () -> Void = {}
+    var onSync: () -> Void = {}
+    @Published var canSync = false
     var onSeek: (Double) -> Void = { _ in }
 
     init(title: String, progress: Double) {
@@ -49,6 +51,9 @@ struct ReaderTopBar: View {
                 .padding(.vertical, 9)
                 .glassCapsule()
             Spacer(minLength: 0)
+            if model.canSync {
+                button("arrow.triangle.2.circlepath", label: "Sincronizar ahora") { model.onSync() }
+            }
             button("textformat.size", label: "Ajustes de lectura") { model.onSettings() }
         }
         .padding(.horizontal, 16)

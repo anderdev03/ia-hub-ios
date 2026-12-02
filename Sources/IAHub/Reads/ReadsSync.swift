@@ -19,6 +19,7 @@ final class ReadsSync: ObservableObject {
     @Published private(set) var credentials: KOSyncCredentials?
     @Published private(set) var status: String?
     @Published private(set) var testing = false
+    @Published private(set) var lastCheck: String?
 
     init() {
         let defaults = UserDefaults.standard
@@ -95,8 +96,26 @@ final class ReadsSync: ObservableObject {
     }
 
     func remoteProgress(for book: Book, file: URL) async -> RemoteProgress? {
-        guard let client = client(), let document = documentID(for: book, file: file) else { return nil }
-        return try? await client.fetchProgress(document: document)
+        guard let client = client(), let document = documentID(for: book, file: file) else {
+            lastCheck = "Sin cuenta configurada."
+            return nil
+        }
+        let short = String(document.prefix(8))
+        do {
+            guard let remote = try await client.fetchProgress(document: document) else {
+                lastCheck = "El servidor no tiene este libro (id \(short)…). Si KOReader usa otro método o el archivo es distinto, no coincidirá."
+                return nil
+            }
+            let percent = Int((remote.percentage * 100).rounded(.down))
+            let device = remote.device.isEmpty ? "otro dispositivo" : remote.device
+            lastCheck = "Servidor: \(percent) % desde \(device) (id \(short)…)."
+            return remote
+        } catch KOSyncError.unauthorized {
+            lastCheck = "El servidor rechazó el usuario o la contraseña."
+        } catch {
+            lastCheck = "No se pudo consultar el servidor."
+        }
+        return nil
     }
 
     private func client() -> KOSyncClient? {

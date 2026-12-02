@@ -220,6 +220,11 @@ struct ReadsSettingsSheet: View {
                     .buttonStyle(.plain)
                 }
             }
+            if let last = sync.lastCheck {
+                Text("Última consulta: \(last)")
+                    .hubFont(\.footnote)
+                    .foregroundStyle(Palette.textSecondary)
+            }
             if let status = sync.status {
                 Text(status)
                     .hubFont(\.footnote)

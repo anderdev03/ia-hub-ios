@@ -46,6 +46,7 @@ struct ReaderScreen: View {
     @State private var showSettings = false
     @State private var offering = false
     @State private var remote: RemoteProgress?
+    @State private var syncNote: String?
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
 
@@ -82,6 +83,8 @@ struct ReaderScreen: View {
         .task {
             model.onClose = onClose
             model.onSettings = { showSettings = true }
+            model.onSync = { Task { await checkRemote(manual: true) } }
+            model.canSync = sync.isConfigured
             await open()
         }
         .task(id: opened != nil) { await checkRemote() }
@@ -90,6 +93,11 @@ struct ReaderScreen: View {
             Button("Seguir aquí", role: .cancel) {}
         } message: {
             Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent) %. ¿Quieres ir ahí?")
+        }
+        .alert("Sincronización", isPresented: Binding(get: { syncNote != nil }, set: { if !$0 { syncNote = nil } })) {
+            Button("Vale", role: .cancel) {}
+        } message: {
+            Text(syncNote ?? "")
         }
         .onDisappear { library.flush() }
         .sheet(isPresented: $showSettings) {
@@ -112,14 +120,18 @@ struct ReaderScreen: View {
         Int(((remote?.percentage ?? 0) * 100).rounded(.down))
     }
 
-    private func checkRemote() async {
-        guard opened != nil, !checkedRemote, sync.isConfigured else { return }
+    private func checkRemote(manual: Bool = false) async {
+        guard opened != nil, sync.isConfigured, manual || !checkedRemote else { return }
         checkedRemote = true
         let fetched = await sync.remoteProgress(for: book, file: library.fileURL(for: book))
         let local = library.state.book(id: book.id)?.progress ?? 0
         if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
             remote = fetched
             offering = true
+        } else if manual {
+            syncNote = fetched == nil
+                ? (sync.lastCheck ?? "No hay progreso en el servidor.")
+                : "No hay nada más avanzado en el servidor. \(sync.lastCheck ?? "")"
         }
     }
 
