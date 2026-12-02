@@ -17,11 +17,26 @@ struct SearchHit: Identifiable {
     let after: String
 }
 
+struct BookmarkRow: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+}
+
+enum ReaderListTab: Hashable {
+    case toc
+    case bookmarks
+}
+
 @MainActor
 final class ReaderTocModel: ObservableObject {
     @Published var items: [TocItem] = []
     @Published var loading = true
+    @Published var tab: ReaderListTab = .toc
+    @Published var bookmarks: [BookmarkRow] = []
     var onSelect: (Int) -> Void = { _ in }
+    var onSelectBookmark: (String) -> Void = { _ in }
+    var onDeleteBookmark: (String) -> Void = { _ in }
 }
 
 @MainActor
@@ -39,43 +54,103 @@ struct ReaderTocContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Índice")
-                .hubFont(\.headline, design: .serif, italic: true)
-                .foregroundStyle(Palette.sage)
-            if model.loading {
-                Text("Cargando…")
-                    .hubFont(\.subhead)
-                    .foregroundStyle(Palette.textSecondary)
-            } else if model.items.isEmpty {
-                Text("Este libro no tiene índice.")
-                    .hubFont(\.subhead)
-                    .foregroundStyle(Palette.textSecondary)
+            SoftSegmented(
+                options: [(key: ReaderListTab.toc, label: "Índice"), (key: ReaderListTab.bookmarks, label: "Marcadores")],
+                selection: $model.tab
+            )
+            if model.tab == .toc {
+                tocList
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(model.items) { item in
+                bookmarkList
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var tocList: some View {
+        if model.loading {
+            note("Cargando…")
+        } else if model.items.isEmpty {
+            note("Este libro no tiene índice.")
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.items) { item in
+                        Button {
+                            Haptics.selection()
+                            model.onSelect(item.id)
+                        } label: {
+                            Text(item.title)
+                                .hubFont(\.subhead, weight: item.level == 0 ? .semibold : .regular)
+                                .foregroundStyle(item.level == 0 ? Palette.textPrimary : Palette.textSecondary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .padding(.leading, CGFloat(min(item.level, 3)) * 16)
+                                .padding(.vertical, 9)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Hairline()
+                    }
+                }
+            }
+            .frame(maxHeight: 340)
+        }
+    }
+
+    @ViewBuilder
+    private var bookmarkList: some View {
+        if model.bookmarks.isEmpty {
+            note("Aún no hay marcadores. Pulsa el icono de marcador de la barra de abajo.")
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.bookmarks) { row in
+                        HStack(spacing: 8) {
                             Button {
                                 Haptics.selection()
-                                model.onSelect(item.id)
+                                model.onSelectBookmark(row.id)
                             } label: {
-                                Text(item.title)
-                                    .hubFont(\.subhead, weight: item.level == 0 ? .semibold : .regular)
-                                    .foregroundStyle(item.level == 0 ? Palette.textPrimary : Palette.textSecondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                    .padding(.leading, CGFloat(min(item.level, 3)) * 16)
-                                    .padding(.vertical, 9)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.title)
+                                        .hubFont(\.subhead)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                    Text(row.detail)
+                                        .hubFont(\.caption2, digits: true)
+                                        .foregroundStyle(Palette.textTertiary)
+                                }
+                                .padding(.vertical, 9)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Button {
+                                Haptics.tap()
+                                model.onDeleteBookmark(row.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .hubFont(\.caption, weight: .light)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .frame(width: 32, height: 32)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            Hairline()
+                            .accessibilityLabel("Borrar marcador")
                         }
+                        Hairline()
                     }
                 }
-                .frame(maxHeight: 340)
             }
+            .frame(maxHeight: 340)
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .hubFont(\.subhead)
+            .foregroundStyle(Palette.textSecondary)
     }
 }
 

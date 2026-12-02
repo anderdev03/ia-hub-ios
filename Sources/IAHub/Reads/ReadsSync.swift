@@ -195,7 +195,7 @@ final class ReadsSync: ObservableObject {
         return false
     }
 
-    private func client() -> KOSyncClient? {
+    func client() -> KOSyncClient? {
         guard let credentials else { return nil }
         return try? KOSyncClient(server: server, credentials: credentials)
     }

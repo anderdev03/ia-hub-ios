@@ -183,6 +183,70 @@ public struct KOSyncClient: Sendable {
         }
     }
 
+    public struct BookmarkPage: Equatable, Sendable {
+        public var items: [RemoteBookmark]
+        public var until: Int
+        public var more: Bool
+    }
+
+    public func fetchBookmarks(document: String, since: Int, limit: Int = 100) async throws -> BookmarkPage {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        let (data, status) = try await perform(path: "/api/v1/bookmarks/\(encoded)?since=\(since)&limit=\(min(max(limit, 1), 100))")
+        switch status {
+        case 200: return KOSyncClient.decodeBookmarks(data, since: since)
+        case 404: return BookmarkPage(items: [], until: since, more: false)
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    public func pushBookmarks(document: String, items: [Bookmark]) async throws {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        var index = 0
+        while index < items.count {
+            let batch = Array(items[index..<min(index + 50, items.count)])
+            index += 50
+            let payload: [[String: Any]] = batch.map { bookmark in
+                if bookmark.deleted { return ["id": bookmark.id, "deleted": 1] }
+                var row: [String: Any] = [
+                    "id": bookmark.id,
+                    "xpath": bookmark.xpath,
+                    "percentage": (min(max(bookmark.percentage, 0), 1) * 10000).rounded() / 10000,
+                    "summary": String(bookmark.summary.prefix(160)),
+                ]
+                if !bookmark.name.isEmpty { row["name"] = bookmark.name }
+                return row
+            }
+            guard let body = try? JSONSerialization.data(withJSONObject: ["items": payload]) else { throw KOSyncError.invalidResponse }
+            let (_, status) = try await perform(path: "/api/v1/bookmarks/\(encoded)", method: "PUT", body: body)
+            switch status {
+            case 200, 202: continue
+            case 401: throw KOSyncError.unauthorized
+            default: throw KOSyncError.server(status)
+            }
+        }
+    }
+
+    public static func decodeBookmarks(_ data: Data, since: Int) -> BookmarkPage {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return BookmarkPage(items: [], until: since, more: false)
+        }
+        let rows = (object["items"] as? [[String: Any]]) ?? []
+        let items: [RemoteBookmark] = rows.compactMap { row in
+            guard let id = row["id"] as? String, let xpath = row["xpath"] as? String else { return nil }
+            return RemoteBookmark(
+                id: id,
+                xpath: xpath,
+                percentage: number(row["percentage"]) ?? 0,
+                summary: row["summary"] as? String ?? "",
+                name: row["name"] as? String ?? "",
+                deleted: (number(row["deleted"]) ?? 0) != 0
+            )
+        }
+        let until = number(object["until"]).map { Int($0) } ?? since
+        return BookmarkPage(items: items, until: until, more: (object["more"] as? Bool) ?? false)
+    }
+
     public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
         let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
         switch status {

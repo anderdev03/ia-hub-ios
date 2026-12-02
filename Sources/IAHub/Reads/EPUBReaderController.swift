@@ -109,6 +109,7 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     struct PushPayload {
         let progress: String
         let percentage: Double
+        let summary: String
     }
 
     private var cachedChapter: (index: Int, chapter: ChapterIndex)?
@@ -131,15 +132,17 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         else { return nil }
         let fraction = current.locations.progression ?? 0
         var pointer: XPointer?
+        var summary = ""
         if let first = await navigator.firstVisibleElementLocator(), let highlight = first.text.highlight {
             pointer = chapter.pointer(forSnippet: highlight, near: fraction, fragment: index + 1)
+            summary = String(highlight.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(90))
         }
         if pointer == nil {
             pointer = chapter.pointer(forFraction: fraction, fragment: index + 1)
         }
         guard let pointer else { return nil }
         let percentage = current.locations.totalProgression ?? fraction
-        return PushPayload(progress: pointer.description, percentage: percentage)
+        return PushPayload(progress: pointer.description, percentage: percentage, summary: summary)
     }
 
     func resolve(progress: String, percentage: Double) async -> Locator? {

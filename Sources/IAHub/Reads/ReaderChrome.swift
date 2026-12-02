@@ -16,6 +16,7 @@ enum ReaderPanel {
 final class ReaderChromeModel: ObservableObject {
     @Published var visible = false
     @Published var panel: ReaderPanel?
+    @Published var toast: String?
     @Published private(set) var chapter = ""
     @Published private(set) var progress = 0.0
     @Published private(set) var position: Int?
@@ -31,6 +32,7 @@ final class ReaderChromeModel: ObservableObject {
     var onSync: () -> Void = {}
     var onBookTap: () -> Void = {}
     var onToc: () -> Void = {}
+    var onBookmark: () -> Void = {}
     var onSearch: () -> Void = {}
     @Published var canSync = false
     var onSeek: (Double) -> Void = { _ in }
@@ -101,6 +103,12 @@ struct ReaderBottomBar: View {
 
     var body: some View {
         VStack(spacing: 6) {
+            if let toast = model.toast {
+                Text(toast)
+                    .hubFont(\.caption, weight: .semibold)
+                    .foregroundStyle(Palette.sage)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 10) {
                 Button {
                     model.onToc()
@@ -114,6 +122,16 @@ struct ReaderBottomBar: View {
                 .buttonStyle(.plain)
                 Spacer(minLength: 6)
                 Text(pageText).monospacedDigit().lineLimit(1)
+                Button {
+                    model.onBookmark()
+                } label: {
+                    Image(systemName: "bookmark")
+                        .hubFont(\.subhead, weight: .light)
+                        .frame(width: 32, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Marcar esta página")
             }
             .hubFont(\.caption)
             .foregroundStyle(Palette.textSecondary)

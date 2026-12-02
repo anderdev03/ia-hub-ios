@@ -49,6 +49,7 @@ struct ReaderScreen: View {
     @ObservedObject var library: ReadsLibrary
     @ObservedObject var prefs: ReaderPrefs
     @ObservedObject var sync: ReadsSync
+    @ObservedObject var bookmarks: ReadsBookmarks
     let onClose: () -> Void
 
     @StateObject private var model: ReaderChromeModel
@@ -64,11 +65,12 @@ struct ReaderScreen: View {
     @State private var coordinator: ReaderSyncCoordinator?
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.prefs = prefs
         self.sync = sync
+        self.bookmarks = bookmarks
         self.onClose = onClose
         _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
     }
@@ -106,6 +108,19 @@ struct ReaderScreen: View {
             }
             model.onSync = { openSync() }
             model.onToc = { openToc() }
+            model.onBookmark = { Task { await toggleBookmark() } }
+            tocModel.onSelectBookmark = { id in
+                guard let target = bookmarks.items(for: book.id).first(where: { $0.id == id }) else { return }
+                Task {
+                    _ = await handle.reader?.go(toRemote: target.xpath, percentage: target.percentage)
+                    model.panel = nil
+                }
+            }
+            tocModel.onDeleteBookmark = { id in
+                bookmarks.remove(bookID: book.id, id: id)
+                refreshBookmarkRows()
+                Task { _ = await bookmarks.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+            }
             model.onSearch = { openSearch() }
             tocModel.onSelect = { id in
                 Task {
@@ -170,6 +185,10 @@ struct ReaderScreen: View {
         checkedRemote = true
         let sessionCoordinator = makeCoordinator()
         defer { sessionCoordinator.markReady() }
+        Task {
+            _ = await bookmarks.sync(book: book, file: library.fileURL(for: book), sync: sync)
+            refreshBookmarkRows()
+        }
         let result = await sync.remoteResult(for: book, file: library.fileURL(for: book))
         for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
             try? await Task.sleep(nanoseconds: 100_000_000)
@@ -189,7 +208,30 @@ struct ReaderScreen: View {
         }
     }
 
+    private func refreshBookmarkRows() {
+        tocModel.bookmarks = bookmarks.items(for: book.id).map { item in
+            BookmarkRow(
+                id: item.id,
+                title: item.name.isEmpty ? (item.summary.isEmpty ? "Marcador" : item.summary) : item.name,
+                detail: PercentFormat.text(item.percentage)
+            )
+        }
+    }
+
+    private func toggleBookmark() async {
+        guard let payload = await handle.reader?.currentPushPayload() else { return }
+        let added = bookmarks.toggle(bookID: book.id, xpath: payload.progress, percentage: payload.percentage, summary: payload.summary)
+        model.toast = added ? "Marcador añadido" : "Marcador quitado"
+        refreshBookmarkRows()
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            model.toast = nil
+        }
+        _ = await bookmarks.sync(book: book, file: library.fileURL(for: book), sync: sync)
+    }
+
     private func openToc() {
+        refreshBookmarkRows()
         model.visible = false
         model.panel = .toc
         tocModel.loading = true

@@ -306,6 +306,70 @@ final class KOSyncTests: XCTestCase {
         XCTAssertTrue(BookMatcher.candidates(title: "Otro libro", author: "", fileName: "otro.epub", in: docs).isEmpty)
     }
 
+    func testSHA256Vectors() {
+        XCTAssertEqual(SHA256.hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        XCTAssertEqual(SHA256.hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        XCTAssertEqual(
+            SHA256.hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        )
+        XCTAssertEqual(SHA256.hex(String(repeating: "a", count: 1000)), "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3")
+    }
+
+    func testBookmarkIDIsFirst16HexOfSHA256() {
+        XCTAssertEqual(Bookmark.makeID(xpath: "abc"), "ba7816bf8f01cfea")
+    }
+
+    func testBookmarkToggleMergeAndPending() {
+        var set = BookmarkSet()
+        let xpath = "/body/DocFragment[3]/body/p[12]/text().0"
+        XCTAssertTrue(set.toggle(xpath: xpath, percentage: 0.35, summary: "Era el mejor"))
+        XCTAssertTrue(set.contains(xpath: xpath))
+        XCTAssertEqual(set.pending.count, 1)
+        set.markPushed(set.pending.map(\.id))
+        XCTAssertTrue(set.pending.isEmpty)
+        XCTAssertFalse(set.toggle(xpath: xpath, percentage: 0.35, summary: ""))
+        XCTAssertFalse(set.contains(xpath: xpath))
+        XCTAssertEqual(set.pending.first?.deleted, true)
+        XCTAssertTrue(set.toggle(xpath: xpath, percentage: 0.35, summary: "otra vez"))
+        XCTAssertEqual(set.active.first?.summary, "otra vez")
+
+        var other = BookmarkSet()
+        other.merge([
+            RemoteBookmark(id: "a1", xpath: "/body/DocFragment[1]/body/p", percentage: 0.1, summary: "uno", name: "", deleted: false),
+            RemoteBookmark(id: "a2", xpath: "/body/DocFragment[2]/body/p", percentage: 0.2, summary: "dos", name: "", deleted: true),
+        ])
+        XCTAssertEqual(other.active.map(\.id), ["a1"])
+        other.remove(id: "a1")
+        other.merge([RemoteBookmark(id: "a1", xpath: "/x", percentage: 0.9, summary: "x", name: "", deleted: false)])
+        XCTAssertTrue(other.active.isEmpty)
+    }
+
+    func testDecodeBookmarksAndPush() async throws {
+        let body = Data(#"{"document":"abc","until":1796217408,"more":true,"items":[{"id":"9f86d081884c7d65","xpath":"/body/DocFragment[3]/body/p[12]/text().0","percentage":0.35,"summary":"It was","name":"","deleted":0,"updated_at":1796217000},{"id":"dead","deleted":1,"xpath":"/x","percentage":0.1}]}"#.utf8)
+        let page = KOSyncClient.decodeBookmarks(body, since: 0)
+        XCTAssertEqual(page.items.count, 2)
+        XCTAssertEqual(page.until, 1796217408)
+        XCTAssertTrue(page.more)
+        XCTAssertTrue(page.items[1].deleted)
+
+        let transport = MockTransport()
+        let bookmarks = [
+            Bookmark(id: "a1", xpath: "/body/DocFragment[1]/body/p", percentage: 0.1234567, summary: "uno"),
+            Bookmark(id: "a2", xpath: "/x", percentage: 0.2, summary: "dos", deleted: true),
+        ]
+        try await client(transport).pushBookmarks(document: "abc", items: bookmarks)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/api/v1/bookmarks/abc")
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let items = try XCTUnwrap(object["items"] as? [[String: Any]])
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0]["percentage"] as? Double, 0.1235)
+        XCTAssertEqual(items[1]["deleted"] as? Int, 1)
+        XCTAssertNil(items[1]["xpath"])
+    }
+
     func testDecision() {
         let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
         XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))
