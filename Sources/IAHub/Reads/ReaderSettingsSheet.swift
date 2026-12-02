@@ -130,9 +130,13 @@ struct ReaderSettingsForm: View {
 }
 
 struct ReadsSettingsSheet: View {
+    @ObservedObject var sync: ReadsSync
+    @State private var password = ""
+
     var body: some View {
         SheetContainer(title: "Ajustes") {
             VStack(alignment: .leading, spacing: 26) {
+                syncSection
                 VStack(alignment: .leading, spacing: 10) {
                     CaptionLabel(text: "Biblioteca")
                     Text("Copia tus EPUB a la carpeta Reads de esta app en Archivos y tira hacia abajo en el inicio para actualizar.")
@@ -152,6 +156,76 @@ struct ReadsSettingsSheet: View {
             }
         }
         .sheetSurface()
+    }
+
+    private var syncSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            CaptionLabel(text: "Sincronización con KOReader")
+            Text("Usa el mismo servidor, usuario y contraseña que el Progress sync de KOReader.")
+                .hubFont(\.footnote)
+                .foregroundStyle(Palette.textSecondary)
+            FieldRow(symbol: "server.rack") {
+                TextField("Servidor", text: $sync.server)
+                    .hubFont(\.callout)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .underlined()
+            }
+            FieldRow(symbol: "person") {
+                TextField("Usuario", text: $sync.username)
+                    .hubFont(\.callout)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .underlined()
+            }
+            FieldRow(symbol: "key") {
+                SecureField(sync.credentials == nil ? "Contraseña" : "Contraseña (guardada)", text: $password)
+                    .hubFont(\.callout)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .underlined()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Identificar el libro por")
+                    .hubFont(\.caption)
+                    .foregroundStyle(Palette.textTertiary)
+                SoftSegmented(
+                    options: [(key: DocumentMatching.binary, label: "Contenido"), (key: DocumentMatching.filename, label: "Nombre de archivo")],
+                    selection: $sync.matching
+                )
+            }
+            HStack(spacing: 18) {
+                Button {
+                    Task {
+                        await sync.test(password: password)
+                        if sync.credentials != nil { password = "" }
+                    }
+                } label: {
+                    Text(sync.testing ? "Probando…" : "Guardar y probar")
+                        .hubFont(\.subhead, weight: .semibold)
+                        .foregroundStyle(Palette.accent)
+                }
+                .buttonStyle(.plain)
+                .disabled(sync.testing)
+                if sync.credentials != nil {
+                    Button {
+                        sync.signOut()
+                        password = ""
+                    } label: {
+                        Text("Quitar cuenta")
+                            .hubFont(\.subhead)
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if let status = sync.status {
+                Text(status)
+                    .hubFont(\.footnote)
+                    .foregroundStyle(status.hasPrefix("Conexión correcta") ? Palette.sage : Palette.rose)
+            }
+        }
     }
 }
 #endif

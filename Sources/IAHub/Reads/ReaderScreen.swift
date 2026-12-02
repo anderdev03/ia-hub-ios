@@ -3,11 +3,16 @@ import SwiftUI
 import HubDesign
 import ReadsKit
 
+final class ReaderHandle {
+    weak var reader: EPUBReaderController?
+}
+
 struct ReaderControllerView: UIViewControllerRepresentable {
     let opened: OpenedBook
     let initialLocator: String?
     let settings: ReaderSettings
     let model: ReaderChromeModel
+    let handle: ReaderHandle
     let onPosition: (ReaderPosition) -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
@@ -16,6 +21,7 @@ struct ReaderControllerView: UIViewControllerRepresentable {
         }
         reader.onPosition = onPosition
         reader.onTap = { model.visible.toggle() }
+        handle.reader = reader
         model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
         return ReaderContainerController(reader: reader, model: model)
     }
@@ -31,17 +37,23 @@ struct ReaderScreen: View {
     let book: Book
     @ObservedObject var library: ReadsLibrary
     @ObservedObject var prefs: ReaderPrefs
+    @ObservedObject var sync: ReadsSync
     let onClose: () -> Void
 
     @StateObject private var model: ReaderChromeModel
     @State private var opened: OpenedBook?
     @State private var failed = false
     @State private var showSettings = false
+    @State private var offering = false
+    @State private var remote: RemoteProgress?
+    @State private var checkedRemote = false
+    @State private var handle = ReaderHandle()
 
-    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.prefs = prefs
+        self.sync = sync
         self.onClose = onClose
         _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
     }
@@ -57,6 +69,7 @@ struct ReaderScreen: View {
                     initialLocator: library.state.book(id: book.id)?.locator,
                     settings: prefs.value,
                     model: model,
+                    handle: handle,
                     onPosition: handlePosition
                 )
                 .ignoresSafeArea()
@@ -70,6 +83,13 @@ struct ReaderScreen: View {
             model.onClose = onClose
             model.onSettings = { showSettings = true }
             await open()
+        }
+        .task(id: opened != nil) { await checkRemote() }
+        .alert("Progreso en otro dispositivo", isPresented: $offering) {
+            Button("Ir al \(remotePercent) %") { goToRemote() }
+            Button("Seguir aquí", role: .cancel) {}
+        } message: {
+            Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent) %. ¿Quieres ir ahí?")
         }
         .onDisappear { library.flush() }
         .sheet(isPresented: $showSettings) {
@@ -86,6 +106,27 @@ struct ReaderScreen: View {
         } catch {
             failed = true
         }
+    }
+
+    private var remotePercent: Int {
+        Int(((remote?.percentage ?? 0) * 100).rounded(.down))
+    }
+
+    private func checkRemote() async {
+        guard opened != nil, !checkedRemote, sync.isConfigured else { return }
+        checkedRemote = true
+        let fetched = await sync.remoteProgress(for: book, file: library.fileURL(for: book))
+        let local = library.state.book(id: book.id)?.progress ?? 0
+        if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
+            remote = fetched
+            offering = true
+        }
+    }
+
+    private func goToRemote() {
+        guard let target = remote else { return }
+        let reader = handle.reader
+        Task { _ = await reader?.go(toRemote: target.progress, percentage: target.percentage) }
     }
 
     private func handlePosition(_ value: ReaderPosition) {

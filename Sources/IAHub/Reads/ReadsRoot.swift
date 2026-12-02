@@ -8,18 +8,19 @@ struct ReadsRoot: View {
 
     @StateObject private var library = ReadsLibrary()
     @StateObject private var prefs = ReaderPrefs()
+    @StateObject private var sync = ReadsSync()
     @State private var reading: Book?
     @AppStorage(FontSizeSetting.key) private var fontSize = FontSizeSetting.normal
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     var body: some View {
-        ReadsHomeView(library: library, onOpen: { reading = $0 }, onClose: onClose)
+        ReadsHomeView(library: library, sync: sync, onOpen: { reading = $0 }, onClose: onClose)
             .foregroundStyle(Palette.textPrimary)
             .tint(Palette.accent)
             .hubFontScale(fontSize)
             .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
             .fullScreenCover(item: $reading) { book in
-                ReaderScreen(book: book, library: library, prefs: prefs) {
+                ReaderScreen(book: book, library: library, prefs: prefs, sync: sync) {
                     library.flush()
                     reading = nil
                 }

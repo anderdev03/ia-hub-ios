@@ -88,6 +88,39 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         }
     }
 
+    func go(toRemote progress: String, percentage: Double) async -> Bool {
+        var target: Locator?
+        if let pointer = XPointer(parsing: progress) {
+            let order = publication.readingOrder
+            let index = pointer.fragment - 1
+            if order.indices.contains(index),
+               let data = await chapterData(order[index]),
+               let chapter = ChapterIndex(xhtml: data),
+               let fraction = chapter.fraction(for: pointer),
+               let base = await publication.locate(order[index])
+            {
+                let candidate = base.copy(locations: { $0.progression = fraction })
+                let resolved = await publication.locate(candidate) ?? candidate
+                if let total = resolved.locations.totalProgression {
+                    if SyncDecision.isPlausible(estimated: total, remote: percentage) { target = candidate }
+                } else {
+                    target = candidate
+                }
+            }
+        }
+        if target == nil {
+            target = await publication.locate(progression: min(max(percentage, 0), 1))
+        }
+        guard let target else { return false }
+        return await navigator.go(to: target)
+    }
+
+    private func chapterData(_ link: Link) async -> Data? {
+        guard let resource = publication.get(link) else { return nil }
+        if case .success(let data) = await resource.read(range: nil) { return data }
+        return nil
+    }
+
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
         let json = try? locator.jsonString()
         onPosition?(
