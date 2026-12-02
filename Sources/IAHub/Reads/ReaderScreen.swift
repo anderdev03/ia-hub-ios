@@ -25,6 +25,11 @@ struct ReaderControllerView: UIViewControllerRepresentable {
         }
         reader.onPosition = onPosition
         reader.onTap = { model.onBookTap() }
+        reader.onNote = { text in
+            model.note = text
+            model.visible = false
+            model.panel = .note
+        }
         handle.reader = reader
         model.onSeek = { [weak reader] value in reader?.seek(toProgression: value) }
         return ReaderContainerController(

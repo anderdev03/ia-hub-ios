@@ -42,6 +42,12 @@ public enum ReaderFont: String, Codable, CaseIterable, Sendable {
     case serif
     case sans
     case dyslexic
+    case iowan
+    case palatino
+    case georgia
+    case charter
+    case avenir
+    case helvetica
 
     public var label: String {
         switch self {
@@ -49,6 +55,24 @@ public enum ReaderFont: String, Codable, CaseIterable, Sendable {
         case .serif: return "Serif"
         case .sans: return "Sans"
         case .dyslexic: return "Legible"
+        case .iowan: return "Iowan"
+        case .palatino: return "Palatino"
+        case .georgia: return "Georgia"
+        case .charter: return "Charter"
+        case .avenir: return "Avenir"
+        case .helvetica: return "Helvética"
+        }
+    }
+
+    public var systemName: String? {
+        switch self {
+        case .iowan: return "Iowan Old Style"
+        case .palatino: return "Palatino"
+        case .georgia: return "Georgia"
+        case .charter: return "Charter"
+        case .avenir: return "Avenir Next"
+        case .helvetica: return "Helvetica Neue"
+        default: return nil
         }
     }
 }
@@ -74,16 +98,19 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var lineHeight: Double = 1.4
     public var margins: Double = 1.0
     public var scroll: Bool = false
+    public var fontWeight: Double = 1.0
+    public var twoColumns: Bool = true
     public var imageMode: ReaderImageMode = .darken
 
     public static let fontScaleRange = 0.7...2.4
     public static let lineHeightRange = 1.0...2.0
     public static let marginsRange = 0.0...3.0
+    public static let fontWeightRange = 0.6...1.8
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case theme, font, fontScale, lineHeight, margins, scroll, imageMode
+        case theme, font, fontScale, lineHeight, margins, scroll, imageMode, fontWeight, twoColumns
     }
 
     public init(from decoder: Decoder) throws {
@@ -96,6 +123,8 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         margins = (try? values.decodeIfPresent(Double.self, forKey: .margins)) ?? margins
         scroll = (try? values.decodeIfPresent(Bool.self, forKey: .scroll)) ?? scroll
         imageMode = (try? values.decodeIfPresent(ReaderImageMode.self, forKey: .imageMode)) ?? imageMode
+        fontWeight = (try? values.decodeIfPresent(Double.self, forKey: .fontWeight)) ?? fontWeight
+        twoColumns = (try? values.decodeIfPresent(Bool.self, forKey: .twoColumns)) ?? twoColumns
     }
 
     public mutating func stepFont(_ direction: Int) {
@@ -104,6 +133,10 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
 
     public mutating func stepLineHeight(_ direction: Int) {
         lineHeight = ReaderSettings.step(lineHeight, direction, 0.1, ReaderSettings.lineHeightRange)
+    }
+
+    public mutating func stepFontWeight(_ direction: Int) {
+        fontWeight = ReaderSettings.step(fontWeight, direction, 0.1, ReaderSettings.fontWeightRange)
     }
 
     public mutating func stepMargins(_ direction: Int) {

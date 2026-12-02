@@ -10,6 +10,7 @@ enum ReaderPanel {
     case sync
     case toc
     case search
+    case note
 }
 
 @MainActor
@@ -17,6 +18,7 @@ final class ReaderChromeModel: ObservableObject {
     @Published var visible = false
     @Published var panel: ReaderPanel?
     @Published var toast: String?
+    @Published var note = ""
     @Published private(set) var chapter = ""
     @Published private(set) var progress = 0.0
     @Published private(set) var position: Int?
@@ -209,6 +211,8 @@ struct ReaderPanelView: View {
             ReaderTocContent(model: tocModel)
         case .search?:
             ReaderSearchContent(model: searchModel)
+        case .note?:
+            ReaderNoteContent(text: model.note)
         case nil:
             EmptyView()
         }

@@ -21,6 +21,7 @@ struct ReaderPosition {
 final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     var onPosition: ((ReaderPosition) -> Void)?
     var onTap: (() -> Void)?
+    var onNote: ((String) -> Void)?
     private(set) var totalPositions = 0
     private var chapterPositions: ChapterPositions?
     private var tocLinks = [Int: Link]()
@@ -290,6 +291,29 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         return await navigator.go(to: locator)
     }
 
+    func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: Link, content: String, referrer: String?) -> Bool {
+        let text = EPUBReaderController.plainText(fromHTML: content)
+        guard !text.isEmpty, onNote != nil else { return true }
+        onNote?(text)
+        return false
+    }
+
+    private static func plainText(fromHTML html: String) -> String {
+        if let data = html.data(using: .utf8),
+           let attributed = try? NSAttributedString(
+               data: data,
+               options: [
+                   .documentType: NSAttributedString.DocumentType.html,
+                   .characterEncoding: String.Encoding.utf8.rawValue,
+               ],
+               documentAttributes: nil
+           ) {
+            return attributed.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return html.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
 
     func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
@@ -380,6 +404,7 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         case .serif: family = .serif
         case .sans: family = .sansSerif
         case .dyslexic: family = .accessibleDfA
+        default: family = settings.font.systemName.map { FontFamily(rawValue: $0) }
         }
         let theme: ReadiumNavigator.Theme
         switch settings.theme {
@@ -394,9 +419,10 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         }
         return EPUBPreferences(
             backgroundColor: Color(rawValue: Int(settings.theme.background)),
-            columnCount: .one,
+            columnCount: settings.twoColumns ? .auto : .one,
             fontFamily: family,
             fontSize: settings.fontScale,
+            fontWeight: abs(settings.fontWeight - 1.0) < 0.001 ? nil : settings.fontWeight,
             imageFilter: imageFilter,
             lineHeight: settings.lineHeight,
             pageMargins: settings.margins,

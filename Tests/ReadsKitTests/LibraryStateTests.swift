@@ -131,6 +131,22 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertNil(chapters.positionsLeft(inChapter: 7, at: 1))
     }
 
+    func testFontsWeightAndColumns() {
+        XCTAssertEqual(ReaderFont.iowan.systemName, "Iowan Old Style")
+        XCTAssertNil(ReaderFont.serif.systemName)
+        var settings = ReaderSettings()
+        XCTAssertEqual(settings.fontWeight, 1.0)
+        XCTAssertTrue(settings.twoColumns)
+        settings.stepFontWeight(1)
+        XCTAssertEqual(settings.fontWeight, 1.1)
+        for _ in 0..<30 { settings.stepFontWeight(-1) }
+        XCTAssertEqual(settings.fontWeight, 0.6)
+        let decoded = ReaderSettings.decode(#"{"font":"georgia","fontWeight":1.3,"twoColumns":false}"#)
+        XCTAssertEqual(decoded.font, .georgia)
+        XCTAssertEqual(decoded.fontWeight, 1.3)
+        XCTAssertFalse(decoded.twoColumns)
+    }
+
     func testReaderSettings() {
         var settings = ReaderSettings()
         settings.stepFont(1)

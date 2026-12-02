@@ -154,6 +154,25 @@ struct ReaderTocContent: View {
     }
 }
 
+struct ReaderNoteContent: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nota")
+                .hubFont(\.headline, design: .serif, italic: true)
+                .foregroundStyle(Palette.sage)
+            ScrollView {
+                Text(text)
+                    .hubFont(\.subhead)
+                    .foregroundStyle(Palette.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 260)
+        }
+    }
+}
+
 struct ReaderSearchContent: View {
     @ObservedObject var model: ReaderSearchModel
     @FocusState private var focused: Bool

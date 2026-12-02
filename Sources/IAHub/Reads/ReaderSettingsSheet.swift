@@ -10,32 +10,40 @@ struct ReaderSettingsForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             themes
-            SoftSegmented(
-                options: ReaderFont.allCases.map { (key: $0, label: $0.label) },
-                selection: $prefs.value.font
-            )
-            HStack(alignment: .top, spacing: 10) {
-                stepperCell(
-                    "Tamaño",
-                    value: "\(prefs.value.fontPercent)%",
-                    canDown: prefs.value.fontScale > ReaderSettings.fontScaleRange.lowerBound,
-                    canUp: prefs.value.fontScale < ReaderSettings.fontScaleRange.upperBound
-                ) { prefs.value.stepFont($0) }
-                stepperCell(
-                    "Interlineado",
-                    value: String(format: "%.1f", prefs.value.lineHeight),
-                    canDown: prefs.value.lineHeight > ReaderSettings.lineHeightRange.lowerBound,
-                    canUp: prefs.value.lineHeight < ReaderSettings.lineHeightRange.upperBound
-                ) { prefs.value.stepLineHeight($0) }
-                stepperCell(
-                    "Márgenes",
-                    value: String(format: "%.2g", prefs.value.margins),
-                    canDown: prefs.value.margins > ReaderSettings.marginsRange.lowerBound,
-                    canUp: prefs.value.margins < ReaderSettings.marginsRange.upperBound
-                ) { prefs.value.stepMargins($0) }
+            fontMenu
+            Grid(horizontalSpacing: 10, verticalSpacing: 12) {
+                GridRow {
+                    stepperCell(
+                        "Tamaño",
+                        value: "\(prefs.value.fontPercent)%",
+                        canDown: prefs.value.fontScale > ReaderSettings.fontScaleRange.lowerBound,
+                        canUp: prefs.value.fontScale < ReaderSettings.fontScaleRange.upperBound
+                    ) { prefs.value.stepFont($0) }
+                    stepperCell(
+                        "Interlineado",
+                        value: String(format: "%.1f", prefs.value.lineHeight),
+                        canDown: prefs.value.lineHeight > ReaderSettings.lineHeightRange.lowerBound,
+                        canUp: prefs.value.lineHeight < ReaderSettings.lineHeightRange.upperBound
+                    ) { prefs.value.stepLineHeight($0) }
+                }
+                GridRow {
+                    stepperCell(
+                        "Márgenes",
+                        value: String(format: "%.2g", prefs.value.margins),
+                        canDown: prefs.value.margins > ReaderSettings.marginsRange.lowerBound,
+                        canUp: prefs.value.margins < ReaderSettings.marginsRange.upperBound
+                    ) { prefs.value.stepMargins($0) }
+                    stepperCell(
+                        "Grosor",
+                        value: String(format: "%.1f", prefs.value.fontWeight),
+                        canDown: prefs.value.fontWeight > ReaderSettings.fontWeightRange.lowerBound,
+                        canUp: prefs.value.fontWeight < ReaderSettings.fontWeightRange.upperBound
+                    ) { prefs.value.stepFontWeight($0) }
+                }
             }
             FlowLayout(hSpacing: 8, vSpacing: 8) {
                 flag("Scroll continuo", $prefs.value.scroll)
+                flag("Dos columnas", $prefs.value.twoColumns)
                 SoftChip(title: "Restablecer", systemImage: "arrow.counterclockwise") {
                     Haptics.selection()
                     prefs.value = ReaderSettings()
@@ -51,6 +59,33 @@ struct ReaderSettingsForm: View {
                     }
                 }
             }
+        }
+    }
+
+    private var fontMenu: some View {
+        Menu {
+            Picker("Fuente", selection: $prefs.value.font) {
+                ForEach(ReaderFont.allCases, id: \.self) { font in
+                    Text(font.label).tag(font)
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text("Fuente")
+                    .hubFont(\.caption2)
+                    .foregroundStyle(Palette.textTertiary)
+                Text(prefs.value.font.label)
+                    .hubFont(\.subhead, weight: .semibold)
+                    .foregroundStyle(Palette.textPrimary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .hubFont(\.caption2, weight: .light)
+                    .foregroundStyle(Palette.textTertiary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .softFill(radius: 12)
+            .contentShape(Rectangle())
         }
     }
 

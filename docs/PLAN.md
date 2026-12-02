@@ -204,3 +204,9 @@ Ander usa la app Panels para leer cómic y manga y quiere tenerlo dentro de Read
 - Idea: Home estilo "Mistbook" (app de lectura muy completa). Sin diseñar; hay que ver referencias.
 - Idea: modificar KOReader (plugins en Lua) con el Kindle conectado al PC.
 - Pendiente: animaciones, después del pase de UI/UX.
+
+### Reads 0.2.0: lo esencial del lector (dic 2026)
+
+- Hecho: hoja de sincronización con los dispositivos y enlace por título; índice y marcadores; pág. X de Y y tiempo restante; búsqueda; notas a pie; marcadores sincronizados con el servidor; registro de sesiones subido al servidor; fuentes del sistema, grosor y dos columnas; pantalla encendida mientras se lee.
+- Fuera por decisión de Ander: brillo propio y diccionario.
+- Pendiente: modal de estadísticas (lee `/api/v1/stats/overview` y las sesiones locales), subrayados con notas, selector Libros/Cómics, Home tipo Mistbook, animaciones, plugin de KOReader.
