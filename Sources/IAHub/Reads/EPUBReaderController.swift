@@ -88,8 +88,15 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         }
     }
 
-    func go(toRemote progress: String, percentage: Double) async -> Bool {
-        var target: Locator?
+    enum RemotePlacement {
+        case ahead
+        case same
+        case behind
+    }
+
+    var hasLocation: Bool { navigator.currentLocation != nil }
+
+    func resolve(progress: String, percentage: Double) async -> Locator? {
         if let pointer = XPointer(parsing: progress) {
             let order = publication.readingOrder
             let index = pointer.fragment - 1
@@ -102,17 +109,36 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                 let candidate = base.copy(locations: { $0.progression = fraction })
                 let resolved = await publication.locate(candidate) ?? candidate
                 if let total = resolved.locations.totalProgression {
-                    if SyncDecision.isPlausible(estimated: total, remote: percentage) { target = candidate }
+                    if SyncDecision.isPlausible(estimated: total, remote: percentage) { return candidate }
                 } else {
-                    target = candidate
+                    return candidate
                 }
             }
         }
-        if target == nil {
-            target = await publication.locate(progression: min(max(percentage, 0), 1))
-        }
-        guard let target else { return false }
+        return await publication.locate(progression: min(max(percentage, 0), 1))
+    }
+
+    func placement(of target: Locator) -> RemotePlacement? {
+        guard let current = navigator.currentLocation else { return nil }
+        let order = publication.readingOrder
+        guard let targetIndex = order.firstIndexWithHREF(target.href),
+              let currentIndex = order.firstIndexWithHREF(current.href)
+        else { return nil }
+        if targetIndex != currentIndex { return targetIndex > currentIndex ? .ahead : .behind }
+        let delta = (target.locations.progression ?? 0) - (current.locations.progression ?? 0)
+        if delta > 0.03 { return .ahead }
+        if delta < -0.03 { return .behind }
+        return .same
+    }
+
+    func go(toRemote progress: String, percentage: Double) async -> Bool {
+        guard let target = await resolve(progress: progress, percentage: percentage) else { return false }
         return await navigator.go(to: target)
+    }
+
+    func remotePlacement(progress: String, percentage: Double) async -> RemotePlacement? {
+        guard let target = await resolve(progress: progress, percentage: percentage) else { return nil }
+        return placement(of: target)
     }
 
     private func chapterData(_ link: Link) async -> Data? {

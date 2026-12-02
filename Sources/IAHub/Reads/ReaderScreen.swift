@@ -45,6 +45,7 @@ struct ReaderScreen: View {
     @State private var failed = false
     @State private var showSettings = false
     @State private var offering = false
+    @State private var remoteBehind = false
     @State private var remote: RemoteProgress?
     @State private var syncNote: String?
     @State private var checkedRemote = false
@@ -92,7 +93,9 @@ struct ReaderScreen: View {
             Button("Ir al \(remotePercent) %") { goToRemote() }
             Button("Seguir aquí", role: .cancel) {}
         } message: {
-            Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent) %. ¿Quieres ir ahí?")
+            Text(remoteBehind
+                ? "\(remote?.device ?? "Otro dispositivo") se quedó en el \(remotePercent) %, por detrás de ti. ¿Quieres volver ahí?"
+                : "\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent) %. ¿Quieres ir ahí?")
         }
         .alert("Sincronización", isPresented: Binding(get: { syncNote != nil }, set: { if !$0 { syncNote = nil } })) {
             Button("Vale", role: .cancel) {}
@@ -123,16 +126,39 @@ struct ReaderScreen: View {
     private func checkRemote(manual: Bool = false) async {
         guard opened != nil, sync.isConfigured, manual || !checkedRemote else { return }
         checkedRemote = true
-        let fetched = await sync.remoteProgress(for: book, file: library.fileURL(for: book))
-        let local = library.state.book(id: book.id)?.progress ?? 0
-        if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
-            remote = fetched
-            offering = true
-        } else if manual {
-            syncNote = fetched == nil
-                ? (sync.lastCheck ?? "No hay progreso en el servidor.")
-                : "No hay nada más avanzado en el servidor. \(sync.lastCheck ?? "")"
+        guard let fetched = await sync.remoteProgress(for: book, file: library.fileURL(for: book)) else {
+            if manual { syncNote = sync.lastCheck ?? "No hay progreso en el servidor." }
+            return
         }
+        guard fetched.deviceID != sync.deviceID else {
+            if manual { syncNote = "El último progreso guardado es de este dispositivo." }
+            return
+        }
+        for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let placement = await handle.reader?.remotePlacement(progress: fetched.progress, percentage: fetched.percentage)
+        switch placement {
+        case .ahead:
+            present(fetched, behind: false)
+        case .behind:
+            if manual { present(fetched, behind: true) }
+        case .same:
+            if manual { syncNote = "Ya estás en la misma posición. \(sync.lastCheck ?? "")" }
+        case nil:
+            let local = library.state.book(id: book.id)?.progress ?? 0
+            if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
+                present(fetched, behind: false)
+            } else if manual {
+                syncNote = "No se pudo comparar la posición. \(sync.lastCheck ?? "")"
+            }
+        }
+    }
+
+    private func present(_ fetched: RemoteProgress, behind: Bool) {
+        remote = fetched
+        remoteBehind = behind
+        offering = true
     }
 
     private func goToRemote() {
