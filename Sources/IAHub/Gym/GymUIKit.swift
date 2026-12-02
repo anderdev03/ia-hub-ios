@@ -118,7 +118,7 @@ struct GymPage<Head: View, Content: View>: View {
     let head: Head
     let content: Content
 
-    @Environment(\.financeWide) private var wide
+    @Environment(\.hubWide) private var wide
 
     init(
         title: String,
@@ -138,7 +138,7 @@ struct GymPage<Head: View, Content: View>: View {
 
     var body: some View {
         ZStack {
-            FinanceBackground()
+            HubBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 12) {
