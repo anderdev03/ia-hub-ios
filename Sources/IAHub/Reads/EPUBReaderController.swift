@@ -97,6 +97,44 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     var hasLocation: Bool { navigator.currentLocation != nil }
 
+    var currentProgress: Double? { navigator.currentLocation?.locations.totalProgression }
+
+    struct PushPayload {
+        let progress: String
+        let percentage: Double
+    }
+
+    private var cachedChapter: (index: Int, chapter: ChapterIndex)?
+
+    private func chapterIndex(at index: Int) async -> ChapterIndex? {
+        if let cachedChapter, cachedChapter.index == index { return cachedChapter.chapter }
+        let order = publication.readingOrder
+        guard order.indices.contains(index),
+              let data = await chapterData(order[index]),
+              let chapter = ChapterIndex(xhtml: data)
+        else { return nil }
+        cachedChapter = (index, chapter)
+        return chapter
+    }
+
+    func currentPushPayload() async -> PushPayload? {
+        guard let current = navigator.currentLocation,
+              let index = publication.readingOrder.firstIndexWithHREF(current.href),
+              let chapter = await chapterIndex(at: index)
+        else { return nil }
+        let fraction = current.locations.progression ?? 0
+        var pointer: XPointer?
+        if let first = await navigator.firstVisibleElementLocator(), let highlight = first.text.highlight {
+            pointer = chapter.pointer(forSnippet: highlight, near: fraction, fragment: index + 1)
+        }
+        if pointer == nil {
+            pointer = chapter.pointer(forFraction: fraction, fragment: index + 1)
+        }
+        guard let pointer else { return nil }
+        let percentage = current.locations.totalProgression ?? fraction
+        return PushPayload(progress: pointer.description, percentage: percentage)
+    }
+
     func resolve(progress: String, percentage: Double) async -> Locator? {
         if let pointer = XPointer(parsing: progress) {
             let order = publication.readingOrder
@@ -240,8 +278,22 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
           (document.head || root).appendChild(style);
         }
       }
-      new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['style'] });
-      sync();
+      var lineStyleId = 'reads-line-style';
+      function syncLineHeight() {
+        var value = (getComputedStyle(root).getPropertyValue('--USER__lineHeight') || '').trim();
+        var style = document.getElementById(lineStyleId);
+        if (!value) { if (style) { style.remove(); } return; }
+        if (!style) {
+          style = document.createElement('style');
+          style.id = lineStyleId;
+          (document.head || root).appendChild(style);
+        }
+        var css = 'body, body p, body li, body div, body blockquote, body dd, body dt, body td { line-height: ' + value + ' !important; }';
+        if (style.textContent !== css) { style.textContent = css; }
+      }
+      function syncAll() { sync(); syncLineHeight(); }
+      new MutationObserver(syncAll).observe(root, { attributes: true, attributeFilter: ['style'] });
+      syncAll();
     })();
     """
 
@@ -269,13 +321,11 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             columnCount: .one,
             fontFamily: family,
             fontSize: settings.fontScale,
-            hyphens: settings.hyphens,
             imageFilter: imageFilter,
             lineHeight: settings.lineHeight,
             pageMargins: settings.margins,
-            publisherStyles: settings.publisherStyles,
+            publisherStyles: false,
             scroll: settings.scroll,
-            textAlign: settings.justify ? .justify : .start,
             textColor: Color(rawValue: Int(settings.theme.text)),
             theme: theme
         )

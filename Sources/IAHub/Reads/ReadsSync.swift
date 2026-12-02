@@ -20,6 +20,8 @@ final class ReadsSync: ObservableObject {
     @Published private(set) var status: String?
     @Published private(set) var testing = false
     @Published private(set) var lastCheck: String?
+    @Published private(set) var lastPush: String?
+    private var throttle = PushThrottle()
 
     init() {
         let defaults = UserDefaults.standard
@@ -95,27 +97,69 @@ final class ReadsSync: ObservableObject {
         }
     }
 
+    enum RemoteResult {
+        case found(RemoteProgress)
+        case missing
+        case failed
+    }
+
     func remoteProgress(for book: Book, file: URL) async -> RemoteProgress? {
+        if case .found(let remote) = await remoteResult(for: book, file: file) { return remote }
+        return nil
+    }
+
+    func remoteResult(for book: Book, file: URL) async -> RemoteResult {
         guard let client = client(), let document = documentID(for: book, file: file) else {
             lastCheck = "Sin cuenta configurada."
-            return nil
+            return .failed
         }
         let short = String(document.prefix(8))
         do {
             guard let remote = try await client.fetchProgress(document: document) else {
                 lastCheck = "El servidor no tiene este libro (id \(short)…). Si KOReader usa otro método o el archivo es distinto, no coincidirá."
-                return nil
+                return .missing
             }
             let device = remote.device.isEmpty ? "otro dispositivo" : remote.device
             let saved = remote.timestamp.map { ", guardado el \(StampFormat.text($0))" } ?? ""
             lastCheck = "Servidor: \(PercentFormat.text(remote.percentage)) desde \(device)\(saved) (id \(short)…)."
-            return remote
+            return .found(remote)
         } catch KOSyncError.unauthorized {
             lastCheck = "El servidor rechazó el usuario o la contraseña."
         } catch {
             lastCheck = "No se pudo consultar el servidor."
         }
-        return nil
+        return .failed
+    }
+
+    func shouldPush(progress: Double, force: Bool) -> Bool {
+        isConfigured && throttle.shouldPush(progress: progress, now: Date(), force: force)
+    }
+
+    @discardableResult
+    func push(book: Book, file: URL, progress: String, percentage: Double) async -> Bool {
+        guard let client = client(), let document = documentID(for: book, file: file) else {
+            lastPush = "Sin cuenta configurada."
+            return false
+        }
+        do {
+            try await client.pushProgress(
+                document: document,
+                progress: progress,
+                percentage: percentage,
+                device: deviceName,
+                deviceID: deviceID
+            )
+            throttle.didPush(progress: percentage, at: Date())
+            lastPush = "Enviado \(PercentFormat.text(percentage)) el \(StampFormat.text(Date()))."
+            return true
+        } catch KOSyncError.unauthorized {
+            lastPush = "El servidor rechazó el usuario o la contraseña."
+        } catch KOSyncError.server(let code) {
+            lastPush = "El servidor respondió con el error \(code) al enviar."
+        } catch {
+            lastPush = "No se pudo enviar el progreso."
+        }
+        return false
     }
 
     private func client() -> KOSyncClient? {

@@ -125,6 +125,24 @@ final class ChapterIndexTests: XCTestCase {
         XCTAssertEqual(anchor.cssSelector, "body > div:nth-of-type(2) > p:nth-of-type(1)")
     }
 
+    func testPointerForSnippetPicksClosestRepeat() throws {
+        let xhtml = "<html><body><p>Sí, claro que sí.</p><p>Otra cosa distinta.</p><p>Sí, claro que sí.</p></body></html>"
+        let chapter = try XCTUnwrap(ChapterIndex(xhtml: Data(xhtml.utf8)))
+        let early = try XCTUnwrap(chapter.pointer(forSnippet: "Sí, claro que sí.", near: 0.0, fragment: 3))
+        XCTAssertEqual(early.steps.last, .init(name: "p", index: 1))
+        let late = try XCTUnwrap(chapter.pointer(forSnippet: "Sí, claro que sí.", near: 0.9, fragment: 3))
+        XCTAssertEqual(late.steps.last, .init(name: "p", index: 3))
+        XCTAssertEqual(late.fragment, 3)
+        XCTAssertEqual(late.offset, 0)
+    }
+
+    func testPointerForSnippetNormalizesWhitespaceAndFailsWhenMissing() throws {
+        let chapter = try index()
+        let pointer = try XCTUnwrap(chapter.pointer(forSnippet: "\n   bbbbbbbbbb  \n", near: 0.3, fragment: 1))
+        XCTAssertEqual(pointer.steps.last, .init(name: "p", index: 2))
+        XCTAssertNil(chapter.pointer(forSnippet: "zzzzzzzzzzzz", near: 0.3, fragment: 1))
+    }
+
     func testBrokenXMLReturnsNil() {
         XCTAssertNil(ChapterIndex(xhtml: Data("<html><body><p>hola&nbsp;</body>".utf8)))
     }
@@ -203,6 +221,57 @@ final class KOSyncTests: XCTestCase {
         transport.body = Data("no es json".utf8)
         let broken = try await client(transport).fetchProgress(document: "abc")
         XCTAssertNil(broken)
+    }
+
+    func testPushSendsJSONWithHeaders() async throws {
+        let transport = MockTransport()
+        try await client(transport).pushProgress(
+            document: "abc", progress: "/body/DocFragment[3]/body/p[2]/text().4", percentage: 0.476123, device: "iPad", deviceID: "d1"
+        )
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/syncs/progress")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-auth-key"), "900150983cd24fb0d6963f7d28e17f72")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(request.httpBody)
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(object["document"] as? String, "abc")
+        XCTAssertEqual(object["progress"] as? String, "/body/DocFragment[3]/body/p[2]/text().4")
+        XCTAssertEqual(object["percentage"] as? Double, 0.4761)
+        XCTAssertEqual(object["device"] as? String, "iPad")
+        XCTAssertEqual(object["device_id"] as? String, "d1")
+    }
+
+    func testPushStatuses() async throws {
+        let transport = MockTransport()
+        transport.status = 202
+        try await client(transport).pushProgress(document: "a", progress: "p", percentage: 0.1, device: "d", deviceID: "i")
+        transport.status = 401
+        do {
+            try await client(transport).pushProgress(document: "a", progress: "p", percentage: 0.1, device: "d", deviceID: "i")
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? KOSyncError, .unauthorized)
+        }
+        transport.status = 500
+        do {
+            try await client(transport).pushProgress(document: "a", progress: "p", percentage: 0.1, device: "d", deviceID: "i")
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? KOSyncError, .server(500))
+        }
+    }
+
+    func testThrottle() {
+        var throttle = PushThrottle()
+        let start = Date(timeIntervalSince1970: 1000)
+        XCTAssertTrue(throttle.shouldPush(progress: 0.1, now: start, force: false))
+        throttle.didPush(progress: 0.1, at: start)
+        XCTAssertFalse(throttle.shouldPush(progress: 0.11, now: start.addingTimeInterval(10), force: false))
+        XCTAssertTrue(throttle.shouldPush(progress: 0.11, now: start.addingTimeInterval(31), force: false))
+        XCTAssertFalse(throttle.shouldPush(progress: 0.10001, now: start.addingTimeInterval(60), force: false))
+        XCTAssertTrue(throttle.shouldPush(progress: 0.11, now: start.addingTimeInterval(5), force: true))
+        XCTAssertFalse(throttle.shouldPush(progress: 0.1, now: start.addingTimeInterval(5), force: true))
     }
 
     func testDecision() {

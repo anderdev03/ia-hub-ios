@@ -45,6 +45,37 @@ public struct ChapterIndex: Sendable {
         return XPointer(fragment: fragment, steps: run.steps, textIndex: run.textIndex > 1 ? run.textIndex : nil, offset: offset)
     }
 
+    public func pointer(forSnippet snippet: String, near fraction: Double, fragment: Int) -> XPointer? {
+        guard totalCharacters > 0 else { return nil }
+        let squashed = ChapterIndex.squash(snippet)
+        for length in [40, 24, 12] {
+            let needle = String(squashed.prefix(length))
+            guard needle.count >= min(length, 6) || needle.count == squashed.count, !needle.isEmpty else { continue }
+            var best: (distance: Double, run: TextRun, offset: Int)?
+            for run in runs {
+                let text = ChapterIndex.squash(run.text)
+                guard let range = text.range(of: needle) else { continue }
+                let offset = text.distance(from: text.startIndex, to: range.lowerBound)
+                let position = Double(run.start + offset) / Double(totalCharacters)
+                let distance = abs(position - fraction)
+                if best == nil || distance < best!.distance { best = (distance, run, offset) }
+            }
+            if let best {
+                return XPointer(
+                    fragment: fragment,
+                    steps: best.run.steps,
+                    textIndex: best.run.textIndex > 1 ? best.run.textIndex : nil,
+                    offset: best.offset
+                )
+            }
+        }
+        return nil
+    }
+
+    static func squash(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
     public struct Anchor: Equatable, Sendable {
         public let cssSelector: String
         public let highlight: String

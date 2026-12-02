@@ -103,28 +103,40 @@ struct ReaderSettingsForm: View {
                     canUp: prefs.value.margins < ReaderSettings.marginsRange.upperBound
                 ) { prefs.value.stepMargins($0) }
             }
-            if prefs.value.theme.isDark {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Imágenes")
-                        .hubFont(\.caption2)
-                        .foregroundStyle(Palette.textTertiary)
-                    SoftSegmented(
-                        options: ReaderImageMode.allCases.map { (key: $0, label: $0.label) },
-                        selection: $prefs.value.imageMode
-                    )
-                }
-            }
             FlowLayout(hSpacing: 8, vSpacing: 8) {
-                flag("Justificado", $prefs.value.justify)
-                flag("Guiones", $prefs.value.hyphens)
                 flag("Scroll continuo", $prefs.value.scroll)
-                flag("Estilos del libro", $prefs.value.publisherStyles)
                 SoftChip(title: "Restablecer", systemImage: "arrow.counterclockwise") {
                     Haptics.selection()
                     prefs.value = ReaderSettings()
                 }
             }
+            if prefs.value.theme.isDark {
+                HStack(spacing: 6) {
+                    Text("Imágenes")
+                        .hubFont(\.caption2)
+                        .foregroundStyle(Palette.textTertiary)
+                    ForEach(ReaderImageMode.allCases, id: \.self) { mode in
+                        imageChip(mode)
+                    }
+                }
+            }
         }
+    }
+
+    private func imageChip(_ mode: ReaderImageMode) -> some View {
+        let on = prefs.value.imageMode == mode
+        return Button {
+            Haptics.selection()
+            prefs.value.imageMode = mode
+        } label: {
+            Text(mode.label)
+                .hubFont(\.caption2, weight: on ? .semibold : .regular)
+                .foregroundStyle(on ? Palette.accent : Palette.textTertiary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(on ? Palette.accent.opacity(0.14) : Color.clear))
+        }
+        .buttonStyle(.plain)
     }
 
     private var themes: some View {
@@ -306,6 +318,11 @@ struct ReadsSettingsSheet: View {
             }
             if let last = sync.lastCheck {
                 Text("Última consulta: \(last)")
+                    .hubFont(\.footnote)
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            if let push = sync.lastPush {
+                Text("Último envío: \(push)")
                     .hubFont(\.footnote)
                     .foregroundStyle(Palette.textSecondary)
             }

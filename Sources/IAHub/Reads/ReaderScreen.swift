@@ -45,11 +45,12 @@ struct ReaderScreen: View {
     @State private var failed = false
     @State private var showSettings = false
     @State private var offering = false
-    @State private var remoteBehind = false
     @State private var remote: RemoteProgress?
     @State private var syncNote: String?
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
+    @State private var coordinator: ReaderSyncCoordinator?
+    @Environment(\.scenePhase) private var scenePhase
 
     init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, onClose: @escaping () -> Void) {
         self.book = book
@@ -82,7 +83,7 @@ struct ReaderScreen: View {
         .statusBarHidden(!model.visible)
         .preferredColorScheme(theme.isDark ? ColorScheme.dark : ColorScheme.light)
         .task {
-            model.onClose = onClose
+            model.onClose = { closeReader() }
             model.onSettings = {
                 model.visible = false
                 showSettings = true
@@ -96,14 +97,15 @@ struct ReaderScreen: View {
             Button("Ir al \(remotePercent)") { goToRemote() }
             Button("Seguir aquí", role: .cancel) {}
         } message: {
-            Text(remoteBehind
-                ? "\(remote?.device ?? "Otro dispositivo") se quedó en el \(remotePercent), por detrás de ti. ¿Quieres volver ahí?"
-                : "\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
+            Text("\(remote?.device ?? "Otro dispositivo") va por el \(remotePercent). ¿Quieres ir ahí?")
         }
         .alert("Sincronización", isPresented: Binding(get: { syncNote != nil }, set: { if !$0 { syncNote = nil } })) {
             Button("Vale", role: .cancel) {}
         } message: {
             Text(syncNote ?? "")
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { Task { _ = await coordinator?.pushCurrent(force: true) } }
         }
         .onDisappear { library.flush() }
         .sheet(isPresented: $showSettings) {
@@ -128,39 +130,71 @@ struct ReaderScreen: View {
     private func checkRemote(manual: Bool = false) async {
         guard opened != nil, sync.isConfigured, manual || !checkedRemote else { return }
         checkedRemote = true
-        guard let fetched = await sync.remoteProgress(for: book, file: library.fileURL(for: book)) else {
-            if manual { syncNote = sync.lastCheck ?? "No hay progreso en el servidor." }
-            return
-        }
-        guard fetched.deviceID != sync.deviceID else {
-            if manual { syncNote = "El último progreso guardado es de este dispositivo." }
-            return
-        }
+        let sessionCoordinator = coordinator ?? ReaderSyncCoordinator(
+            book: book, file: library.fileURL(for: book), sync: sync, handle: handle
+        )
+        coordinator = sessionCoordinator
+        defer { sessionCoordinator.markReady() }
+        let result = await sync.remoteResult(for: book, file: library.fileURL(for: book))
         for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        let placement = await handle.reader?.remotePlacement(progress: fetched.progress, percentage: fetched.percentage)
-        switch placement {
-        case .ahead:
-            present(fetched, behind: false)
-        case .behind:
-            if manual { present(fetched, behind: true) }
-        case .same:
-            if manual { syncNote = "Ya estás en la misma posición. \(sync.lastCheck ?? "")" }
-        case nil:
-            let local = library.state.book(id: book.id)?.progress ?? 0
-            if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
-                present(fetched, behind: false)
-            } else if manual {
-                syncNote = "No se pudo comparar la posición. \(sync.lastCheck ?? "")"
+        switch result {
+        case .failed:
+            if manual { syncNote = sync.lastCheck ?? "No se pudo consultar el servidor." }
+        case .missing:
+            if manual { await pushNote(sessionCoordinator) }
+        case .found(let fetched):
+            if fetched.deviceID == sync.deviceID {
+                if manual { await pushNote(sessionCoordinator) }
+                return
+            }
+            let placement = await handle.reader?.remotePlacement(progress: fetched.progress, percentage: fetched.percentage)
+            switch placement {
+            case .ahead?:
+                present(fetched)
+            case .behind?:
+                if manual { await pushNote(sessionCoordinator) }
+            case .same?:
+                if manual { syncNote = "Ya estás en la misma posición. \(sync.lastCheck ?? "")" }
+            case nil:
+                let local = library.state.book(id: book.id)?.progress ?? 0
+                if SyncDecision.shouldOfferRemote(remote: fetched, localProgress: local, localDeviceID: sync.deviceID) {
+                    present(fetched)
+                } else if manual {
+                    await pushNote(sessionCoordinator)
+                }
             }
         }
     }
 
-    private func present(_ fetched: RemoteProgress, behind: Bool) {
+    private func pushNote(_ sessionCoordinator: ReaderSyncCoordinator) async {
+        switch await sessionCoordinator.pushCurrent(force: true) {
+        case .pushed(let percent): syncNote = "Progreso enviado: \(percent). Ya puedes sincronizar desde el Kindle."
+        case .throttled: syncNote = "No hay cambios desde el último envío."
+        case .remoteAhead: syncNote = "El servidor va por delante de ti: no se envía nada."
+        case .same: syncNote = "Ya estás en la misma posición que el servidor."
+        case .failed(let message): syncNote = message
+        case .unavailable: syncNote = "No se pudo leer la posición actual."
+        }
+    }
+
+    private func present(_ fetched: RemoteProgress) {
         remote = fetched
-        remoteBehind = behind
         offering = true
+    }
+
+    private func closeReader() {
+        guard let sessionCoordinator = coordinator, sessionCoordinator.ready, let reader = handle.reader else {
+            onClose()
+            return
+        }
+        let close = onClose
+        Task {
+            let payload = await reader.currentPushPayload()
+            close()
+            if let payload { _ = await sessionCoordinator.push(payload, reader: reader, force: true) }
+        }
     }
 
     private func goToRemote() {
@@ -172,6 +206,9 @@ struct ReaderScreen: View {
     private func handlePosition(_ value: ReaderPosition) {
         model.update(chapter: value.chapter, progress: value.progress)
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
+        if let sessionCoordinator = coordinator, sessionCoordinator.ready {
+            Task { _ = await sessionCoordinator.pushCurrent(force: false) }
+        }
     }
 
     private var failure: some View {
@@ -179,7 +216,7 @@ struct ReaderScreen: View {
             Text("No se pudo abrir el libro")
                 .hubFont(\.body, design: .serif, italic: true)
                 .foregroundStyle(Color(hex: theme.text))
-            Button("Volver", action: onClose)
+            Button("Volver", action: { onClose() })
                 .tint(Palette.accent)
         }
     }

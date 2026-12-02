@@ -73,10 +73,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var fontScale: Double = 1.0
     public var lineHeight: Double = 1.4
     public var margins: Double = 1.0
-    public var justify: Bool = true
-    public var hyphens: Bool = true
     public var scroll: Bool = false
-    public var publisherStyles: Bool = false
     public var imageMode: ReaderImageMode = .darken
 
     public static let fontScaleRange = 0.7...2.4
@@ -86,7 +83,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case theme, font, fontScale, lineHeight, margins, justify, hyphens, scroll, publisherStyles, imageMode
+        case theme, font, fontScale, lineHeight, margins, scroll, imageMode
     }
 
     public init(from decoder: Decoder) throws {
@@ -97,10 +94,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         fontScale = (try? values.decodeIfPresent(Double.self, forKey: .fontScale)) ?? fontScale
         lineHeight = (try? values.decodeIfPresent(Double.self, forKey: .lineHeight)) ?? lineHeight
         margins = (try? values.decodeIfPresent(Double.self, forKey: .margins)) ?? margins
-        justify = (try? values.decodeIfPresent(Bool.self, forKey: .justify)) ?? justify
-        hyphens = (try? values.decodeIfPresent(Bool.self, forKey: .hyphens)) ?? hyphens
         scroll = (try? values.decodeIfPresent(Bool.self, forKey: .scroll)) ?? scroll
-        publisherStyles = (try? values.decodeIfPresent(Bool.self, forKey: .publisherStyles)) ?? publisherStyles
         imageMode = (try? values.decodeIfPresent(ReaderImageMode.self, forKey: .imageMode)) ?? imageMode
     }
 

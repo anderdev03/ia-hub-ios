@@ -129,10 +129,30 @@ public struct KOSyncClient: Sendable {
         )
     }
 
-    private func perform(path: String) async throws -> (Data, Int) {
+    public func pushProgress(document: String, progress: String, percentage: Double, device: String, deviceID: String) async throws {
+        let rounded = (min(max(percentage, 0), 1) * 10000).rounded() / 10000
+        let payload: [String: Any] = [
+            "document": document,
+            "progress": progress,
+            "percentage": rounded,
+            "device": device,
+            "device_id": deviceID,
+        ]
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { throw KOSyncError.invalidResponse }
+        let (_, status) = try await perform(path: "/syncs/progress", method: "PUT", body: body)
+        switch status {
+        case 200, 202: return
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    private func perform(path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, Int) {
         guard let url = URL(string: baseURL.absoluteString + path) else { throw KOSyncError.invalidServer }
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
+        request.httpBody = body
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue("application/vnd.koreader.v1+json", forHTTPHeaderField: "Accept")
         request.setValue(credentials.username, forHTTPHeaderField: "x-auth-user")
         request.setValue(credentials.key, forHTTPHeaderField: "x-auth-key")
@@ -157,5 +177,27 @@ public enum SyncDecision {
 
     public static func isPlausible(estimated: Double, remote: Double) -> Bool {
         abs(estimated - remote) <= plausibleGap
+    }
+}
+
+public struct PushThrottle: Sendable {
+    public static let minimumInterval: TimeInterval = 30
+    public static let minimumDelta = 0.0005
+
+    public private(set) var lastPush: Date?
+    public private(set) var lastProgress: Double?
+
+    public init() {}
+
+    public func shouldPush(progress: Double, now: Date, force: Bool) -> Bool {
+        if force { return lastProgress.map { abs(progress - $0) >= PushThrottle.minimumDelta } ?? true }
+        if let lastProgress, abs(progress - lastProgress) < PushThrottle.minimumDelta { return false }
+        guard let lastPush else { return true }
+        return now.timeIntervalSince(lastPush) >= PushThrottle.minimumInterval
+    }
+
+    public mutating func didPush(progress: Double, at date: Date) {
+        lastPush = date
+        lastProgress = progress
     }
 }
