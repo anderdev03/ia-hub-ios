@@ -126,14 +126,8 @@ final class ReaderContainerController: UIViewController {
         reader.view.frame = view.bounds
         reader.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 
-        for bar in [top, bottom] {
-            bar.sizingOptions = .intrinsicContentSize
-            bar.view.backgroundColor = .clear
-            bar.view.translatesAutoresizingMaskIntoConstraints = false
-            bar.view.alpha = 0
-            bar.view.isHidden = true
-            embed(bar)
-        }
+        setup(top)
+        setup(bottom)
         NSLayoutConstraint.activate([
             top.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             top.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -145,6 +139,15 @@ final class ReaderContainerController: UIViewController {
         cancellable = model.$visible.removeDuplicates().sink { [weak self] visible in
             self?.setBars(visible)
         }
+    }
+
+    private func setup<Content: View>(_ bar: UIHostingController<Content>) {
+        bar.sizingOptions = .intrinsicContentSize
+        bar.view.backgroundColor = .clear
+        bar.view.translatesAutoresizingMaskIntoConstraints = false
+        bar.view.alpha = 0
+        bar.view.isHidden = true
+        embed(bar)
     }
 
     private func embed(_ child: UIViewController) {
