@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Seleccionar el Xcode más reciente
@@ -16,15 +16,44 @@ jobs:
         run: brew install xcodegen
       - name: Generar proyecto
         run: xcodegen generate
+      - name: Restaurar caché de dependencias
+        id: cache-spm
+        uses: actions/cache/restore@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project.yml', 'Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restaurar caché de compilación
+        id: cache-dd
+        uses: actions/cache/restore@v4
+        with:
+          path: build/dd
+          key: dd-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            dd-${{ runner.os }}-${{ runner.arch }}-
       - name: Compilar sin firmar
         run: |
           set -o pipefail
           xcodebuild -project IAHub.xcodeproj -scheme IAHubApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build/dd \
+            -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" GIT_SHA="${GITHUB_SHA::7}" \
             build 2>&1 | tee build.log
+      - name: Guardar caché de dependencias
+        if: always() && steps.cache-spm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project.yml', 'Package.swift') }}
+      - name: Guardar caché de compilación
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: build/dd
+          key: dd-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
       - name: Errores de compilación
         if: failure()
         run: |
