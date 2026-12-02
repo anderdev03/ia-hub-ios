@@ -74,15 +74,8 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func apply(_ settings: ReaderSettings) {
         guard settings != applied else { return }
-        let invertChanged = applied.invertImages != settings.invertImages
-            || (settings.invertImages && applied.theme != settings.theme)
         applied = settings
         view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
-        if invertChanged {
-            let script = EPUBReaderController.imageScript(settings)
-            let navigator = navigator
-            Task { _ = await navigator.evaluateJavaScript(script) }
-        }
         navigator.submitPreferences(EPUBReaderController.preferences(settings))
     }
 
@@ -186,43 +179,71 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
 
     func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
-        let source = EPUBReaderController.imageScript(applied)
-        userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        userContentController.addUserScript(
+            WKUserScript(source: EPUBReaderController.imageScript, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        )
     }
 
-    private static func imageScript(_ settings: ReaderSettings) -> String {
-        let enabled = settings.invertImages
-        let values = settings.invertMatrix.map { String(format: "%.4f", $0) }.joined(separator: " ")
-        return """
-        (function () {
-          var styleId = 'reads-img-style';
-          var filterId = 'reads-img-filter';
-          var style = document.getElementById(styleId);
-          var holder = document.getElementById(filterId + '-svg');
-          if (!\(enabled)) {
-            if (style) { style.remove(); }
-            if (holder) { holder.remove(); }
-            return;
-          }
-          var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">'
-            + '<filter id="' + filterId + '" color-interpolation-filters="sRGB">'
-            + '<feColorMatrix type="matrix" values="\(values)"/></filter></svg>';
-          if (!holder) {
-            holder = document.createElement('div');
-            holder.id = filterId + '-svg';
-            holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;';
-            (document.body || document.documentElement).appendChild(holder);
-          }
-          holder.innerHTML = svg;
-          if (!style) {
-            style = document.createElement('style');
-            style.id = styleId;
-            (document.head || document.documentElement).appendChild(style);
-          }
-          style.textContent = 'img, svg image { filter: url(#' + filterId + ') !important; }';
-        })();
-        """
-    }
+    private static let imageScript = """
+    (function () {
+      if (window.__readsImages) { return; }
+      window.__readsImages = true;
+      var root = document.documentElement;
+      var holderId = 'reads-img-holder';
+      var styleId = 'reads-img-style';
+      var filterId = 'reads-img-filter';
+      function parse(value) {
+        var match = /^#([0-9a-f]{6})$/i.exec((value || '').trim());
+        if (!match) { return null; }
+        var n = parseInt(match[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      function clear() {
+        var holder = document.getElementById(holderId);
+        var style = document.getElementById(styleId);
+        if (holder) { holder.remove(); }
+        if (style) { style.remove(); }
+      }
+      function sync() {
+        var computed = getComputedStyle(root);
+        var on = (computed.getPropertyValue('--USER__invertImages') || '').indexOf('readium-invert-on') >= 0;
+        var background = parse(computed.getPropertyValue('--USER__backgroundColor'));
+        var text = parse(computed.getPropertyValue('--USER__textColor'));
+        if (!on || !background || !text) { clear(); return; }
+        var rows = [];
+        for (var i = 0; i < 3; i++) {
+          var low = background[i] / 255;
+          var high = text[i] / 255;
+          var row = [0, 0, 0, 0, high];
+          row[i] = -(high - low);
+          rows.push(row.join(' '));
+        }
+        rows.push('0 0 0 1 0');
+        var markup = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">'
+          + '<filter id="' + filterId + '" color-interpolation-filters="sRGB">'
+          + '<feColorMatrix type="matrix" values="' + rows.join(' ') + '"/></filter></svg>';
+        var holder = document.getElementById(holderId);
+        if (!holder) {
+          holder = document.createElement('div');
+          holder.id = holderId;
+          holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;';
+          (document.body || root).appendChild(holder);
+        }
+        if (holder.getAttribute('data-values') !== rows.join(' ')) {
+          holder.setAttribute('data-values', rows.join(' '));
+          holder.innerHTML = markup;
+        }
+        if (!document.getElementById(styleId)) {
+          var style = document.createElement('style');
+          style.id = styleId;
+          style.textContent = 'img, svg image { filter: url(#' + filterId + ') !important; -webkit-filter: url(#' + filterId + ') !important; }';
+          (document.head || root).appendChild(style);
+        }
+      }
+      new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['style'] });
+      sync();
+    })();
+    """
 
     private static func preferences(_ settings: ReaderSettings) -> EPUBPreferences {
         let family: FontFamily?
@@ -240,6 +261,7 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         let imageFilter: ImageFilter?
         switch (settings.theme.isDark, settings.imageMode) {
         case (true, .darken): imageFilter = .darken
+        case (true, .invert): imageFilter = .invert
         default: imageFilter = nil
         }
         return EPUBPreferences(

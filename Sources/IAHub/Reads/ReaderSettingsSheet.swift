@@ -32,25 +32,41 @@ private struct CompactSheet: ViewModifier {
 
 struct ReaderSettingsSheet: View {
     @ObservedObject var prefs: ReaderPrefs
+    @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 400
 
     var body: some View {
-        ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .hubFont(\.subhead, weight: .semibold)
+                        .foregroundStyle(Palette.textSecondary)
+                        .frame(width: 36, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cerrar ajustes de lectura")
+            }
             ReaderSettingsForm(prefs: prefs)
-                .padding(.horizontal, 18)
-                .padding(.top, 24)
-                .padding(.bottom, 14)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: SheetHeightKey.self, value: proxy.size.height)
-                    }
-                )
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: SheetHeightKey.self, value: proxy.size.height)
+            }
+        )
         .onPreferenceChange(SheetHeightKey.self) { value in
             if value > 0 { height = value }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Palette.textPrimary)
         .modifier(CompactSheet(height: height))
         .sheetSurface()
