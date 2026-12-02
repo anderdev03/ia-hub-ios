@@ -89,40 +89,48 @@ struct CategoriesView: View {
     }
 
     var body: some View {
-        ZStack {
-            HubBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
+        SheetContainer(title: "Categorías", headless: true) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Categorías").pageTitleStyle(\.title2)
                         Text("Organiza tus gastos, ingresos y movimientos")
-                            .font(.footnote)
+                            .hubFont(\.footnote)
                             .foregroundStyle(Palette.textSecondary)
-                        Spacer()
-                        SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
-                            withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
-                        }
                     }
-                    ForEach(CategoryKind.allCases) { kind in
-                        section(kind)
+                    .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    addButton
+                }
+                HStack {
+                    Spacer()
+                    SoftChip(title: reordering ? "Listo" : "Reordenar", systemImage: "arrow.up.arrow.down", selected: reordering) {
+                        withAnimation(.easeInOut(duration: 0.25)) { reordering.toggle() }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 40)
-                .pageColumn()
-            }
-            .refreshable { await store.loadReference() }
-        }
-        .navigationTitle("Categorías")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button { showNew = true } label: { Image(systemName: "plus").hubFont(\.callout, weight: .light) }
-                    .accessibilityLabel("Nueva categoría")
+                ForEach(CategoryKind.allCases) { kind in
+                    section(kind)
+                }
             }
         }
+        .refreshable { await store.loadReference() }
         .sheet(isPresented: $showNew) { CategoryFormSheet(store: store, editing: nil) }
         .sheet(item: $editing) { category in CategoryFormSheet(store: store, editing: category) }
+    }
+
+    private var addButton: some View {
+        Button {
+            Haptics.tap()
+            showNew = true
+        } label: {
+            Image(systemName: "plus")
+                .hubFont(\.body, weight: .light)
+                .foregroundStyle(Palette.textSecondary)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Nueva categoría")
     }
 
     private func rows(_ nodes: [FinanceCategory], depth: Int) -> [CategoryRowItem] {
