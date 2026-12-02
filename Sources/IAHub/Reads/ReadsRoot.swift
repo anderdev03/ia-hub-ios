@@ -16,7 +16,7 @@ struct ReadsRoot: View {
     @AppStorage("finance.appearance") private var appearance = "dark"
 
     var body: some View {
-        ReadsHomeView(library: library, sync: sync, onOpen: { reading = $0 }, onClose: onClose)
+        ReadsHomeView(library: library, sync: sync, sessions: sessions, onOpen: { reading = $0 }, onClose: onClose)
             .foregroundStyle(Palette.textPrimary)
             .tint(Palette.accent)
             .hubFontScale(fontSize)

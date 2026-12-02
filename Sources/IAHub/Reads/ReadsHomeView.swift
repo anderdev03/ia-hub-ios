@@ -4,9 +4,17 @@ import UniformTypeIdentifiers
 import HubDesign
 import ReadsKit
 
+enum HomeSheet: Identifiable {
+    case settings
+    case stats
+
+    var id: Int { self == .settings ? 0 : 1 }
+}
+
 struct ReadsHomeView: View {
     @ObservedObject var library: ReadsLibrary
     @ObservedObject var sync: ReadsSync
+    @ObservedObject var sessions: ReadsSessions
     let onOpen: (Book) -> Void
     let onClose: () -> Void
 
@@ -14,7 +22,7 @@ struct ReadsHomeView: View {
     @State private var sort: LibrarySort = .recent
     @State private var query = ""
     @State private var showImporter = false
-    @State private var showSettings = false
+    @State private var sheet: HomeSheet?
     @State private var newCollection = false
     @State private var collectionName = ""
     @State private var renaming: BookCollection?
@@ -51,8 +59,13 @@ struct ReadsHomeView: View {
                 Task { await library.importFiles(urls) }
             }
         }
-        .sheet(isPresented: $showSettings) {
-            ReadsSettingsSheet(sync: sync)
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .settings:
+                ReadsSettingsSheet(sync: sync)
+            case .stats:
+                ReadsStatsView(sessions: sessions, library: library, sync: sync)
+            }
         }
         .alert("Nueva colección", isPresented: $newCollection) {
             TextField("Nombre", text: $collectionName)
@@ -99,7 +112,8 @@ struct ReadsHomeView: View {
             Text("Reads").pageTitleStyle()
             Spacer(minLength: 8)
             headerButton("plus", label: "Importar EPUB") { showImporter = true }
-            headerButton("gearshape", label: "Ajustes") { showSettings = true }
+            headerButton("chart.bar", label: "Estadísticas") { sheet = .stats }
+            headerButton("gearshape", label: "Ajustes") { sheet = .settings }
         }
         .padding(.top, 8)
     }

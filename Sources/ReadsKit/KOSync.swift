@@ -282,6 +282,17 @@ public struct KOSyncClient: Sendable {
         return accepted
     }
 
+    public func fetchStatsOverview(timeZone: TimeZone = .current, days: Int = 365) async throws -> StatsOverview? {
+        let offset = -(timeZone.secondsFromGMT() / 60)
+        let (data, status) = try await perform(path: "/api/v1/stats/overview?tz=\(offset)&days=\(min(max(days, 1), 3650))")
+        switch status {
+        case 200: return StatsOverview.decode(data)
+        case 404: return nil
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
     public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
         let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
         switch status {
