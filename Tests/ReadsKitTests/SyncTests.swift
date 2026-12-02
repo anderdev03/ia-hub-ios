@@ -1,0 +1,195 @@
+import XCTest
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+@testable import ReadsKit
+
+private final class MockTransport: HTTPTransport, @unchecked Sendable {
+    var requests = [URLRequest]()
+    var status = 200
+    var body = Data()
+    var fail = false
+
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        requests.append(request)
+        if fail { throw URLError(.notConnectedToInternet) }
+        return (body, status)
+    }
+}
+
+final class XPointerTests: XCTestCase {
+    func testParseTextPointer() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[12]/body/div/p[5]/text().123"))
+        XCTAssertEqual(pointer.fragment, 12)
+        XCTAssertEqual(pointer.steps, [.init(name: "body"), .init(name: "div"), .init(name: "p", index: 5)])
+        XCTAssertNil(pointer.textIndex)
+        XCTAssertEqual(pointer.offset, 123)
+        XCTAssertEqual(pointer.description, "/body/DocFragment[12]/body/div/p[5]/text().123")
+    }
+
+    func testParseTextIndexAndElementOnly() throws {
+        let indexed = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[3]/body/p[2]/text()[2].10"))
+        XCTAssertEqual(indexed.textIndex, 2)
+        XCTAssertEqual(indexed.offset, 10)
+        XCTAssertEqual(indexed.description, "/body/DocFragment[3]/body/p[2]/text()[2].10")
+        let element = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[3]/body/div/p[4]"))
+        XCTAssertNil(element.offset)
+        XCTAssertEqual(element.steps.last, .init(name: "p", index: 4))
+    }
+
+    func testParseWithoutFragmentIndexAndInvalid() throws {
+        XCTAssertEqual(XPointer(parsing: "/body/DocFragment/body/p")?.fragment, 1)
+        XCTAssertNil(XPointer(parsing: "/foo/bar"))
+        XCTAssertNil(XPointer(parsing: ""))
+        XCTAssertNil(XPointer(parsing: "/body/DocFragment[x]/body"))
+    }
+}
+
+final class ChapterIndexTests: XCTestCase {
+    private let xhtml = """
+    <?xml version="1.0" encoding="utf-8"?>
+    <html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head>
+    <body>
+      <div>
+        <p>aaaaaaaaaa</p>
+        <p>bbbbbbbbbb</p>
+        <p>cccccccccc <i>dd</i> eeeeeeeee</p>
+      </div>
+      <div><p>ffffffffff</p></div>
+    </body></html>
+    """
+
+    private func index() throws -> ChapterIndex {
+        try XCTUnwrap(ChapterIndex(xhtml: Data(xhtml.utf8)))
+    }
+
+    func testTotalCharactersIgnoresWhitespaceNodes() throws {
+        XCTAssertEqual(try index().totalCharacters, 10 + 10 + 11 + 2 + 10 + 10)
+    }
+
+    func testFractionForParagraphStart() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div/p[2]/text().0"))
+        XCTAssertEqual(try XCTUnwrap(index().fraction(for: pointer)), 10.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testFractionWithOffsetAndSecondDiv() throws {
+        let inside = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div/p[2]/text().5"))
+        XCTAssertEqual(try XCTUnwrap(index().fraction(for: inside)), 15.0 / 53.0, accuracy: 0.0001)
+        let second = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div[2]/p/text().0"))
+        XCTAssertEqual(try XCTUnwrap(index().fraction(for: second)), 43.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testUnknownPathFallsBackToDeepestElement() throws {
+        let pointer = try XCTUnwrap(XPointer(parsing: "/body/DocFragment[1]/body/div[2]/section/p/text().3"))
+        XCTAssertEqual(try XCTUnwrap(index().fraction(for: pointer)), 43.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testRoundTripFractionToPointer() throws {
+        let chapter = try index()
+        let pointer = try XCTUnwrap(chapter.pointer(forFraction: 15.0 / 53.0, fragment: 4))
+        XCTAssertEqual(pointer.description, "/body/DocFragment[4]/body/div/p[2]/text().5")
+        let back = try XCTUnwrap(chapter.fraction(for: pointer))
+        XCTAssertEqual(back, 15.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testMixedContentUsesTextIndex() throws {
+        let chapter = try index()
+        let pointer = try XCTUnwrap(chapter.pointer(forFraction: 35.0 / 53.0, fragment: 1))
+        XCTAssertEqual(pointer.steps.last, .init(name: "p", index: 3))
+        XCTAssertEqual(pointer.textIndex, 2)
+        XCTAssertEqual(pointer.offset, 2)
+        XCTAssertEqual(try XCTUnwrap(chapter.fraction(for: pointer)), 35.0 / 53.0, accuracy: 0.0001)
+    }
+
+    func testBrokenXMLReturnsNil() {
+        XCTAssertNil(ChapterIndex(xhtml: Data("<html><body><p>hola&nbsp;</body>".utf8)))
+    }
+}
+
+final class KOSyncTests: XCTestCase {
+    private func client(_ transport: MockTransport, server: String = "sync.example.com/") throws -> KOSyncClient {
+        try KOSyncClient(server: server, credentials: KOSyncCredentials(username: "ander", password: "abc"), transport: transport)
+    }
+
+    func testNormalizeServer() {
+        XCTAssertEqual(KOSyncClient.normalize(" sync.example.com/ ")?.absoluteString, "https://sync.example.com")
+        XCTAssertEqual(KOSyncClient.normalize("http://localhost:8080")?.absoluteString, "http://localhost:8080")
+        XCTAssertNil(KOSyncClient.normalize(""))
+        XCTAssertNil(KOSyncClient.normalize("ftp://x.com"))
+    }
+
+    func testAuthorizeSendsHeaders() async throws {
+        let transport = MockTransport()
+        try await client(transport).authorize()
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/users/auth")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-auth-user"), "ander")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-auth-key"), "900150983cd24fb0d6963f7d28e17f72")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/vnd.koreader.v1+json")
+    }
+
+    func testAuthorizeErrors() async throws {
+        let transport = MockTransport()
+        transport.status = 401
+        do {
+            try await client(transport).authorize()
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? KOSyncError, .unauthorized)
+        }
+        transport.status = 500
+        do {
+            try await client(transport).authorize()
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? KOSyncError, .server(500))
+        }
+        transport.fail = true
+        do {
+            try await client(transport).authorize()
+            XCTFail()
+        } catch {
+            XCTAssertEqual(error as? KOSyncError, .network)
+        }
+    }
+
+    func testFetchProgressDecodes() async throws {
+        let transport = MockTransport()
+        transport.body = Data("""
+        {"document":"abc","progress":"/body/DocFragment[12]/body/div/p[5]/text().123","percentage":0.4231,"device":"Kindle","device_id":"K1","timestamp":1796200000}
+        """.utf8)
+        let remote = try await client(transport).fetchProgress(document: "abc")
+        XCTAssertEqual(remote?.percentage, 0.4231)
+        XCTAssertEqual(remote?.deviceID, "K1")
+        XCTAssertEqual(remote?.progress, "/body/DocFragment[12]/body/div/p[5]/text().123")
+        XCTAssertEqual(remote?.timestamp, Date(timeIntervalSince1970: 1796200000))
+        XCTAssertEqual(transport.requests.first?.url?.absoluteString, "https://sync.example.com/syncs/progress/abc")
+    }
+
+    func testFetchProgressEmptyCases() async throws {
+        let transport = MockTransport()
+        transport.status = 404
+        let missing = try await client(transport).fetchProgress(document: "abc")
+        XCTAssertNil(missing)
+        transport.status = 200
+        transport.body = Data("{}".utf8)
+        let empty = try await client(transport).fetchProgress(document: "abc")
+        XCTAssertNil(empty)
+        transport.body = Data("no es json".utf8)
+        let broken = try await client(transport).fetchProgress(document: "abc")
+        XCTAssertNil(broken)
+    }
+
+    func testDecision() {
+        let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
+        XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))
+        XCTAssertFalse(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.495, localDeviceID: "IPAD"))
+        XCTAssertFalse(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.8, localDeviceID: "IPAD"))
+        XCTAssertFalse(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "K1"))
+        XCTAssertFalse(SyncDecision.shouldOfferRemote(remote: nil, localProgress: 0, localDeviceID: "IPAD"))
+        XCTAssertTrue(SyncDecision.isPlausible(estimated: 0.45, remote: 0.5))
+        XCTAssertFalse(SyncDecision.isPlausible(estimated: 0.2, remote: 0.5))
+    }
+}

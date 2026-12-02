@@ -35,6 +35,14 @@ struct ReaderSettingsForm: View {
                     prefs.value.stepMargins($0)
                 }
             }
+            if prefs.value.theme.isDark {
+                section("Imágenes en modo oscuro") {
+                    SoftSegmented(
+                        options: ReaderImageMode.allCases.map { (key: $0, label: $0.label) },
+                        selection: $prefs.value.imageMode
+                    )
+                }
+            }
             section("Página") {
                 toggle("Texto justificado", $prefs.value.justify)
                 toggle("Guionización", $prefs.value.hyphens)

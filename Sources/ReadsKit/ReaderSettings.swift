@@ -52,6 +52,20 @@ public enum ReaderFont: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public enum ReaderImageMode: String, Codable, CaseIterable, Sendable {
+    case normal
+    case darken
+    case invert
+
+    public var label: String {
+        switch self {
+        case .normal: return "Normal"
+        case .darken: return "Oscurecer"
+        case .invert: return "Invertir"
+        }
+    }
+}
+
 public struct ReaderSettings: Codable, Equatable, Sendable {
     public var theme: ReaderTheme = .dark
     public var font: ReaderFont = .serif
@@ -62,6 +76,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var hyphens: Bool = true
     public var scroll: Bool = false
     public var publisherStyles: Bool = false
+    public var imageMode: ReaderImageMode = .darken
 
     public static let fontScaleRange = 0.7...2.4
     public static let lineHeightRange = 1.0...2.0

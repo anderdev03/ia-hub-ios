@@ -117,13 +117,19 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         case .sepia: theme = .sepia
         case .dark, .black: theme = .dark
         }
+        let imageFilter: ImageFilter?
+        switch (settings.theme.isDark, settings.imageMode) {
+        case (true, .darken): imageFilter = .darken
+        case (true, .invert): imageFilter = .invert
+        default: imageFilter = nil
+        }
         return EPUBPreferences(
             backgroundColor: Color(rawValue: Int(settings.theme.background)),
             columnCount: .one,
             fontFamily: family,
             fontSize: settings.fontScale,
             hyphens: settings.hyphens,
-            imageFilter: settings.theme.isDark ? .darken : nil,
+            imageFilter: imageFilter,
             lineHeight: settings.lineHeight,
             pageMargins: settings.margins,
             publisherStyles: settings.publisherStyles,
