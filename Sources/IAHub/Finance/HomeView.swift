@@ -64,27 +64,30 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             HubBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header
-                    if let snapshot = model.snapshot {
-                        content(snapshot)
-                    } else if let message = model.errorMessage {
-                        errorCard(message)
-                    } else {
-                        skeleton
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        header
+                        if let snapshot = model.snapshot {
+                            content(snapshot)
+                        } else if let message = model.errorMessage {
+                            errorCard(message)
+                        } else {
+                            skeleton
+                        }
+                        if model.snapshot != nil, let message = model.errorMessage {
+                            Text(message).font(.footnote).foregroundStyle(FinanceStyle.expense)
+                        }
+                        ErrorLine(message: actionError)
                     }
-                    if model.snapshot != nil, let message = model.errorMessage {
-                        Text(message).font(.footnote).foregroundStyle(FinanceStyle.expense)
-                    }
-                    ErrorLine(message: actionError)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                    .animation(.easeInOut(duration: 0.4), value: model.snapshot)
+                    .frame(width: min(viewport.size.width, wide ? HubLayout.webColumn : HubLayout.mobileColumn))
+                    .frame(width: viewport.size.width)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 40)
-                .animation(.easeInOut(duration: 0.4), value: model.snapshot)
-                .pageColumn(mobile: HubLayout.mobileColumn, web: HubLayout.webColumn)
+                .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
             }
-            .refreshable { await model.load(range: store.homeRange, revision: store.revision, force: true) }
         }
         .overlay {
             if wide, let range = cashflowPage {
