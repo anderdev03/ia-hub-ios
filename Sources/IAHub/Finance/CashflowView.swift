@@ -90,6 +90,20 @@ private struct MorphLayer: View, Animatable {
     }
 }
 
+struct ProposedWidthLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let ideal = child.sizeThatFits(.unspecified)
+        let width = proposal.width ?? ideal.width
+        let height = child.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
 struct CashflowExplorer: View {
     @ObservedObject var store: FinanceStore
     let period: CashflowPeriod
@@ -234,21 +248,23 @@ struct CashflowExplorer: View {
     private var stage: some View {
         VStack(spacing: 0) {
             WidthProbe { value in if value != stageWidth { stageWidth = value } }
-            ZStack(alignment: .topLeading) {
-                content
-                    .opacity(morph == nil ? 1 : 0)
-                if let morph {
-                    MorphLayer(
-                        progress: progress,
-                        morph: morph,
-                        hidden: hidden,
-                        size: CGSize(width: stageWidth, height: SankeyConfig.height(for: morph.new ?? morph.old))
-                    )
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            ProposedWidthLayout {
+                ZStack(alignment: .topLeading) {
+                    content
+                        .opacity(morph == nil ? 1 : 0)
+                    if let morph {
+                        MorphLayer(
+                            progress: progress,
+                            morph: morph,
+                            hidden: hidden,
+                            size: CGSize(width: stageWidth, height: SankeyConfig.height(for: morph.new ?? morph.old))
+                        )
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
                 }
+                .frame(width: stageWidth > 0 ? stageWidth : nil, alignment: .topLeading)
             }
-            .frame(width: stageWidth > 0 ? stageWidth : nil, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .clipped()
         }
