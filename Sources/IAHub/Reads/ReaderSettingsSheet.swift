@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubCore
 import HubDesign
 import ReadsKit
 
@@ -131,12 +132,22 @@ struct ReaderSettingsForm: View {
 
 struct ReadsSettingsSheet: View {
     @ObservedObject var sync: ReadsSync
+    private let buildMeta = BuildMeta(
+        version: HubCatalog.readsVersion,
+        commit: BuildMeta.hub(info: Bundle.main.infoDictionary ?? [:]).commit
+    )
     @State private var password = ""
 
     var body: some View {
         SheetContainer(title: "Ajustes") {
             VStack(alignment: .leading, spacing: 26) {
                 syncSection
+                VStack(alignment: .leading, spacing: 10) {
+                    CaptionLabel(text: "Versión")
+                    Text("Reads \(buildMeta.versionText) · \(buildMeta.commitText)")
+                        .hubFont(\.footnote, digits: true)
+                        .foregroundStyle(Palette.textSecondary)
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     CaptionLabel(text: "Biblioteca")
                     Text("Copia tus EPUB a la carpeta Reads de esta app en Archivos y tira hacia abajo en el inicio para actualizar.")

@@ -158,6 +158,10 @@ struct TerminalView: View {
         }
     }
 
+    private func commit(for app: HubApp) -> String? {
+        app.native == .reads ? hubMeta.commit : app.commit
+    }
+
     private func rowContent(app: HubApp, active: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 9.6) {
             Text(">")
@@ -166,7 +170,7 @@ struct TerminalView: View {
             Text(app.label)
                 .foregroundColor(app.isEnabled ? (active ? Theme.fg : Theme.muted) : Theme.dim)
             Spacer(minLength: 12)
-            MetaColumns(meta: BuildMeta(version: app.version, commit: app.commit), highlighted: active)
+            MetaColumns(meta: BuildMeta(version: app.version, commit: commit(for: app)), highlighted: active)
         }
         .font(Theme.mono)
         .lineLimit(1)
