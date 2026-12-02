@@ -74,11 +74,12 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func apply(_ settings: ReaderSettings) {
         guard settings != applied else { return }
-        let warmChanged = applied.warmImages != settings.warmImages
+        let invertChanged = applied.invertImages != settings.invertImages
+            || (settings.invertImages && applied.theme != settings.theme)
         applied = settings
         view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
-        if warmChanged {
-            let script = EPUBReaderController.imageScript(enabled: settings.warmImages)
+        if invertChanged {
+            let script = EPUBReaderController.imageScript(settings)
             let navigator = navigator
             Task { _ = await navigator.evaluateJavaScript(script) }
         }
@@ -185,24 +186,40 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
 
     func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
-        let source = EPUBReaderController.imageScript(enabled: applied.warmImages)
+        let source = EPUBReaderController.imageScript(applied)
         userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
     }
 
-    private static let warmFilter = "invert(1) hue-rotate(180deg) sepia(0.28) saturate(0.85) brightness(0.9) contrast(0.95)"
-
-    private static func imageScript(enabled: Bool) -> String {
-        """
+    private static func imageScript(_ settings: ReaderSettings) -> String {
+        let enabled = settings.invertImages
+        let values = settings.invertMatrix.map { String(format: "%.4f", $0) }.joined(separator: " ")
+        return """
         (function () {
-          var id = 'reads-img-filter';
-          var existing = document.getElementById(id);
-          if (!\(enabled)) { if (existing) { existing.remove(); } return; }
-          if (!existing) {
-            existing = document.createElement('style');
-            existing.id = id;
-            (document.head || document.documentElement).appendChild(existing);
+          var styleId = 'reads-img-style';
+          var filterId = 'reads-img-filter';
+          var style = document.getElementById(styleId);
+          var holder = document.getElementById(filterId + '-svg');
+          if (!\(enabled)) {
+            if (style) { style.remove(); }
+            if (holder) { holder.remove(); }
+            return;
           }
-          existing.textContent = 'img, svg image { filter: \(warmFilter) !important; }';
+          var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">'
+            + '<filter id="' + filterId + '" color-interpolation-filters="sRGB">'
+            + '<feColorMatrix type="matrix" values="\(values)"/></filter></svg>';
+          if (!holder) {
+            holder = document.createElement('div');
+            holder.id = filterId + '-svg';
+            holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;';
+            (document.body || document.documentElement).appendChild(holder);
+          }
+          holder.innerHTML = svg;
+          if (!style) {
+            style = document.createElement('style');
+            style.id = styleId;
+            (document.head || document.documentElement).appendChild(style);
+          }
+          style.textContent = 'img, svg image { filter: url(#' + filterId + ') !important; }';
         })();
         """
     }
@@ -223,7 +240,6 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         let imageFilter: ImageFilter?
         switch (settings.theme.isDark, settings.imageMode) {
         case (true, .darken): imageFilter = .darken
-        case (true, .invert): imageFilter = .invert
         default: imageFilter = nil
         }
         return EPUBPreferences(

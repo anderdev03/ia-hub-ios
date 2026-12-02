@@ -57,14 +57,12 @@ public enum ReaderImageMode: String, Codable, CaseIterable, Sendable {
     case normal
     case darken
     case invert
-    case warm
 
     public var label: String {
         switch self {
         case .normal: return "Normal"
         case .darken: return "Oscurecer"
         case .invert: return "Invertir"
-        case .warm: return "Cálido"
         }
     }
 }
@@ -118,7 +116,27 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         margins = ReaderSettings.step(margins, direction, 0.25, ReaderSettings.marginsRange)
     }
 
-    public var warmImages: Bool { theme.isDark && imageMode == .warm }
+    public var invertImages: Bool { theme.isDark && imageMode == .invert }
+
+    public var invertMatrix: [Double] { ReaderSettings.invertMatrix(background: theme.background, text: theme.text) }
+
+    public static func invertMatrix(background: UInt32, text: UInt32) -> [Double] {
+        func channel(_ value: UInt32, _ shift: UInt32) -> Double { Double((value >> shift) & 0xFF) / 255 }
+        var rows = [Double]()
+        for shift in [UInt32(16), 8, 0] {
+            let low = channel(background, shift)
+            let high = channel(text, shift)
+            let slope = -(high - low)
+            let offset = high
+            switch shift {
+            case 16: rows += [slope, 0, 0, 0, offset]
+            case 8: rows += [0, slope, 0, 0, offset]
+            default: rows += [0, 0, slope, 0, offset]
+            }
+        }
+        rows += [0, 0, 0, 1, 0]
+        return rows.map { ($0 * 10000).rounded() / 10000 }
+    }
 
     public var fontPercent: Int { Int((fontScale * 100).rounded()) }
 

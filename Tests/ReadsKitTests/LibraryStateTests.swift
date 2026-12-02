@@ -96,19 +96,42 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertEqual(StampFormat.text(Date(timeIntervalSince1970: 1796217408)), "2 dic 14:16:48")
     }
 
-    func testWarmImagesOnlyInDarkThemes() {
+    func testInvertImagesOnlyInDarkThemes() {
         var settings = ReaderSettings()
-        settings.imageMode = .warm
-        settings.theme = .dark
-        XCTAssertTrue(settings.warmImages)
-        settings.theme = .black
-        XCTAssertTrue(settings.warmImages)
-        settings.theme = .sepia
-        XCTAssertFalse(settings.warmImages)
-        settings.theme = .dark
         settings.imageMode = .invert
-        XCTAssertFalse(settings.warmImages)
-        XCTAssertEqual(ReaderSettings.decode(#"{"imageMode":"warm"}"#).imageMode, .warm)
+        settings.theme = .dark
+        XCTAssertTrue(settings.invertImages)
+        settings.theme = .black
+        XCTAssertTrue(settings.invertImages)
+        settings.theme = .sepia
+        XCTAssertFalse(settings.invertImages)
+        settings.theme = .dark
+        settings.imageMode = .darken
+        XCTAssertFalse(settings.invertImages)
+        XCTAssertEqual(ReaderSettings.decode(#"{"imageMode":"warm"}"#).imageMode, .darken)
+    }
+
+    func testInvertMatrixMapsWhiteToBackgroundAndBlackToText() {
+        let background: UInt32 = 0x202021
+        let text: UInt32 = 0xD5C4A1
+        let matrix = ReaderSettings.invertMatrix(background: background, text: text)
+        XCTAssertEqual(matrix.count, 20)
+        func apply(_ input: Double) -> [Double] {
+            (0..<3).map { row in
+                let slope = matrix[row * 5 + row]
+                let offset = matrix[row * 5 + 4]
+                return slope * input + offset
+            }
+        }
+        let white = apply(1)
+        XCTAssertEqual(white[0], Double(0x20) / 255, accuracy: 0.001)
+        XCTAssertEqual(white[1], Double(0x20) / 255, accuracy: 0.001)
+        XCTAssertEqual(white[2], Double(0x21) / 255, accuracy: 0.001)
+        let black = apply(0)
+        XCTAssertEqual(black[0], Double(0xD5) / 255, accuracy: 0.001)
+        XCTAssertEqual(black[1], Double(0xC4) / 255, accuracy: 0.001)
+        XCTAssertEqual(black[2], Double(0xA1) / 255, accuracy: 0.001)
+        XCTAssertEqual(Array(matrix[15...19]), [0, 0, 0, 1, 0])
     }
 
     func testReaderSettings() {
