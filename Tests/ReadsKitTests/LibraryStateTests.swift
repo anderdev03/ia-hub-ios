@@ -96,6 +96,21 @@ final class LibraryStateTests: XCTestCase {
         XCTAssertEqual(StampFormat.text(Date(timeIntervalSince1970: 1796217408)), "2 dic 14:16:48")
     }
 
+    func testWarmImagesOnlyInDarkThemes() {
+        var settings = ReaderSettings()
+        settings.imageMode = .warm
+        settings.theme = .dark
+        XCTAssertTrue(settings.warmImages)
+        settings.theme = .black
+        XCTAssertTrue(settings.warmImages)
+        settings.theme = .sepia
+        XCTAssertFalse(settings.warmImages)
+        settings.theme = .dark
+        settings.imageMode = .invert
+        XCTAssertFalse(settings.warmImages)
+        XCTAssertEqual(ReaderSettings.decode(#"{"imageMode":"warm"}"#).imageMode, .warm)
+    }
+
     func testReaderSettings() {
         var settings = ReaderSettings()
         settings.stepFont(1)

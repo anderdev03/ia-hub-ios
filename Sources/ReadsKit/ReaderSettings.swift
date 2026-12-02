@@ -57,12 +57,14 @@ public enum ReaderImageMode: String, Codable, CaseIterable, Sendable {
     case normal
     case darken
     case invert
+    case warm
 
     public var label: String {
         switch self {
         case .normal: return "Normal"
         case .darken: return "Oscurecer"
         case .invert: return "Invertir"
+        case .warm: return "Cálido"
         }
     }
 }
@@ -115,6 +117,8 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public mutating func stepMargins(_ direction: Int) {
         margins = ReaderSettings.step(margins, direction, 0.25, ReaderSettings.marginsRange)
     }
+
+    public var warmImages: Bool { theme.isDark && imageMode == .warm }
 
     public var fontPercent: Int { Int((fontScale * 100).rounded()) }
 

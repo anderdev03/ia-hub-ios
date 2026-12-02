@@ -1,6 +1,7 @@
 #if canImport(UIKit)
 import Foundation
 import UIKit
+import WebKit
 import ReadiumShared
 import ReadiumNavigator
 import ReadsKit
@@ -73,8 +74,14 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func apply(_ settings: ReaderSettings) {
         guard settings != applied else { return }
+        let warmChanged = applied.warmImages != settings.warmImages
         applied = settings
         view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
+        if warmChanged {
+            let script = EPUBReaderController.imageScript(enabled: settings.warmImages)
+            let navigator = navigator
+            Task { _ = await navigator.evaluateJavaScript(script) }
+        }
         navigator.submitPreferences(EPUBReaderController.preferences(settings))
     }
 
@@ -176,6 +183,29 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     }
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
+
+    func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
+        let source = EPUBReaderController.imageScript(enabled: applied.warmImages)
+        userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+    }
+
+    private static let warmFilter = "invert(1) hue-rotate(180deg) sepia(0.28) saturate(0.85) brightness(0.9) contrast(0.95)"
+
+    private static func imageScript(enabled: Bool) -> String {
+        """
+        (function () {
+          var id = 'reads-img-filter';
+          var existing = document.getElementById(id);
+          if (!\(enabled)) { if (existing) { existing.remove(); } return; }
+          if (!existing) {
+            existing = document.createElement('style');
+            existing.id = id;
+            (document.head || document.documentElement).appendChild(existing);
+          }
+          existing.textContent = 'img, svg image { filter: \(warmFilter) !important; }';
+        })();
+        """
+    }
 
     private static func preferences(_ settings: ReaderSettings) -> EPUBPreferences {
         let family: FontFamily?
