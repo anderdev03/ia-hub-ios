@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import Combine
 import HubDesign
+import ReadsKit
 
 @MainActor
 final class ReaderChromeModel: ObservableObject {
