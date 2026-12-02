@@ -4,13 +4,55 @@ import HubCore
 import HubDesign
 import ReadsKit
 
+private struct SheetHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct CompactSheet: ViewModifier {
+    let height: CGFloat
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content
+                .presentationDetents([.height(height)])
+                .presentationDragIndicator(.visible)
+                .presentationBackgroundInteraction(.enabled)
+        } else {
+            content
+                .presentationDetents([.height(height)])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
 struct ReaderSettingsSheet: View {
     @ObservedObject var prefs: ReaderPrefs
+    @State private var height: CGFloat = 400
 
     var body: some View {
-        SheetContainer(title: "Lectura") {
+        ScrollView {
             ReaderSettingsForm(prefs: prefs)
+                .padding(.horizontal, 18)
+                .padding(.top, 24)
+                .padding(.bottom, 14)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: SheetHeightKey.self, value: proxy.size.height)
+                    }
+                )
         }
+        .onPreferenceChange(SheetHeightKey.self) { value in
+            if value > 0 { height = value }
+        }
+        .foregroundStyle(Palette.textPrimary)
+        .modifier(CompactSheet(height: height))
         .sheetSurface()
     }
 }
@@ -19,40 +61,53 @@ struct ReaderSettingsForm: View {
     @ObservedObject var prefs: ReaderPrefs
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            section("Tema") { themes }
-            section("Texto") {
-                stepper("Tamaño", value: "\(prefs.value.fontPercent) %", canDown: prefs.value.fontScale > ReaderSettings.fontScaleRange.lowerBound, canUp: prefs.value.fontScale < ReaderSettings.fontScaleRange.upperBound) {
-                    prefs.value.stepFont($0)
-                }
-                SoftSegmented(
-                    options: ReaderFont.allCases.map { (key: $0, label: $0.label) },
-                    selection: $prefs.value.font
-                )
-                stepper("Interlineado", value: String(format: "%.1f", prefs.value.lineHeight), canDown: prefs.value.lineHeight > ReaderSettings.lineHeightRange.lowerBound, canUp: prefs.value.lineHeight < ReaderSettings.lineHeightRange.upperBound) {
-                    prefs.value.stepLineHeight($0)
-                }
-                stepper("Márgenes", value: String(format: "%.2g", prefs.value.margins), canDown: prefs.value.margins > ReaderSettings.marginsRange.lowerBound, canUp: prefs.value.margins < ReaderSettings.marginsRange.upperBound) {
-                    prefs.value.stepMargins($0)
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            themes
+            SoftSegmented(
+                options: ReaderFont.allCases.map { (key: $0, label: $0.label) },
+                selection: $prefs.value.font
+            )
+            HStack(alignment: .top, spacing: 10) {
+                stepperCell(
+                    "Tamaño",
+                    value: "\(prefs.value.fontPercent)%",
+                    canDown: prefs.value.fontScale > ReaderSettings.fontScaleRange.lowerBound,
+                    canUp: prefs.value.fontScale < ReaderSettings.fontScaleRange.upperBound
+                ) { prefs.value.stepFont($0) }
+                stepperCell(
+                    "Interlineado",
+                    value: String(format: "%.1f", prefs.value.lineHeight),
+                    canDown: prefs.value.lineHeight > ReaderSettings.lineHeightRange.lowerBound,
+                    canUp: prefs.value.lineHeight < ReaderSettings.lineHeightRange.upperBound
+                ) { prefs.value.stepLineHeight($0) }
+                stepperCell(
+                    "Márgenes",
+                    value: String(format: "%.2g", prefs.value.margins),
+                    canDown: prefs.value.margins > ReaderSettings.marginsRange.lowerBound,
+                    canUp: prefs.value.margins < ReaderSettings.marginsRange.upperBound
+                ) { prefs.value.stepMargins($0) }
             }
             if prefs.value.theme.isDark {
-                section("Imágenes en modo oscuro") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Imágenes")
+                        .hubFont(\.caption2)
+                        .foregroundStyle(Palette.textTertiary)
                     SoftSegmented(
                         options: ReaderImageMode.allCases.map { (key: $0, label: $0.label) },
                         selection: $prefs.value.imageMode
                     )
                 }
             }
-            section("Página") {
-                toggle("Texto justificado", $prefs.value.justify)
-                toggle("Guionización", $prefs.value.hyphens)
-                toggle("Desplazamiento continuo", $prefs.value.scroll)
-                toggle("Estilos del libro", $prefs.value.publisherStyles)
+            FlowLayout(hSpacing: 8, vSpacing: 8) {
+                flag("Justificado", $prefs.value.justify)
+                flag("Guiones", $prefs.value.hyphens)
+                flag("Scroll continuo", $prefs.value.scroll)
+                flag("Estilos del libro", $prefs.value.publisherStyles)
+                SoftChip(title: "Restablecer", systemImage: "arrow.counterclockwise") {
+                    Haptics.selection()
+                    prefs.value = ReaderSettings()
+                }
             }
-            Button("Restablecer") { prefs.value = ReaderSettings() }
-                .hubFont(\.subhead)
-                .foregroundStyle(Palette.textSecondary)
         }
     }
 
@@ -64,12 +119,12 @@ struct ReaderSettingsForm: View {
                     Haptics.selection()
                     prefs.value.theme = theme
                 } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 5) {
                         Text("Aa")
-                            .font(.system(size: 20, design: .serif))
+                            .font(.system(size: 19, design: .serif))
                             .foregroundStyle(Color(hex: theme.text))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
+                            .frame(height: 44)
                             .background(Color(hex: theme.background))
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(
@@ -88,23 +143,25 @@ struct ReaderSettingsForm: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CaptionLabel(text: title)
-            content()
+    private func stepperCell(_ title: String, value: String, canDown: Bool, canUp: Bool, step: @escaping (Int) -> Void) -> some View {
+        VStack(spacing: 6) {
+            Text(title)
+                .hubFont(\.caption2)
+                .foregroundStyle(Palette.textTertiary)
+                .lineLimit(1)
+            HStack(spacing: 0) {
+                stepButton("minus", enabled: canDown) { step(-1) }
+                Text(value)
+                    .hubFont(\.subhead, weight: .semibold, digits: true)
+                    .frame(maxWidth: .infinity)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                stepButton("plus", enabled: canUp) { step(1) }
+            }
+            .padding(2)
+            .background(Capsule().fill(Palette.soft))
         }
-    }
-
-    private func stepper(_ title: String, value: String, canDown: Bool, canUp: Bool, step: @escaping (Int) -> Void) -> some View {
-        HStack {
-            Text(title).hubFont(\.subhead)
-            Spacer()
-            stepButton("minus", enabled: canDown) { step(-1) }
-            Text(value)
-                .hubFont(\.subhead, digits: true)
-                .frame(minWidth: 52)
-            stepButton("plus", enabled: canUp) { step(1) }
-        }
+        .frame(maxWidth: .infinity)
     }
 
     private func stepButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -114,19 +171,19 @@ struct ReaderSettingsForm: View {
         } label: {
             Image(systemName: symbol)
                 .hubFont(\.subhead, weight: .light)
-                .frame(width: 38, height: 34)
-                .softFill(radius: 10)
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
     }
 
-    private func toggle(_ title: String, _ binding: Binding<Bool>) -> some View {
-        Toggle(isOn: binding) {
-            Text(title).hubFont(\.subhead)
+    private func flag(_ title: String, _ binding: Binding<Bool>) -> some View {
+        SoftChip(title: title, systemImage: binding.wrappedValue ? "checkmark" : nil, selected: binding.wrappedValue) {
+            Haptics.selection()
+            binding.wrappedValue.toggle()
         }
-        .tint(Palette.accent)
     }
 }
 

@@ -83,7 +83,10 @@ struct ReaderScreen: View {
         .preferredColorScheme(theme.isDark ? ColorScheme.dark : ColorScheme.light)
         .task {
             model.onClose = onClose
-            model.onSettings = { showSettings = true }
+            model.onSettings = {
+                model.visible = false
+                showSettings = true
+            }
             model.onSync = { Task { await checkRemote(manual: true) } }
             model.canSync = sync.isConfigured
             await open()
@@ -105,7 +108,6 @@ struct ReaderScreen: View {
         .onDisappear { library.flush() }
         .sheet(isPresented: $showSettings) {
             ReaderSettingsSheet(prefs: prefs)
-                .presentationDetents([.medium, .large])
         }
     }
 
