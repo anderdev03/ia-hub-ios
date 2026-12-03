@@ -248,40 +248,17 @@ struct ReaderHighlightContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.text)
-                .hubFont(\.subhead)
-                .lineLimit(4)
-                .padding(.leading, 10)
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color(hex: model.color.hex(for: theme)))
-                        .frame(width: 4)
-                }
-            TextField("Añadir una nota", text: $model.note, axis: .vertical)
-                .hubFont(\.subhead)
-                .lineLimit(1...4)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .softFill(radius: 12)
-                .onChange(of: model.note) { value in model.onNote(value) }
-            HStack(spacing: 10) {
-                ForEach(HighlightColor.allCases, id: \.self) { color in
-                    Button {
-                        Haptics.selection()
-                        model.color = color
-                        model.onColor(color)
-                    } label: {
-                        Circle()
-                            .fill(Color(hex: color.hex(for: theme)))
-                            .frame(width: 28, height: 28)
-                            .overlay(
-                                Circle().strokeBorder(Palette.textPrimary.opacity(model.color == color ? 0.9 : 0), lineWidth: 2)
-                            )
+            HStack(alignment: .top, spacing: 8) {
+                Text(model.text)
+                    .hubFont(\.subhead)
+                    .lineLimit(4)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(Color(hex: model.color.hex(for: theme)))
+                            .frame(width: 4)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(color.label)
-                }
-                Spacer()
+                Spacer(minLength: 0)
                 Button {
                     Haptics.tap()
                     model.onDelete()
@@ -295,7 +272,40 @@ struct ReaderHighlightContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Borrar subrayado")
             }
+            TextField("Añadir una nota", text: $model.note, axis: .vertical)
+                .hubFont(\.subhead)
+                .lineLimit(1...4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .softFill(radius: 12)
+                .onChange(of: model.note) { value in model.onNote(value) }
+            HStack(spacing: 6) {
+                ForEach(HighlightColor.tones, id: \.self) { color in swatch(color) }
+                Rectangle()
+                    .fill(Palette.glassBorder)
+                    .frame(width: 1, height: 20)
+                    .padding(.horizontal, 3)
+                ForEach(HighlightColor.neutrals, id: \.self) { color in swatch(color) }
+            }
         }
+    }
+
+    private func swatch(_ color: HighlightColor) -> some View {
+        Button {
+            Haptics.selection()
+            model.color = color
+            model.onColor(color)
+        } label: {
+            Circle()
+                .fill(Color(hex: color.hex(for: theme)))
+                .frame(width: 24, height: 24)
+                .overlay(
+                    Circle().strokeBorder(Palette.textPrimary.opacity(model.color == color ? 0.9 : 0), lineWidth: 2)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(color.label)
     }
 }
 

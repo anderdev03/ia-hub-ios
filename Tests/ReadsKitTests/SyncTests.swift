@@ -414,9 +414,11 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(HighlightColor(server: "#ff0"), .yellow)
         XCTAssertEqual(HighlightColor(server: nil), .yellow)
         XCTAssertEqual(HighlightColor(server: "Purple"), .purple)
-        XCTAssertEqual(HighlightColor.allCases.count, 7)
+        XCTAssertEqual(HighlightColor.allCases.count, 10)
+        XCTAssertEqual(HighlightColor.tones.count + HighlightColor.neutrals.count, 10)
+        XCTAssertEqual(HighlightColor(server: "beigeDark"), .beigeDark)
         for theme in ReaderTheme.allCases {
-            XCTAssertEqual(Set(HighlightColor.allCases.map { $0.hex(for: theme) }).count, 7)
+            XCTAssertEqual(Set(HighlightColor.allCases.map { $0.hex(for: theme) }).count, 10)
         }
         XCTAssertNotEqual(HighlightColor.yellow.hex(for: .sepia), HighlightColor.yellow.hex(for: .dark))
         XCTAssertEqual(HighlightColor.yellow.hex(for: .dark), HighlightColor.yellow.hex(for: .black))

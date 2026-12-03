@@ -314,7 +314,12 @@ final class ReaderContainerController: UIViewController {
 
         setup(top)
         setup(bottom)
-        setup(panel)
+        panel.sizingOptions = .intrinsicContentSize
+        panel.view.backgroundColor = .clear
+        panel.view.translatesAutoresizingMaskIntoConstraints = false
+        panel.view.alpha = 0
+        panel.view.isUserInteractionEnabled = false
+        embed(panel)
         fold.view.backgroundColor = .clear
         fold.view.translatesAutoresizingMaskIntoConstraints = false
         embed(fold)
@@ -362,14 +367,22 @@ final class ReaderContainerController: UIViewController {
     }
 
     private func setPanel(_ shown: Bool) {
-        let host = panel.view
-        guard let host else { return }
-        if shown { host.isHidden = false }
+        guard let host = panel.view else { return }
+        host.isUserInteractionEnabled = shown
+        if shown {
+            host.setNeedsLayout()
+            view.layoutIfNeeded()
+            host.invalidateIntrinsicContentSize()
+        }
         UIView.animate(withDuration: 0.2, animations: {
             host.alpha = shown ? 1 : 0
-        }, completion: { _ in
-            if !shown { host.isHidden = true }
         })
+        if shown {
+            DispatchQueue.main.async { [weak self] in
+                host.invalidateIntrinsicContentSize()
+                self?.view.layoutIfNeeded()
+            }
+        }
     }
 
     private func setBars(_ visible: Bool) {

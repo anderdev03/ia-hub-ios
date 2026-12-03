@@ -8,6 +8,12 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
     case orange
     case purple
     case aqua
+    case beigeLight
+    case beige
+    case beigeDark
+
+    public static let tones: [HighlightColor] = [.yellow, .green, .blue, .rose, .orange, .purple, .aqua]
+    public static let neutrals: [HighlightColor] = [.beigeLight, .beige, .beigeDark]
 
     public var label: String {
         switch self {
@@ -18,6 +24,9 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
         case .orange: return "Naranja"
         case .purple: return "Morado"
         case .aqua: return "Turquesa"
+        case .beigeLight: return "Beige claro"
+        case .beige: return "Beige"
+        case .beigeDark: return "Beige oscuro"
         }
     }
 
@@ -32,6 +41,9 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
             case .orange: return 0xD09A68
             case .purple: return 0xAB92A5
             case .aqua: return 0x92AD96
+            case .beigeLight: return 0xD9CAA6
+            case .beige: return 0xC2B08A
+            case .beigeDark: return 0xA48F66
             }
         case .dark, .black:
             switch self {
@@ -42,12 +54,16 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
             case .orange: return 0xC48A5A
             case .purple: return 0x9C7E96
             case .aqua: return 0x86A38A
+            case .beigeLight: return 0xDCCFB0
+            case .beige: return 0xBFAF8C
+            case .beigeDark: return 0x8F8068
             }
         }
     }
 
     public init(server: String?) {
-        self = server.flatMap { HighlightColor(rawValue: $0.lowercased()) } ?? .yellow
+        let wanted = server?.lowercased()
+        self = HighlightColor.allCases.first { $0.rawValue.lowercased() == wanted } ?? .yellow
     }
 }
 
