@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import HubDesign
 import ReadsKit
 
-enum HomeSheet: Identifiable {
+enum ReadsHomeSheet: Identifiable {
     case settings
     case stats
 
@@ -22,7 +22,7 @@ struct ReadsHomeView: View {
     @State private var sort: LibrarySort = .recent
     @State private var query = ""
     @State private var showImporter = false
-    @State private var sheet: HomeSheet?
+    @State private var sheet: ReadsHomeSheet?
     @State private var newCollection = false
     @State private var collectionName = ""
     @State private var renaming: BookCollection?
