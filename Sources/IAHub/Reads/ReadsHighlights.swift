@@ -15,7 +15,7 @@ struct HighlightDecoration {
     let locator: String?
     let spine: Int
     let text: String
-    let hex: UInt32
+    let color: HighlightColor
 }
 
 @MainActor
@@ -43,7 +43,7 @@ final class ReadsHighlights: ObservableObject {
                 locator: item.locator.isEmpty ? nil : item.locator,
                 spine: item.spine,
                 text: item.text,
-                hex: item.color.hex
+                color: item.color
             )
         }
     }

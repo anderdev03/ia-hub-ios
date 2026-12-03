@@ -275,7 +275,7 @@ struct ReaderScreen: View {
 
     private func refreshHighlightRows() {
         tocModel.highlights = highlights.items(for: book.id).map { item in
-            HighlightRow(id: item.id, text: item.text, note: item.note, hex: item.color.hex)
+            HighlightRow(id: item.id, text: item.text, note: item.note, color: item.color)
         }
     }
 

@@ -21,7 +21,7 @@ struct HighlightRow: Identifiable {
     let id: String
     let text: String
     let note: String
-    let hex: UInt32
+    let color: HighlightColor
 }
 
 struct BookmarkRow: Identifiable {
@@ -72,6 +72,7 @@ final class ReaderSearchModel: ObservableObject {
 
 struct ReaderTocContent: View {
     @ObservedObject var model: ReaderTocModel
+    let theme: ReaderTheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -186,7 +187,7 @@ struct ReaderTocContent: View {
                         } label: {
                             HStack(alignment: .top, spacing: 10) {
                                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(Color(hex: row.hex))
+                                    .fill(Color(hex: row.color.hex(for: theme)))
                                     .frame(width: 4)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(row.text)
@@ -243,6 +244,7 @@ struct ReaderNoteContent: View {
 
 struct ReaderHighlightContent: View {
     @ObservedObject var model: ReaderHighlightModel
+    let theme: ReaderTheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -252,7 +254,7 @@ struct ReaderHighlightContent: View {
                 .padding(.leading, 10)
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color(hex: model.color.hex))
+                        .fill(Color(hex: model.color.hex(for: theme)))
                         .frame(width: 4)
                 }
             TextField("Añadir una nota", text: $model.note, axis: .vertical)
@@ -270,7 +272,7 @@ struct ReaderHighlightContent: View {
                         model.onColor(color)
                     } label: {
                         Circle()
-                            .fill(Color(hex: color.hex))
+                            .fill(Color(hex: color.hex(for: theme)))
                             .frame(width: 28, height: 28)
                             .overlay(
                                 Circle().strokeBorder(Palette.textPrimary.opacity(model.color == color ? 0.9 : 0), lineWidth: 2)

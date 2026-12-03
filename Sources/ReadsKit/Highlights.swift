@@ -21,15 +21,28 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    public var hex: UInt32 {
-        switch self {
-        case .yellow: return 0xFABD2F
-        case .green: return 0xB8BB26
-        case .blue: return 0x83A598
-        case .rose: return 0xD3869B
-        case .orange: return 0xFE8019
-        case .purple: return 0xB16286
-        case .aqua: return 0x8EC07C
+    public func hex(for theme: ReaderTheme) -> UInt32 {
+        switch theme {
+        case .sepia:
+            switch self {
+            case .yellow: return 0xD2B258
+            case .green: return 0xA3AC76
+            case .blue: return 0x86A3A6
+            case .rose: return 0xC48F8C
+            case .orange: return 0xD09A68
+            case .purple: return 0xAB92A5
+            case .aqua: return 0x92AD96
+            }
+        case .dark, .black:
+            switch self {
+            case .yellow: return 0xC9A85C
+            case .green: return 0x9AA36A
+            case .blue: return 0x7B9AA0
+            case .rose: return 0xB97F86
+            case .orange: return 0xC48A5A
+            case .purple: return 0x9C7E96
+            case .aqua: return 0x86A38A
+            }
         }
     }
 

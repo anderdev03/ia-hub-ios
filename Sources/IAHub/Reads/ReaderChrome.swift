@@ -175,29 +175,38 @@ struct ReaderBottomBar: View {
     }
 }
 
-struct ReaderFoldView: View {
+struct ReaderRibbonView: View {
     @ObservedObject var model: ReaderChromeModel
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            if model.pageBookmarked {
-                FoldShape()
-                    .fill(Palette.accent)
-                    .frame(width: 34, height: 34)
-                    .shadow(color: Color.black.opacity(0.25), radius: 2, x: -1, y: 1)
+        ZStack(alignment: .top) {
+            if model.pageBookmarked && !model.visible {
+                Button {
+                    model.onBookmark()
+                } label: {
+                    RibbonShape()
+                        .fill(Palette.accent.opacity(0.92))
+                        .frame(width: 16, height: 30)
+                        .shadow(color: Color.black.opacity(0.22), radius: 1.5, x: 0, y: 1)
+                        .frame(width: 44, height: 44, alignment: .top)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Quitar marcador de esta página")
             }
         }
-        .frame(width: 34, height: 34)
-        .allowsHitTesting(false)
+        .frame(width: 44, height: 44, alignment: .top)
     }
 }
 
-struct FoldShape: Shape {
+struct RibbonShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - rect.width * 0.45))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()
         return path
     }
@@ -241,13 +250,13 @@ struct ReaderPanelView: View {
         case .sync?:
             ReaderSyncContent(model: syncModel)
         case .toc?:
-            ReaderTocContent(model: tocModel)
+            ReaderTocContent(model: tocModel, theme: prefs.value.theme)
         case .search?:
             ReaderSearchContent(model: searchModel)
         case .note?:
             ReaderNoteContent(text: model.note)
         case .highlight?:
-            ReaderHighlightContent(model: highlightModel)
+            ReaderHighlightContent(model: highlightModel, theme: prefs.value.theme)
         case nil:
             EmptyView()
         }
@@ -261,7 +270,7 @@ final class ReaderContainerController: UIViewController {
     private let top: UIHostingController<ReaderTopBar>
     private let bottom: UIHostingController<ReaderBottomBar>
     private let panel: UIHostingController<ReaderPanelView>
-    private let fold: UIHostingController<ReaderFoldView>
+    private let fold: UIHostingController<ReaderRibbonView>
     private var cancellable: AnyCancellable?
     private var panelCancellable: AnyCancellable?
 
@@ -288,7 +297,7 @@ final class ReaderContainerController: UIViewController {
                 highlightModel: highlightModel
             )
         )
-        fold = UIHostingController(rootView: ReaderFoldView(model: model))
+        fold = UIHostingController(rootView: ReaderRibbonView(model: model))
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -307,14 +316,13 @@ final class ReaderContainerController: UIViewController {
         setup(bottom)
         setup(panel)
         fold.view.backgroundColor = .clear
-        fold.view.isUserInteractionEnabled = false
         fold.view.translatesAutoresizingMaskIntoConstraints = false
         embed(fold)
         NSLayoutConstraint.activate([
             fold.view.topAnchor.constraint(equalTo: view.topAnchor),
-            fold.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            fold.view.widthAnchor.constraint(equalToConstant: 34),
-            fold.view.heightAnchor.constraint(equalToConstant: 34),
+            fold.view.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+            fold.view.widthAnchor.constraint(equalToConstant: 44),
+            fold.view.heightAnchor.constraint(equalToConstant: 44),
         ])
         let panelWidth = panel.view.widthAnchor.constraint(equalTo: view.widthAnchor)
         panelWidth.priority = .defaultHigh

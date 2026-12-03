@@ -97,7 +97,7 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
 
     func apply(_ settings: ReaderSettings) {
         guard settings != applied else { return }
-        let styleChanged = applied.highlightLine != settings.highlightLine
+        let styleChanged = applied.highlightLine != settings.highlightLine || applied.theme != settings.theme
         applied = settings
         view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
         if styleChanged { applyHighlights(lastHighlights) }
@@ -280,8 +280,8 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                     id: item.id,
                     locator: locator,
                     style: applied.highlightLine
-                        ? .underline(tint: UIColor(rgb: item.hex), isActive: false)
-                        : .highlight(tint: UIColor(rgb: item.hex), isActive: false)
+                        ? .underline(tint: UIColor(rgb: item.color.hex(for: applied.theme)), isActive: false)
+                        : .highlight(tint: UIColor(rgb: item.color.hex(for: applied.theme)), isActive: false)
                 )
             )
         }
