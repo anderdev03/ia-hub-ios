@@ -213,6 +213,7 @@ struct RibbonShape: Shape {
 }
 
 struct ReaderPanelView: View {
+    let panel: ReaderPanel
     @ObservedObject var model: ReaderChromeModel
     @ObservedObject var prefs: ReaderPrefs
     @ObservedObject var syncModel: ReaderSyncModel
@@ -244,21 +245,19 @@ struct ReaderPanelView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch model.panel {
-        case .settings?:
+        switch panel {
+        case .settings:
             ReaderSettingsForm(prefs: prefs)
-        case .sync?:
+        case .sync:
             ReaderSyncContent(model: syncModel)
-        case .toc?:
+        case .toc:
             ReaderTocContent(model: tocModel, theme: prefs.value.theme)
-        case .search?:
+        case .search:
             ReaderSearchContent(model: searchModel)
-        case .note?:
+        case .note:
             ReaderNoteContent(text: model.note)
-        case .highlight?:
+        case .highlight:
             ReaderHighlightContent(model: highlightModel, theme: prefs.value.theme)
-        case nil:
-            EmptyView()
         }
     }
 }
@@ -335,8 +334,8 @@ final class ReaderContainerController: UIViewController {
         cancellable = model.$visible.removeDuplicates().sink { [weak self] visible in
             self?.setBars(visible)
         }
-        panelCancellable = model.$panel.map { $0 != nil }.removeDuplicates().sink { [weak self] shown in
-            self?.setPanel(shown)
+        panelCancellable = model.$panel.removeDuplicates().sink { [weak self] kind in
+            self?.setPanel(kind)
         }
         ribbonCancellable = model.$pageBookmarked.combineLatest(model.$visible).sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateRibbon() }
@@ -359,19 +358,25 @@ final class ReaderContainerController: UIViewController {
         child.didMove(toParent: self)
     }
 
-    private func setPanel(_ shown: Bool) {
-        if shown {
-            guard panelHost == nil else { return }
-            let host = UIHostingController(
-                rootView: ReaderPanelView(
-                    model: model,
-                    prefs: prefs,
-                    syncModel: syncModel,
-                    tocModel: tocModel,
-                    searchModel: searchModel,
-                    highlightModel: highlightModel
-                )
-            )
+    private func panelView(_ kind: ReaderPanel) -> ReaderPanelView {
+        ReaderPanelView(
+            panel: kind,
+            model: model,
+            prefs: prefs,
+            syncModel: syncModel,
+            tocModel: tocModel,
+            searchModel: searchModel,
+            highlightModel: highlightModel
+        )
+    }
+
+    private func setPanel(_ kind: ReaderPanel?) {
+        if let kind {
+            if let host = panelHost {
+                host.rootView = panelView(kind)
+                return
+            }
+            let host = UIHostingController(rootView: panelView(kind))
             host.sizingOptions = .intrinsicContentSize
             host.view.backgroundColor = .clear
             host.view.translatesAutoresizingMaskIntoConstraints = false
