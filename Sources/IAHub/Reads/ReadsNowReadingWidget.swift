@@ -44,6 +44,7 @@ struct ReadsNowReadingWidget: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+                    .coverTone()
             } else {
                 ZStack {
                     Palette.bg2

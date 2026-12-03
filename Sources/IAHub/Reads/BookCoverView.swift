@@ -3,6 +3,12 @@ import SwiftUI
 import HubDesign
 import ReadsKit
 
+extension View {
+    func coverTone() -> some View {
+        saturation(0.78)
+    }
+}
+
 struct BookCoverView: View {
     let book: Book
     @ObservedObject var library: ReadsLibrary
@@ -14,6 +20,7 @@ struct BookCoverView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+                    .coverTone()
             } else {
                 placeholder
             }
