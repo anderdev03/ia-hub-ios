@@ -63,7 +63,18 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
 
     public init(server: String?) {
         let wanted = server?.lowercased()
-        self = HighlightColor.allCases.first { $0.rawValue.lowercased() == wanted } ?? .yellow
+        if let match = HighlightColor.allCases.first(where: { $0.rawValue.lowercased() == wanted }) {
+            self = match
+            return
+        }
+        switch wanted {
+        case "gray", "grey", "": self = .beige
+        case "red", "pink": self = .rose
+        case "olive", "lime": self = .green
+        case "cyan", "teal": self = .aqua
+        case "violet", "magenta": self = .purple
+        default: self = .yellow
+        }
     }
 }
 
@@ -163,6 +174,12 @@ public struct HighlightSet: Codable, Equatable, Sendable {
         items.append(highlight)
         dirty.insert(highlight.id)
         return highlight
+    }
+
+    public mutating func resolve(id: String, locator: String, spine: Int) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].locator = locator
+        items[index].spine = spine
     }
 
     public mutating func update(id: String, note: String? = nil, color: HighlightColor? = nil) {

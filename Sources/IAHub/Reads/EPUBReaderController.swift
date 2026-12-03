@@ -27,6 +27,8 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     private var highlightLocators = [String: Locator]()
     private var lastHighlights = [HighlightDecoration]()
     private var chapterTitles = [Int: String]()
+    private var exactChapterIndices = [String: [Int]]()
+    private var resolvedLocators = [String: Locator]()
     private static let highlightGroup = "reads-highlights"
     private(set) var totalPositions = 0
     private var chapterPositions: ChapterPositions?
@@ -293,7 +295,49 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         return await navigator.go(to: locator)
     }
 
+    func applyHighlightsResolving(_ list: [HighlightDecoration]) async -> [HighlightResolution] {
+        let resolutions = await resolveHighlights(list)
+        applyHighlights(list)
+        return resolutions
+    }
+
+    private func resolveHighlights(_ list: [HighlightDecoration]) async -> [HighlightResolution] {
+        if exactChapterIndices.isEmpty { await loadChapterTitles() }
+        let order = publication.readingOrder
+        var resolutions = [HighlightResolution]()
+        for item in list where (item.locator ?? "").isEmpty && resolvedLocators[item.id] == nil {
+            var index: Int?
+            if item.spine > 0, order.indices.contains(item.spine) {
+                index = item.spine
+            } else if let matches = exactChapterIndices[item.chapter.trimmingCharacters(in: .whitespacesAndNewlines)], matches.count == 1 {
+                index = matches.first
+            }
+            var locator: Locator?
+            if let index, order.indices.contains(index) {
+                let link = order[index]
+                locator = Locator(href: link.url(), mediaType: link.mediaType ?? .xhtml, text: Locator.Text(highlight: item.text))
+            } else {
+                locator = await locatorBySearch(item.text)
+            }
+            guard let locator, let json = try? locator.jsonString() else { continue }
+            resolvedLocators[item.id] = locator
+            resolutions.append(
+                HighlightResolution(id: item.id, locator: json, spine: order.firstIndexWithHREF(locator.href) ?? 0)
+            )
+        }
+        return resolutions
+    }
+
+    private func locatorBySearch(_ text: String) async -> Locator? {
+        let snippet = String(text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(60))
+        guard snippet.count >= 6, case .success(let iterator) = await publication.search(query: snippet) else { return nil }
+        defer { iterator.close() }
+        guard case .success(let collection?) = await iterator.next(), let first = collection.locators.first else { return nil }
+        return first.copy(text: { $0.highlight = text })
+    }
+
     private func highlightLocator(for item: HighlightDecoration) -> Locator? {
+        if let cached = resolvedLocators[item.id] { return cached }
         if let json = item.locator, !json.isEmpty, let locator = try? Locator(jsonString: json) { return locator }
         let order = publication.readingOrder
         guard order.indices.contains(item.spine) else { return nil }
@@ -315,6 +359,9 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
             }
         }
         walk(links)
+        var byTitle = [String: [Int]]()
+        for (index, title) in byIndex { byTitle[title, default: []].append(index) }
+        exactChapterIndices = byTitle
         var filled = [Int: String]()
         var last: String?
         for index in order.indices {

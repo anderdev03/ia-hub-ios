@@ -14,8 +14,15 @@ struct HighlightDecoration {
     let id: String
     let locator: String?
     let spine: Int
+    let chapter: String
     let text: String
     let color: HighlightColor
+}
+
+struct HighlightResolution {
+    let id: String
+    let locator: String
+    let spine: Int
 }
 
 @MainActor
@@ -42,6 +49,7 @@ final class ReadsHighlights: ObservableObject {
                 id: item.id,
                 locator: item.locator.isEmpty ? nil : item.locator,
                 spine: item.spine,
+                chapter: item.chapter,
                 text: item.text,
                 color: item.color
             )
@@ -55,6 +63,13 @@ final class ReadsHighlights: ObservableObject {
         sets[bookID] = set
         persist()
         return created
+    }
+
+    func resolve(bookID: String, resolutions: [HighlightResolution]) {
+        guard !resolutions.isEmpty, var set = sets[bookID] else { return }
+        for item in resolutions { set.resolve(id: item.id, locator: item.locator, spine: item.spine) }
+        sets[bookID] = set
+        persist()
     }
 
     func update(bookID: String, id: String, note: String? = nil, color: HighlightColor? = nil) {

@@ -413,6 +413,11 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(HighlightColor(server: "GREEN"), .green)
         XCTAssertEqual(HighlightColor(server: "#ff0"), .yellow)
         XCTAssertEqual(HighlightColor(server: nil), .yellow)
+        XCTAssertEqual(HighlightColor(server: ""), .beige)
+        XCTAssertEqual(HighlightColor(server: "gray"), .beige)
+        XCTAssertEqual(HighlightColor(server: "red"), .rose)
+        XCTAssertEqual(HighlightColor(server: "cyan"), .aqua)
+        XCTAssertEqual(HighlightColor(server: "algo raro"), .yellow)
         XCTAssertEqual(HighlightColor(server: "Purple"), .purple)
         XCTAssertEqual(HighlightColor.allCases.count, 10)
         XCTAssertEqual(HighlightColor.tones.count + HighlightColor.neutrals.count, 10)
@@ -443,6 +448,17 @@ final class KOSyncTests: XCTestCase {
         set.remove(id: first!.id)
         XCTAssertTrue(set.active.isEmpty)
         XCTAssertEqual(set.pending.first?.deleted, true)
+    }
+
+    func testResolveDoesNotMarkDirty() {
+        var set = HighlightSet()
+        set.merge([RemoteHighlight(id: "ko-1", spine: 0, chapter: "Capítulo 39", text: "Adonasium", note: "", color: "gray", createdAt: Date(), deleted: false)])
+        XCTAssertEqual(set.highlight(id: "ko-1")?.spine, 0)
+        XCTAssertEqual(set.highlight(id: "ko-1")?.color, .beige)
+        set.resolve(id: "ko-1", locator: "{\"href\":\"x\"}", spine: 53)
+        XCTAssertEqual(set.highlight(id: "ko-1")?.spine, 53)
+        XCTAssertFalse(set.highlight(id: "ko-1")!.locator.isEmpty)
+        XCTAssertTrue(set.pending.isEmpty)
     }
 
     func testHighlightMerge() {

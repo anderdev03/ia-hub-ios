@@ -270,7 +270,12 @@ struct ReaderScreen: View {
     }
 
     private func applyHighlights() {
-        handle.reader?.applyHighlights(highlights.decorations(for: book.id))
+        let list = highlights.decorations(for: book.id)
+        guard let reader = handle.reader else { return }
+        Task {
+            let resolved = await reader.applyHighlightsResolving(list)
+            highlights.resolve(bookID: book.id, resolutions: resolved)
+        }
     }
 
     private func refreshHighlightRows() {
