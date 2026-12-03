@@ -131,6 +131,21 @@ final class ReadsLibrary: ObservableObject {
         scheduleSave()
     }
 
+    func setRating(_ id: String, _ rating: Int?) {
+        state.setRating(id: id, rating)
+        persist()
+    }
+
+    func setDates(_ id: String, started: Date?, finished: Date?) {
+        state.setDates(id: id, started: started, finished: finished)
+        persist()
+    }
+
+    func setPageCount(_ id: String, _ count: Int) {
+        state.setPageCount(id: id, count)
+        persist()
+    }
+
     func flush() {
         saveTask?.cancel()
         saveTask = nil

@@ -508,6 +508,39 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(state.unreadBooks.map(\.id), ["d", "a"])
     }
 
+    func testBookDatesRatingAndPages() {
+        let t0 = Date(timeIntervalSince1970: 10_000)
+        var state = LibraryState(books: [Book(id: "a", fileName: "a.epub", title: "A", author: "")])
+        state.recordProgress(id: "a", progress: 0.2, locator: nil, at: t0)
+        XCTAssertEqual(state.books[0].startedAt, t0)
+        XCTAssertNil(state.books[0].finishedAt)
+        state.recordProgress(id: "a", progress: 1.0, locator: nil, at: t0.addingTimeInterval(500))
+        XCTAssertEqual(state.books[0].finishedAt, t0.addingTimeInterval(500))
+        state.recordProgress(id: "a", progress: 0.5, locator: nil, at: t0.addingTimeInterval(900))
+        XCTAssertNil(state.books[0].finishedAt)
+        XCTAssertEqual(state.books[0].startedAt, t0)
+        state.setFinished(id: "a", true, at: t0.addingTimeInterval(2_000))
+        XCTAssertEqual(state.books[0].finishedAt, t0.addingTimeInterval(2_000))
+        state.setFinished(id: "a", false)
+        XCTAssertNil(state.books[0].finishedAt)
+        state.setRating(id: "a", 14)
+        XCTAssertEqual(state.books[0].rating, 10)
+        state.setRating(id: "a", nil)
+        XCTAssertNil(state.books[0].rating)
+        state.setPageCount(id: "a", 672)
+        state.setPageCount(id: "a", 0)
+        XCTAssertEqual(state.books[0].pageCount, 672)
+        state.setDates(id: "a", started: t0, finished: nil)
+        XCTAssertEqual(state.books[0].startedAt, t0)
+    }
+
+    func testOldLibraryStateStillDecodes() throws {
+        let json = #"{"books":[{"id":"x","fileName":"x.epub","title":"X","author":"Y","addedAt":0,"progress":0.4,"markedFinished":false}],"collections":[]}"#
+        let state = try JSONDecoder().decode(LibraryState.self, from: Data(json.utf8))
+        XCTAssertEqual(state.books.first?.progress, 0.4)
+        XCTAssertNil(state.books.first?.rating)
+    }
+
     func testResolveDoesNotMarkDirty() {
         var set = HighlightSet()
         set.merge([RemoteHighlight(id: "ko-1", spine: 0, chapter: "Capítulo 39", text: "Adonasium", note: "", color: "gray", createdAt: Date(), deleted: false)])

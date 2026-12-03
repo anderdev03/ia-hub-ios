@@ -16,6 +16,10 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var progress: Double
     public var locator: String?
     public var markedFinished: Bool
+    public var startedAt: Date?
+    public var finishedAt: Date?
+    public var rating: Int?
+    public var pageCount: Int?
 
     public init(
         id: String,
@@ -26,7 +30,11 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         lastOpenedAt: Date? = nil,
         progress: Double = 0,
         locator: String? = nil,
-        markedFinished: Bool = false
+        markedFinished: Bool = false,
+        startedAt: Date? = nil,
+        finishedAt: Date? = nil,
+        rating: Int? = nil,
+        pageCount: Int? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -37,6 +45,10 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.progress = progress
         self.locator = locator
         self.markedFinished = markedFinished
+        self.startedAt = startedAt
+        self.finishedAt = finishedAt
+        self.rating = rating
+        self.pageCount = pageCount
     }
 
     public static let finishedThreshold = 0.99

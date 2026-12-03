@@ -90,6 +90,12 @@ public struct LibraryState: Codable, Equatable, Sendable {
         if let locator { books[index].locator = locator }
         books[index].lastOpenedAt = date
         if progress < Book.finishedThreshold { books[index].markedFinished = false }
+        if progress > 0, books[index].startedAt == nil { books[index].startedAt = date }
+        if books[index].status == .finished {
+            if books[index].finishedAt == nil { books[index].finishedAt = date }
+        } else {
+            books[index].finishedAt = nil
+        }
     }
 
     @discardableResult
@@ -100,6 +106,12 @@ public struct LibraryState: Codable, Equatable, Sendable {
         guard remoteDate > reference, abs(value - books[index].progress) > 0.005 else { return false }
         books[index].progress = value
         if value < Book.finishedThreshold { books[index].markedFinished = false }
+        if value > 0, books[index].startedAt == nil { books[index].startedAt = remoteDate }
+        if books[index].status == .finished {
+            if books[index].finishedAt == nil { books[index].finishedAt = remoteDate }
+        } else {
+            books[index].finishedAt = nil
+        }
         return true
     }
 
@@ -108,13 +120,33 @@ public struct LibraryState: Codable, Equatable, Sendable {
         books[index].lastOpenedAt = date
     }
 
-    public mutating func setFinished(id: String, _ finished: Bool) {
+    public mutating func setFinished(id: String, _ finished: Bool, at date: Date = Date()) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         books[index].markedFinished = finished
-        if !finished {
+        if finished {
+            if books[index].finishedAt == nil { books[index].finishedAt = date }
+            if books[index].startedAt == nil { books[index].startedAt = books[index].finishedAt }
+        } else {
             books[index].progress = 0
             books[index].locator = nil
+            books[index].finishedAt = nil
         }
+    }
+
+    public mutating func setRating(id: String, _ rating: Int?) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].rating = rating.map { min(max($0, 0), 10) }
+    }
+
+    public mutating func setDates(id: String, started: Date?, finished: Date?) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].startedAt = started
+        books[index].finishedAt = finished
+    }
+
+    public mutating func setPageCount(id: String, _ count: Int) {
+        guard let index = books.firstIndex(where: { $0.id == id }), count > 0 else { return }
+        books[index].pageCount = count
     }
 
     public mutating func remove(id: String) {
