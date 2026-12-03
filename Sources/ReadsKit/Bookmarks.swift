@@ -95,6 +95,7 @@ public struct BookmarkSet: Codable, Equatable, Sendable {
                     items[index].name = incoming.name
                 }
             } else if !incoming.deleted {
+                if items.contains(where: { !$0.deleted && $0.xpath == incoming.xpath }) { continue }
                 items.append(
                     Bookmark(id: incoming.id, xpath: incoming.xpath, percentage: incoming.percentage, summary: incoming.summary, name: incoming.name)
                 )

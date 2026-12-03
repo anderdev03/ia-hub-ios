@@ -195,6 +195,10 @@ public struct HighlightSet: Codable, Equatable, Sendable {
         dirty.insert(id)
     }
 
+    public static func normalized(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
     public mutating func merge(_ remote: [RemoteHighlight]) {
         for incoming in remote where !dirty.contains(incoming.id) {
             if let index = items.firstIndex(where: { $0.id == incoming.id }) {
@@ -204,6 +208,8 @@ public struct HighlightSet: Codable, Equatable, Sendable {
                     items[index].color = HighlightColor(server: incoming.color)
                 }
             } else if !incoming.deleted, !incoming.text.isEmpty {
+                let wanted = HighlightSet.normalized(incoming.text)
+                if items.contains(where: { !$0.deleted && HighlightSet.normalized($0.text) == wanted }) { continue }
                 items.append(
                     Highlight(
                         id: incoming.id,

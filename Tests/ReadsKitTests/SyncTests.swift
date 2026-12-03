@@ -450,6 +450,27 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(set.pending.first?.deleted, true)
     }
 
+    func testMergeSkipsDuplicatesOfOwnItems() {
+        var highlights = HighlightSet()
+        let own = highlights.add(locator: "{}", spine: 3, chapter: "Cap", text: "Una frase   con espacios")
+        highlights.markPushed([own!.id])
+        highlights.merge([
+            RemoteHighlight(id: "ko-1", spine: 0, chapter: "Cap", text: "Una frase con espacios", note: "", color: "gray", createdAt: Date(), deleted: false),
+            RemoteHighlight(id: "ko-2", spine: 0, chapter: "Cap", text: "Otra distinta", note: "", color: "gray", createdAt: Date(), deleted: false),
+        ])
+        XCTAssertEqual(highlights.active.count, 2)
+        XCTAssertNil(highlights.highlight(id: "ko-1"))
+        XCTAssertNotNil(highlights.highlight(id: "ko-2"))
+
+        var marks = BookmarkSet()
+        marks.toggle(xpath: "/body/DocFragment[3]/body/p[1]/text().0", percentage: 0.1, summary: "")
+        marks.merge([
+            RemoteBookmark(id: "ko-9", xpath: "/body/DocFragment[3]/body/p[1]/text().0", percentage: 0.1, summary: "", name: "", deleted: false),
+            RemoteBookmark(id: "ko-10", xpath: "/body/DocFragment[4]/body/p[1]/text().0", percentage: 0.2, summary: "", name: "", deleted: false),
+        ])
+        XCTAssertEqual(marks.active.count, 2)
+    }
+
     func testResolveDoesNotMarkDirty() {
         var set = HighlightSet()
         set.merge([RemoteHighlight(id: "ko-1", spine: 0, chapter: "Capítulo 39", text: "Adonasium", note: "", color: "gray", createdAt: Date(), deleted: false)])
