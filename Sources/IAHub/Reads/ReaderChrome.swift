@@ -269,10 +269,16 @@ final class ReaderContainerController: UIViewController {
     private let model: ReaderChromeModel
     private let top: UIHostingController<ReaderTopBar>
     private let bottom: UIHostingController<ReaderBottomBar>
-    private let panel: UIHostingController<ReaderPanelView>
+    private var panelHost: UIHostingController<ReaderPanelView>?
+    private let prefs: ReaderPrefs
+    private let syncModel: ReaderSyncModel
+    private let tocModel: ReaderTocModel
+    private let searchModel: ReaderSearchModel
+    private let highlightModel: ReaderHighlightModel
     private let fold: UIHostingController<ReaderRibbonView>
     private var cancellable: AnyCancellable?
     private var panelCancellable: AnyCancellable?
+    private var ribbonCancellable: AnyCancellable?
 
     init(
         reader: EPUBReaderController,
@@ -287,16 +293,11 @@ final class ReaderContainerController: UIViewController {
         self.model = model
         top = UIHostingController(rootView: ReaderTopBar(model: model))
         bottom = UIHostingController(rootView: ReaderBottomBar(model: model))
-        panel = UIHostingController(
-            rootView: ReaderPanelView(
-                model: model,
-                prefs: prefs,
-                syncModel: syncModel,
-                tocModel: tocModel,
-                searchModel: searchModel,
-                highlightModel: highlightModel
-            )
-        )
+        self.prefs = prefs
+        self.syncModel = syncModel
+        self.tocModel = tocModel
+        self.searchModel = searchModel
+        self.highlightModel = highlightModel
         fold = UIHostingController(rootView: ReaderRibbonView(model: model))
         super.init(nibName: nil, bundle: nil)
     }
@@ -314,12 +315,6 @@ final class ReaderContainerController: UIViewController {
 
         setup(top)
         setup(bottom)
-        panel.sizingOptions = .intrinsicContentSize
-        panel.view.backgroundColor = .clear
-        panel.view.translatesAutoresizingMaskIntoConstraints = false
-        panel.view.alpha = 0
-        panel.view.isUserInteractionEnabled = false
-        embed(panel)
         fold.view.backgroundColor = .clear
         fold.view.translatesAutoresizingMaskIntoConstraints = false
         embed(fold)
@@ -329,13 +324,7 @@ final class ReaderContainerController: UIViewController {
             fold.view.widthAnchor.constraint(equalToConstant: 44),
             fold.view.heightAnchor.constraint(equalToConstant: 44),
         ])
-        let panelWidth = panel.view.widthAnchor.constraint(equalTo: view.widthAnchor)
-        panelWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            panel.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            panel.view.widthAnchor.constraint(lessThanOrEqualToConstant: 660),
-            panelWidth,
-            panel.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             top.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             top.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             top.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -349,6 +338,10 @@ final class ReaderContainerController: UIViewController {
         panelCancellable = model.$panel.map { $0 != nil }.removeDuplicates().sink { [weak self] shown in
             self?.setPanel(shown)
         }
+        ribbonCancellable = model.$pageBookmarked.combineLatest(model.$visible).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateRibbon() }
+        }
+        updateRibbon()
     }
 
     private func setup<Content: View>(_ bar: UIHostingController<Content>) {
@@ -367,22 +360,60 @@ final class ReaderContainerController: UIViewController {
     }
 
     private func setPanel(_ shown: Bool) {
-        guard let host = panel.view else { return }
-        host.isUserInteractionEnabled = shown
         if shown {
-            host.setNeedsLayout()
+            guard panelHost == nil else { return }
+            let host = UIHostingController(
+                rootView: ReaderPanelView(
+                    model: model,
+                    prefs: prefs,
+                    syncModel: syncModel,
+                    tocModel: tocModel,
+                    searchModel: searchModel,
+                    highlightModel: highlightModel
+                )
+            )
+            host.sizingOptions = .intrinsicContentSize
+            host.view.backgroundColor = .clear
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            addChild(host)
+            view.addSubview(host.view)
+            host.didMove(toParent: self)
+            let width = host.view.widthAnchor.constraint(equalTo: view.widthAnchor)
+            width.priority = .defaultHigh
+            NSLayoutConstraint.activate([
+                host.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                host.view.widthAnchor.constraint(lessThanOrEqualToConstant: 660),
+                width,
+                host.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            ])
+            view.bringSubviewToFront(fold.view)
+            host.view.alpha = 0
+            host.view.transform = CGAffineTransform(translationX: 0, y: 28)
             view.layoutIfNeeded()
-            host.invalidateIntrinsicContentSize()
-        }
-        UIView.animate(withDuration: 0.2, animations: {
-            host.alpha = shown ? 1 : 0
-        })
-        if shown {
-            DispatchQueue.main.async { [weak self] in
-                host.invalidateIntrinsicContentSize()
-                self?.view.layoutIfNeeded()
+            UIView.animate(withDuration: 0.22) {
+                host.view.alpha = 1
+                host.view.transform = .identity
             }
+            panelHost = host
+        } else {
+            guard let host = panelHost else { return }
+            panelHost = nil
+            host.view.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.18, animations: {
+                host.view.alpha = 0
+                host.view.transform = CGAffineTransform(translationX: 0, y: 28)
+            }, completion: { _ in
+                host.willMove(toParent: nil)
+                host.view.removeFromSuperview()
+                host.removeFromParent()
+            })
         }
+    }
+
+    private func updateRibbon() {
+        let show = model.pageBookmarked && !model.visible
+        fold.view.isUserInteractionEnabled = show
+        fold.view.isHidden = !show
     }
 
     private func setBars(_ visible: Bool) {
