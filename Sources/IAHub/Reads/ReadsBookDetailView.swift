@@ -30,20 +30,19 @@ struct ReadsBookDetailView: View {
             HubBackground()
             if let book {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(spacing: 18) {
                         header
+                        hero(book)
                         statusStrip(book)
-                        info(book)
                         rating(book)
                         highlightsSection
                         bookmarksSection
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 110)
-                    .frame(maxWidth: 760)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
-                .safeAreaInset(edge: .bottom) { readButton(book) }
             } else {
                 EmptyNote(text: "Este libro ya no está en la biblioteca.")
             }
@@ -77,7 +76,9 @@ struct ReadsBookDetailView: View {
                     Image(systemName: statusSymbol(book.status))
                     Text(statusText(book.status))
                 }
-                .hubFont(\.subhead, weight: .semibold)
+                .hubFont(\.footnote, weight: .semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(statusColor(book.status))
             }
             divider
@@ -91,7 +92,9 @@ struct ReadsBookDetailView: View {
             divider
             cell("TIEMPO") {
                 Text(timeText(book))
-                    .hubFont(\.subhead, weight: .semibold, digits: true)
+                    .hubFont(\.footnote, weight: .semibold, digits: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(Palette.textPrimary)
                     .padding(.vertical, 6)
             }
@@ -127,7 +130,9 @@ struct ReadsBookDetailView: View {
             editing = target
         } label: {
             Text(date.map { $0.formatted(date: .numeric, time: .omitted) } ?? "—")
-                .hubFont(\.subhead, weight: .semibold, digits: true)
+                .hubFont(\.footnote, weight: .semibold, digits: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .foregroundStyle(date == nil ? Palette.textTertiary : Palette.textPrimary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -136,36 +141,37 @@ struct ReadsBookDetailView: View {
         .buttonStyle(.plain)
     }
 
-    private func info(_ book: Book) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+    private func hero(_ book: Book) -> some View {
+        VStack(spacing: 14) {
             BookCoverView(book: book, library: library)
-                .frame(width: 118)
-            VStack(alignment: .leading, spacing: 6) {
+                .frame(width: 168)
+                .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+            VStack(spacing: 4) {
                 Text(book.title)
                     .hubFont(\.title3, design: .serif, italic: true)
                     .foregroundStyle(Palette.textPrimary)
-                    .multilineTextAlignment(.leading)
+                    .multilineTextAlignment(.center)
                 if !book.author.isEmpty {
                     Text(book.author)
                         .hubFont(\.subhead)
                         .foregroundStyle(Palette.textSecondary)
                 }
-                Spacer(minLength: 8)
+            }
+            VStack(spacing: 6) {
                 ProgressBar(value: book.progress, tint: Palette.accent)
-                    .frame(height: 8)
+                    .frame(width: 220, height: 6)
                 HStack(spacing: 6) {
                     Text(book.percentText)
-                        .hubFont(\.body, weight: .semibold, digits: true)
+                        .hubFont(\.footnote, weight: .semibold, digits: true)
                         .foregroundStyle(Palette.accent)
                     Text(pagesText(book))
                         .hubFont(\.footnote, digits: true)
                         .foregroundStyle(Palette.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            readButton(book)
         }
-        .padding(16)
-        .glassCard(radius: 20)
+        .frame(maxWidth: .infinity)
     }
 
     private func pagesText(_ book: Book) -> String {
@@ -175,29 +181,23 @@ struct ReadsBookDetailView: View {
     }
 
     private func rating(_ book: Book) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Mi valoración")
-                    .hubFont(\.headline, weight: .semibold)
-                Spacer()
-                Text(book.rating.map { ratingText($0) } ?? "Sin valorar")
-                    .hubFont(ratingFont(book.rating), weight: .semibold, digits: true)
-                    .foregroundStyle(book.rating == nil ? Palette.textTertiary : Palette.accent)
-            }
-            HStack(spacing: 10) {
+        VStack(spacing: 8) {
+            Text("MI VALORACIÓN")
+                .hubFont(\.caption2, weight: .semibold)
+                .tracking(1.2)
+                .foregroundStyle(Palette.textTertiary)
+            HStack(spacing: 6) {
                 ForEach(0..<5, id: \.self) { index in
                     star(index, rating: book.rating ?? 0)
                 }
-                Spacer(minLength: 0)
             }
+            Text(book.rating.map { "\(ratingText($0)) de 5" } ?? "Toca una estrella; la mitad izquierda es media")
+                .hubFont(\.footnote, weight: book.rating == nil ? .regular : .semibold, digits: true)
+                .foregroundStyle(book.rating == nil ? Palette.textTertiary : Palette.accent)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
         .glassCard(radius: 20)
-    }
-
-    private func ratingFont(_ rating: Int?) -> KeyPath<Tokens.FontSize, CGFloat> {
-        rating == nil ? \Tokens.FontSize.subhead : \Tokens.FontSize.title3
     }
 
     private func swatch(_ hex: UInt32) -> Color {
@@ -215,13 +215,13 @@ struct ReadsBookDetailView: View {
     private func star(_ index: Int, rating: Int) -> some View {
         let symbol = rating >= index * 2 + 2 ? "star.fill" : (rating == index * 2 + 1 ? "star.leadinghalf.filled" : "star")
         return Image(systemName: symbol)
-            .font(.system(size: 34, weight: .regular))
+            .font(.system(size: 28, weight: .regular))
             .foregroundStyle(rating > index * 2 ? Palette.accent : Palette.textTertiary)
-            .frame(width: 40, height: 40)
+            .frame(width: 38, height: 38)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0).onEnded { value in
-                    let half = value.location.x < 20 ? index * 2 + 1 : index * 2 + 2
+                    let half = value.location.x < 19 ? index * 2 + 1 : index * 2 + 2
                     Haptics.selection()
                     library.setRating(bookID, rating == half ? nil : half)
                 }
@@ -318,17 +318,14 @@ struct ReadsBookDetailView: View {
                 Image(systemName: "book")
                 Text(readTitle(book.status))
             }
-            .hubFont(\.body, weight: .semibold)
+            .hubFont(\.subhead, weight: .semibold)
             .foregroundStyle(Palette.onAccentFill)
-            .frame(maxWidth: 520)
-            .frame(height: 54)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 26)
+            .frame(height: 44)
             .background(Capsule().fill(Palette.accentFill))
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .padding(.top, 6)
+        .padding(.top, 4)
     }
 
     private func dateSheet(_ target: DateTarget) -> some View {

@@ -56,7 +56,7 @@ struct ReadsJourneyView: View {
                 title(" ")
             }
         }
-        .frame(width: cardWidth, alignment: .leading)
+        .frame(maxWidth: cardWidth, alignment: .leading)
     }
 
     private func nextColumn(_ book: Book?) -> some View {
@@ -84,7 +84,7 @@ struct ReadsJourneyView: View {
             .buttonStyle(.plain)
             .disabled(candidates.isEmpty && book == nil)
         }
-        .frame(width: cardWidth, alignment: .leading)
+        .frame(maxWidth: cardWidth, alignment: .leading)
     }
 
     private func caption(_ text: String) -> some View {

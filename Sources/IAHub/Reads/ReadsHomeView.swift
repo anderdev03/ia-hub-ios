@@ -39,10 +39,9 @@ struct ReadsHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    ReadsWeekGoalCard(sessions: sessions)
                     nowReading
                     journey
-                    softDivider
-                    ReadsWeekGoalCard(sessions: sessions)
                     softDivider
                     searchField
                     chips
@@ -115,15 +114,28 @@ struct ReadsHomeView: View {
     }
 
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            fullHeader
+            compactHeader
+        }
+        .padding(.top, 8)
+        .padding(.leading, ReadsLayout.windowControlsInset)
+    }
+
+    private var backButton: some View {
+        Button(action: onClose) {
+            Image(systemName: "chevron.left")
+                .hubFont(\.body, weight: .light)
+                .frame(width: 40, height: 40)
+                .glassCapsule(interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Volver al hub")
+    }
+
+    private var fullHeader: some View {
         HStack(spacing: 12) {
-            Button(action: onClose) {
-                Image(systemName: "chevron.left")
-                    .hubFont(\.body, weight: .light)
-                    .frame(width: 40, height: 40)
-                    .glassCapsule(interactive: true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Volver al hub")
+            backButton
             Text("Reads").pageTitleStyle()
             Spacer(minLength: 8)
             streakChip
@@ -131,8 +143,27 @@ struct ReadsHomeView: View {
             headerButton("chart.bar", label: "Estadísticas") { sheet = .stats }
             headerButton("gearshape", label: "Ajustes") { sheet = .settings }
         }
-        .padding(.top, 8)
-        .padding(.leading, ReadsLayout.windowControlsInset)
+    }
+
+    private var compactHeader: some View {
+        HStack(spacing: 10) {
+            backButton
+            Text("Reads").pageTitleStyle().lineLimit(1)
+            Spacer(minLength: 4)
+            streakChip
+            Menu {
+                Button { showImporter = true } label: { Label("Importar EPUB", systemImage: "plus") }
+                Button { sheet = .stats } label: { Label("Estadísticas", systemImage: "chart.bar") }
+                Button { sheet = .settings } label: { Label("Ajustes", systemImage: "gearshape") }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .hubFont(\.body, weight: .light)
+                    .foregroundStyle(Palette.textSecondary)
+                    .frame(width: 40, height: 40)
+                    .glassCapsule(interactive: true)
+            }
+            .accessibilityLabel("Más opciones")
+        }
     }
 
     private var streakChip: some View {
