@@ -25,6 +25,8 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     var onHighlightCreated: ((HighlightDraft) -> Void)?
     var onHighlightTapped: ((String) -> Void)?
     private var highlightLocators = [String: Locator]()
+    private var lastHighlights = [HighlightDecoration]()
+    private var chapterTitles = [Int: String]()
     private static let highlightGroup = "reads-highlights"
     private(set) var totalPositions = 0
     private var chapterPositions: ChapterPositions?
@@ -47,7 +49,8 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                 preferences: EPUBReaderController.preferences(settings),
                 editingActions: EditingAction.defaultActions + [
                     EditingAction(title: "Subrayar", action: #selector(EPUBReaderController.highlightSelection)),
-                ]
+                ],
+                decorationTemplates: HTMLDecorationTemplate.defaultTemplates(alpha: 0.45)
             )
         )
         super.init(nibName: nil, bundle: nil)
@@ -88,13 +91,16 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                 self?.chapterPositions = ChapterPositions(counts: groups.map { $0.count })
                 self?.totalPositions = groups.reduce(0) { $0 + $1.count }
             }
+            await self?.loadChapterTitles()
         }
     }
 
     func apply(_ settings: ReaderSettings) {
         guard settings != applied else { return }
+        let styleChanged = applied.highlightLine != settings.highlightLine
         applied = settings
         view.backgroundColor = Color(rawValue: Int(settings.theme.background)).uiColor
+        if styleChanged { applyHighlights(lastHighlights) }
         navigator.submitPreferences(EPUBReaderController.preferences(settings))
     }
 
@@ -263,6 +269,7 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
     }
 
     func applyHighlights(_ list: [HighlightDecoration]) {
+        lastHighlights = list
         highlightLocators = [:]
         var decorations = [Decoration]()
         for item in list {
@@ -272,7 +279,9 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
                 Decoration(
                     id: item.id,
                     locator: locator,
-                    style: .highlight(tint: UIColor(rgb: item.hex), isActive: false)
+                    style: applied.highlightLine
+                        ? .underline(tint: UIColor(rgb: item.hex), isActive: false)
+                        : .highlight(tint: UIColor(rgb: item.hex), isActive: false)
                 )
             )
         }
@@ -290,6 +299,72 @@ final class EPUBReaderController: UIViewController, EPUBNavigatorDelegate {
         guard order.indices.contains(item.spine) else { return nil }
         let link = order[item.spine]
         return Locator(href: link.url(), mediaType: link.mediaType ?? .xhtml, text: Locator.Text(highlight: item.text))
+    }
+
+    private func loadChapterTitles() async {
+        guard case .success(let links) = await publication.tableOfContents() else { return }
+        let order = publication.readingOrder
+        var byIndex = [Int: String]()
+        func walk(_ links: [Link]) {
+            for link in links {
+                if let index = order.firstIndexWithHREF(link.url()), byIndex[index] == nil {
+                    let title = (link.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !title.isEmpty { byIndex[index] = title }
+                }
+                walk(link.children)
+            }
+        }
+        walk(links)
+        var filled = [Int: String]()
+        var last: String?
+        for index in order.indices {
+            if let title = byIndex[index] { last = title }
+            if let last { filled[index] = last }
+        }
+        chapterTitles = filled
+    }
+
+    func bookmarkLabel(xpath: String, percentage: Double) -> String {
+        var title = "Capítulo"
+        if let pointer = XPointer(parsing: xpath) {
+            title = chapterTitles[pointer.fragment - 1] ?? "Capítulo \(pointer.fragment)"
+        }
+        guard totalPositions > 0 else { return title }
+        let page = min(max(Int((percentage * Double(totalPositions)).rounded()), 1), totalPositions)
+        return "\(title) · pág. \(page)"
+    }
+
+    func isBookmarkVisible(xpaths: [String]) async -> Bool {
+        guard let current = navigator.currentLocation,
+              let index = publication.readingOrder.firstIndexWithHREF(current.href),
+              let chapter = await chapterIndex(at: index)
+        else { return false }
+        var selectors = [String]()
+        for xpath in xpaths {
+            guard let pointer = XPointer(parsing: xpath), pointer.fragment == index + 1,
+                  let anchor = chapter.anchor(for: pointer) else { continue }
+            selectors.append(anchor.cssSelector)
+        }
+        guard !selectors.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: selectors),
+              let json = String(data: data, encoding: .utf8)
+        else { return false }
+        let script = """
+        (function (selectors) {
+          for (var i = 0; i < selectors.length; i++) {
+            var element = null;
+            try { element = document.querySelector(selectors[i]); } catch (e) { element = null; }
+            if (!element) { continue; }
+            var rect = element.getBoundingClientRect();
+            if (rect.right > 0 && rect.left < window.innerWidth && rect.bottom > 0 && rect.top < window.innerHeight) { return true; }
+          }
+          return false;
+        })(\(json));
+        """
+        if case .success(let value) = await navigator.evaluateJavaScript(script) {
+            return (value as? Bool) ?? ((value as? NSNumber)?.boolValue ?? false)
+        }
+        return false
     }
 
     func tableOfContents() async -> [TocItem] {

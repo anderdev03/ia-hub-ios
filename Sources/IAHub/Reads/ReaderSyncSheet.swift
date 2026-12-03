@@ -15,6 +15,7 @@ final class ReaderSyncModel: ObservableObject {
     @Published var devices: [DeviceRow] = []
     @Published var candidates: [CandidateRow] = []
     @Published var usingForced = false
+    @Published var annotations = ""
 
     struct DeviceRow: Identifiable {
         let id: String
@@ -67,6 +68,12 @@ struct ReaderSyncContent: View {
                         }
                     }
                 }
+            }
+            if !model.annotations.isEmpty {
+                Text(model.annotations)
+                    .hubFont(\.caption)
+                    .foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !model.candidates.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {

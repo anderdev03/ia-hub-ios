@@ -5,6 +5,9 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
     case green
     case blue
     case rose
+    case orange
+    case purple
+    case aqua
 
     public var label: String {
         switch self {
@@ -12,6 +15,9 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
         case .green: return "Verde"
         case .blue: return "Azul"
         case .rose: return "Rosa"
+        case .orange: return "Naranja"
+        case .purple: return "Morado"
+        case .aqua: return "Turquesa"
         }
     }
 
@@ -21,6 +27,9 @@ public enum HighlightColor: String, Codable, CaseIterable, Sendable {
         case .green: return 0xB8BB26
         case .blue: return 0x83A598
         case .rose: return 0xD3869B
+        case .orange: return 0xFE8019
+        case .purple: return 0xB16286
+        case .aqua: return 0x8EC07C
         }
     }
 

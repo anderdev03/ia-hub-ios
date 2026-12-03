@@ -20,6 +20,7 @@ final class ReaderChromeModel: ObservableObject {
     @Published var panel: ReaderPanel?
     @Published var toast: String?
     @Published var note = ""
+    @Published var pageBookmarked = false
     @Published private(set) var chapter = ""
     @Published private(set) var progress = 0.0
     @Published private(set) var position: Int?
@@ -130,7 +131,7 @@ struct ReaderBottomBar: View {
                 Button {
                     model.onBookmark()
                 } label: {
-                    Image(systemName: "bookmark")
+                    Image(systemName: model.pageBookmarked ? "bookmark.fill" : "bookmark")
                         .hubFont(\.subhead, weight: .light)
                         .frame(width: 32, height: 28)
                         .contentShape(Rectangle())
@@ -171,6 +172,34 @@ struct ReaderBottomBar: View {
         if !model.chapterLeft.isEmpty { parts.append("\(model.chapterLeft) en el capítulo") }
         if !model.bookLeft.isEmpty { parts.append("\(model.bookLeft) en el libro") }
         return parts.isEmpty ? "" : "Quedan " + parts.joined(separator: " · ")
+    }
+}
+
+struct ReaderFoldView: View {
+    @ObservedObject var model: ReaderChromeModel
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            if model.pageBookmarked {
+                FoldShape()
+                    .fill(Palette.accent)
+                    .frame(width: 34, height: 34)
+                    .shadow(color: Color.black.opacity(0.25), radius: 2, x: -1, y: 1)
+            }
+        }
+        .frame(width: 34, height: 34)
+        .allowsHitTesting(false)
+    }
+}
+
+struct FoldShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -232,6 +261,7 @@ final class ReaderContainerController: UIViewController {
     private let top: UIHostingController<ReaderTopBar>
     private let bottom: UIHostingController<ReaderBottomBar>
     private let panel: UIHostingController<ReaderPanelView>
+    private let fold: UIHostingController<ReaderFoldView>
     private var cancellable: AnyCancellable?
     private var panelCancellable: AnyCancellable?
 
@@ -258,6 +288,7 @@ final class ReaderContainerController: UIViewController {
                 highlightModel: highlightModel
             )
         )
+        fold = UIHostingController(rootView: ReaderFoldView(model: model))
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -275,6 +306,16 @@ final class ReaderContainerController: UIViewController {
         setup(top)
         setup(bottom)
         setup(panel)
+        fold.view.backgroundColor = .clear
+        fold.view.isUserInteractionEnabled = false
+        fold.view.translatesAutoresizingMaskIntoConstraints = false
+        embed(fold)
+        NSLayoutConstraint.activate([
+            fold.view.topAnchor.constraint(equalTo: view.topAnchor),
+            fold.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            fold.view.widthAnchor.constraint(equalToConstant: 34),
+            fold.view.heightAnchor.constraint(equalToConstant: 34),
+        ])
         let panelWidth = panel.view.widthAnchor.constraint(equalTo: view.widthAnchor)
         panelWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([

@@ -68,6 +68,12 @@ final class ReadsBookmarks: ObservableObject {
         }
     }
 
+    func serverCount(book: Book, file: URL, sync: ReadsSync) async -> Int? {
+        guard sync.isConfigured, let client = sync.client(), let document = sync.documentID(for: book, file: file) else { return nil }
+        guard let page = try? await client.fetchBookmarks(document: document, since: 0) else { return nil }
+        return page.items.filter { !$0.deleted }.count
+    }
+
     private func persist() {
         BookmarkStorage.save(sets, to: url)
     }

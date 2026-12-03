@@ -106,6 +106,12 @@ final class ReadsHighlights: ObservableObject {
         }
     }
 
+    func serverCount(book: Book, file: URL, sync: ReadsSync) async -> Int? {
+        guard sync.isConfigured, let client = sync.client(), let document = sync.documentID(for: book, file: file) else { return nil }
+        guard let page = try? await client.fetchHighlights(document: document, since: 0) else { return nil }
+        return page.items.filter { !$0.deleted }.count
+    }
+
     private func persist() {
         HighlightStorage.save(sets, to: url)
     }

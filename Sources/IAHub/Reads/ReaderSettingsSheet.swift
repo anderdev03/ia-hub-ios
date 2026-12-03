@@ -44,6 +44,7 @@ struct ReaderSettingsForm: View {
             FlowLayout(hSpacing: 8, vSpacing: 8) {
                 flag("Scroll continuo", $prefs.value.scroll)
                 flag("Dos columnas", $prefs.value.twoColumns)
+                flag("Subrayado en línea", $prefs.value.highlightLine)
                 SoftChip(title: "Restablecer", systemImage: "arrow.counterclockwise") {
                     Haptics.selection()
                     prefs.value = ReaderSettings()

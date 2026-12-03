@@ -75,6 +75,7 @@ struct ReaderScreen: View {
     @State private var checkedRemote = false
     @State private var handle = ReaderHandle()
     @State private var coordinator: ReaderSyncCoordinator?
+    @State private var pageMarkTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
 
     init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, highlights: ReadsHighlights, sessions: ReadsSessions, onClose: @escaping () -> Void) {
@@ -234,6 +235,7 @@ struct ReaderScreen: View {
             _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync)
             refreshHighlightRows()
             applyHighlights()
+            await refreshPageBookmark()
         }
         let result = await sync.remoteResult(for: book, file: library.fileURL(for: book))
         for _ in 0..<30 where !(handle.reader?.hasLocation ?? false) {
@@ -316,20 +318,33 @@ struct ReaderScreen: View {
     }
 
     private func refreshBookmarkRows() {
+        let reader = handle.reader
         tocModel.bookmarks = bookmarks.items(for: book.id).map { item in
-            BookmarkRow(
+            let label = reader?.bookmarkLabel(xpath: item.xpath, percentage: item.percentage)
+            return BookmarkRow(
                 id: item.id,
-                title: item.name.isEmpty ? (item.summary.isEmpty ? "Marcador" : item.summary) : item.name,
+                title: item.name.isEmpty ? (label ?? "Marcador") : item.name,
                 detail: PercentFormat.text(item.percentage)
             )
         }
     }
 
+    private func refreshPageBookmark() async {
+        let xpaths = bookmarks.items(for: book.id).map { $0.xpath }
+        guard !xpaths.isEmpty, let reader = handle.reader else {
+            model.pageBookmarked = false
+            return
+        }
+        model.pageBookmarked = await reader.isBookmarkVisible(xpaths: xpaths)
+    }
+
     private func toggleBookmark() async {
         guard let payload = await handle.reader?.currentPushPayload() else { return }
-        let added = bookmarks.toggle(bookID: book.id, xpath: payload.progress, percentage: payload.percentage, summary: payload.summary)
+        let label = handle.reader?.bookmarkLabel(xpath: payload.progress, percentage: payload.percentage) ?? payload.summary
+        let added = bookmarks.toggle(bookID: book.id, xpath: payload.progress, percentage: payload.percentage, summary: label)
         model.toast = added ? "Marcador añadido" : "Marcador quitado"
         refreshBookmarkRows()
+        await refreshPageBookmark()
         Task {
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             model.toast = nil
@@ -422,6 +437,15 @@ struct ReaderScreen: View {
             )
         }
         syncModel.usingForced = sync.hasOverride(for: book)
+        let file = library.fileURL(for: book)
+        let bookmarkCount = await bookmarks.serverCount(book: book, file: file, sync: sync)
+        let highlightCount = await highlights.serverCount(book: book, file: file, sync: sync)
+        if let bookmarkCount, let highlightCount {
+            syncModel.annotations = "En el servidor para este libro: \(bookmarkCount) marcadores y \(highlightCount) subrayados."
+                + (bookmarkCount + highlightCount == 0 ? " Si el Kindle tiene alguno, falta el plugin de KOReader o el libro no coincide." : "")
+        } else {
+            syncModel.annotations = ""
+        }
         if syncModel.devices.isEmpty {
             let found = await sync.candidates(for: book)
             syncModel.candidates = found.prefix(3).map { document in
@@ -510,6 +534,12 @@ struct ReaderScreen: View {
         )
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
         sessions.activity()
+        pageMarkTask?.cancel()
+        pageMarkTask = Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            await refreshPageBookmark()
+        }
         if let sessionCoordinator = coordinator, sessionCoordinator.ready {
             Task { _ = await sessionCoordinator.pushCurrent(force: false) }
         }

@@ -100,6 +100,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var scroll: Bool = false
     public var fontWeight: Double = 1.0
     public var twoColumns: Bool = true
+    public var highlightLine: Bool = false
     public var imageMode: ReaderImageMode = .darken
 
     public static let fontScaleRange = 0.7...2.4
@@ -110,7 +111,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case theme, font, fontScale, lineHeight, margins, scroll, imageMode, fontWeight, twoColumns
+        case theme, font, fontScale, lineHeight, margins, scroll, imageMode, fontWeight, twoColumns, highlightLine
     }
 
     public init(from decoder: Decoder) throws {
@@ -125,6 +126,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         imageMode = (try? values.decodeIfPresent(ReaderImageMode.self, forKey: .imageMode)) ?? imageMode
         fontWeight = (try? values.decodeIfPresent(Double.self, forKey: .fontWeight)) ?? fontWeight
         twoColumns = (try? values.decodeIfPresent(Bool.self, forKey: .twoColumns)) ?? twoColumns
+        highlightLine = (try? values.decodeIfPresent(Bool.self, forKey: .highlightLine)) ?? highlightLine
     }
 
     public mutating func stepFont(_ direction: Int) {

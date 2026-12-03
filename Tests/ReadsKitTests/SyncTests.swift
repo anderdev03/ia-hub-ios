@@ -413,6 +413,11 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(HighlightColor(server: "GREEN"), .green)
         XCTAssertEqual(HighlightColor(server: "#ff0"), .yellow)
         XCTAssertEqual(HighlightColor(server: nil), .yellow)
+        XCTAssertEqual(HighlightColor(server: "Purple"), .purple)
+        XCTAssertEqual(HighlightColor.allCases.count, 7)
+        XCTAssertEqual(Set(HighlightColor.allCases.map(\.hex)).count, 7)
+        XCTAssertFalse(ReaderSettings().highlightLine)
+        XCTAssertTrue(ReaderSettings.decode(#"{"highlightLine":true}"#).highlightLine)
     }
 
     func testHighlightSetLifecycle() {
