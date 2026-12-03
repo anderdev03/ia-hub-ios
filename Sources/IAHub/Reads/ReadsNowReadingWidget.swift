@@ -18,11 +18,11 @@ struct ReadsNowReadingWidget: View {
             onOpen()
         } label: {
             GeometryReader { proxy in
-                let coverWidth = min(max(proxy.size.width * 0.42, 130), 260)
+                let coverWidth = min(max(proxy.size.width * 0.38, 140), 280)
                 ZStack(alignment: .leading) {
                     cover(width: coverWidth)
                     details
-                        .padding(.leading, coverWidth * 0.8)
+                        .padding(.leading, coverWidth + 4)
                         .padding(.trailing, 18)
                         .padding(.vertical, 16)
                 }
@@ -59,8 +59,9 @@ struct ReadsNowReadingWidget: View {
             LinearGradient(
                 stops: [
                     .init(color: .black, location: 0),
-                    .init(color: .black, location: 0.45),
-                    .init(color: .black.opacity(0.35), location: 0.78),
+                    .init(color: .black, location: 0.3),
+                    .init(color: .black.opacity(0.55), location: 0.6),
+                    .init(color: .black.opacity(0.18), location: 0.85),
                     .init(color: .clear, location: 1),
                 ],
                 startPoint: .leading,
