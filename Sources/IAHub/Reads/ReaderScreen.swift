@@ -182,7 +182,7 @@ struct ReaderScreen: View {
         .onChange(of: model.panel) { panel in
             if panel == nil, highlightModel.id.isEmpty == false {
                 highlightModel.id = ""
-                Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+                syncHighlights()
             }
         }
         .onChange(of: scenePhase) { phase in
@@ -269,6 +269,14 @@ struct ReaderScreen: View {
         Task { await sessions.uploadPending(sync: sync) }
     }
 
+    private func syncHighlights() {
+        Task {
+            _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync)
+            applyHighlights()
+            refreshHighlightRows()
+        }
+    }
+
     private func applyHighlights() {
         let list = highlights.decorations(for: book.id)
         guard let reader = handle.reader else { return }
@@ -293,7 +301,7 @@ struct ReaderScreen: View {
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             model.toast = nil
         }
-        Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+        syncHighlights()
     }
 
     private func openHighlight(_ id: String) {
@@ -316,7 +324,7 @@ struct ReaderScreen: View {
             applyHighlights()
             refreshHighlightRows()
             model.panel = nil
-            Task { _ = await highlights.sync(book: book, file: library.fileURL(for: book), sync: sync) }
+            syncHighlights()
         }
         model.visible = false
         model.panel = .highlight
