@@ -37,6 +37,7 @@ struct ReadsHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    nowReading
                     searchField
                     chips
                     sortBar
@@ -134,6 +135,13 @@ struct ReadsHomeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    private var nowReading: some View {
+        if let book = library.state.currentlyReading, library.available.contains(book.id) {
+            ReadsNowReadingWidget(book: book, library: library) { onOpen(book) }
+        }
     }
 
     private var searchField: some View {
