@@ -495,6 +495,19 @@ final class KOSyncTests: XCTestCase {
         XCTAssertNil(LibraryState(books: []).currentlyReading)
     }
 
+    func testLastFinishedAndUnreadBooks() {
+        let base = Date(timeIntervalSince1970: 1_000)
+        let state = LibraryState(books: [
+            Book(id: "a", fileName: "a.epub", title: "Zeta", author: "", addedAt: base, progress: 0),
+            Book(id: "b", fileName: "b.epub", title: "B", author: "", addedAt: base, lastOpenedAt: base.addingTimeInterval(5), progress: 1),
+            Book(id: "c", fileName: "c.epub", title: "C", author: "", addedAt: base, lastOpenedAt: base.addingTimeInterval(20), progress: 1),
+            Book(id: "d", fileName: "d.epub", title: "Alfa", author: "", addedAt: base, progress: 0),
+            Book(id: "e", fileName: "e.epub", title: "E", author: "", addedAt: base, progress: 0.3),
+        ])
+        XCTAssertEqual(state.lastFinished?.id, "c")
+        XCTAssertEqual(state.unreadBooks.map(\.id), ["d", "a"])
+    }
+
     func testResolveDoesNotMarkDirty() {
         var set = HighlightSet()
         set.merge([RemoteHighlight(id: "ko-1", spine: 0, chapter: "Capítulo 39", text: "Adonasium", note: "", color: "gray", createdAt: Date(), deleted: false)])

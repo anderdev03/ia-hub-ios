@@ -28,6 +28,8 @@ struct ReadsHomeView: View {
     @State private var renaming: BookCollection?
     @State private var renameText = ""
     @State private var toDelete: Book?
+    @AppStorage("reads.nextBook") private var nextBookID = ""
+    @State private var serverStreak = 0
 
     private let columns = [GridItem(.adaptive(minimum: 108, maximum: 168), spacing: 16, alignment: .top)]
 
@@ -38,6 +40,7 @@ struct ReadsHomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     nowReading
+                    journey
                     searchField
                     chips
                     sortBar
@@ -51,11 +54,13 @@ struct ReadsHomeView: View {
             .refreshable {
                 await library.scan()
                 await library.syncProgress(using: sync)
+                await loadStreak()
             }
         }
         .task {
             await library.scan()
             await library.syncProgress(using: sync)
+            await loadStreak()
         }
         .fileImporter(
             isPresented: $showImporter,
@@ -118,11 +123,26 @@ struct ReadsHomeView: View {
             .accessibilityLabel("Volver al hub")
             Text("Reads").pageTitleStyle()
             Spacer(minLength: 8)
+            streakChip
             headerButton("plus", label: "Importar EPUB") { showImporter = true }
             headerButton("chart.bar", label: "Estadísticas") { sheet = .stats }
             headerButton("gearshape", label: "Ajustes") { sheet = .settings }
         }
         .padding(.top, 8)
+    }
+
+    private var streakChip: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "flame")
+                .hubFont(\.subhead, weight: .light)
+            Text("\(streak)")
+                .hubFont(\.subhead, weight: .semibold, digits: true)
+        }
+        .foregroundStyle(streak > 0 ? Palette.orange : Palette.textTertiary)
+        .padding(.horizontal, 12)
+        .frame(height: 40)
+        .glassCapsule()
+        .accessibilityLabel("Racha de \(streak) \(streak == 1 ? "día" : "días")")
     }
 
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -142,6 +162,24 @@ struct ReadsHomeView: View {
         if let book = library.state.currentlyReading, library.available.contains(book.id) {
             ReadsNowReadingWidget(book: book, library: library) { onOpen(book) }
         }
+    }
+
+    @ViewBuilder
+    private var journey: some View {
+        if !library.state.books.isEmpty, library.state.currentlyReading != nil || library.state.lastFinished != nil || !library.state.unreadBooks.isEmpty {
+            ReadsJourneyView(library: library, nextBookID: $nextBookID, onOpen: onOpen)
+        }
+    }
+
+    private var streak: Int {
+        let calendar = Calendar.current
+        let local = ReadingStats.summary(sessions: sessions.sessions, now: Date(), calendar: calendar).currentStreak
+        return max(local, serverStreak)
+    }
+
+    private func loadStreak() async {
+        guard sync.isConfigured, let client = sync.client(), let overview = try? await client.fetchStatsOverview() else { return }
+        serverStreak = overview.currentStreak
     }
 
     private var searchField: some View {

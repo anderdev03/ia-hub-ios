@@ -161,6 +161,16 @@ public struct LibraryState: Codable, Equatable, Sendable {
             .max { ($0.lastOpenedAt ?? $0.addedAt) < ($1.lastOpenedAt ?? $1.addedAt) }
     }
 
+    public var lastFinished: Book? {
+        books
+            .filter { $0.status == .finished }
+            .max { ($0.lastOpenedAt ?? $0.addedAt) < ($1.lastOpenedAt ?? $1.addedAt) }
+    }
+
+    public var unreadBooks: [Book] {
+        books.filter { $0.status == .unread }.sorted { Self.titleBefore($0, $1) }
+    }
+
     public func isBook(_ bookID: String, in collectionID: String) -> Bool {
         collection(id: collectionID)?.bookIDs.contains(bookID) ?? false
     }

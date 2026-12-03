@@ -39,12 +39,23 @@ struct ReadsNowReadingWidget: View {
     }
 
     private func cover(width: CGFloat) -> some View {
-        Group {
+        ZStack(alignment: .topLeading) {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .coverTone()
+                let full = width * image.size.height / max(image.size.width, 1)
+                if full >= height {
+                    let top = min(max(full * 0.7 - height / 2, 0), full - height)
+                    Image(uiImage: image)
+                        .resizable()
+                        .frame(width: width, height: full)
+                        .coverTone()
+                        .offset(y: -top)
+                } else {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: width, height: height)
+                        .coverTone()
+                }
             } else {
                 ZStack {
                     Palette.bg2
@@ -54,7 +65,7 @@ struct ReadsNowReadingWidget: View {
                 }
             }
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: height, alignment: .topLeading)
         .clipped()
         .mask(
             LinearGradient(
