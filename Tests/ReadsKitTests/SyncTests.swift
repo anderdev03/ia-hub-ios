@@ -505,6 +505,20 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(page.until, 99)
     }
 
+    func testSetStatus() async throws {
+        let transport = MockTransport()
+        try await client(transport).setStatus(document: "abc", finished: true)
+        var request = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.absoluteString, "https://sync.example.com/api/v1/documents/abc/status")
+        var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(object["status"] as? String, "finished")
+        try await client(transport).setStatus(document: "abc", finished: nil)
+        request = try XCTUnwrap(transport.requests.last)
+        object = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertTrue(object["status"] is NSNull)
+    }
+
     func testDecision() {
         let remote = RemoteProgress(document: "d", progress: "/p", percentage: 0.5, device: "Kindle", deviceID: "K1")
         XCTAssertTrue(SyncDecision.shouldOfferRemote(remote: remote, localProgress: 0.2, localDeviceID: "IPAD"))

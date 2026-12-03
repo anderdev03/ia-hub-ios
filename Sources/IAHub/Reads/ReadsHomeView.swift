@@ -314,9 +314,15 @@ struct ReadsHomeView: View {
             }
         }
         if book.status == .finished {
-            action("Marcar como no leído", "arrow.uturn.backward") { library.setFinished(book.id, false) }
+            action("Marcar como no leído", "arrow.uturn.backward") {
+                library.setFinished(book.id, false)
+                Task { await sync.pushStatus(book: book, file: library.fileURL(for: book), finished: nil) }
+            }
         } else {
-            action("Marcar como terminado", "checkmark.circle") { library.setFinished(book.id, true) }
+            action("Marcar como terminado", "checkmark.circle") {
+                library.setFinished(book.id, true)
+                Task { await sync.pushStatus(book: book, file: library.fileURL(for: book), finished: true) }
+            }
         }
         action("Borrar", "trash", role: .destructive) { toDelete = book }
     }

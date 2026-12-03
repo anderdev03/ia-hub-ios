@@ -360,6 +360,29 @@ public struct KOSyncClient: Sendable {
         return HighlightPage(items: items, until: until, more: (object["more"] as? Bool) ?? false)
     }
 
+    public func fetchActivity(timeZone: TimeZone = .current) async throws -> ServerActivity? {
+        let offset = -(timeZone.secondsFromGMT() / 60)
+        let (data, status) = try await perform(path: "/api/v1/stats/activity?tz=\(offset)")
+        switch status {
+        case 200: return ServerActivity.decode(data)
+        case 404: return nil
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
+    public func setStatus(document: String, finished: Bool?) async throws {
+        let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
+        let payload: [String: Any] = ["status": finished.map { $0 ? "finished" : "reading" } ?? NSNull()]
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { throw KOSyncError.invalidResponse }
+        let (_, status) = try await perform(path: "/api/v1/documents/\(encoded)/status", method: "PUT", body: body)
+        switch status {
+        case 200, 202, 204: return
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
     public func listDocuments(limit: Int = 200) async throws -> [RemoteDocument] {
         let (data, status) = try await perform(path: "/api/v1/progress?limit=\(min(max(limit, 1), 500))")
         switch status {

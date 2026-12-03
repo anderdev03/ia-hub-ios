@@ -210,3 +210,64 @@ public struct StatsOverview: Equatable, Sendable {
         return result
     }
 }
+
+public struct ServerDayBook: Equatable, Sendable {
+    public var document: String
+    public var pages: Int
+    public var from: Double
+    public var to: Double
+}
+
+public struct ServerDay: Equatable, Sendable {
+    public var day: String
+    public var pages: Int
+    public var syncs: Int
+    public var books: [ServerDayBook]
+}
+
+public struct ServerActivity: Equatable, Sendable {
+    public var days: [String: ServerDay]
+    public var finished: Set<String>
+
+    public static func decode(_ data: Data) -> ServerActivity? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        func int(_ value: Any?) -> Int {
+            if let value = value as? Int { return value }
+            if let value = value as? Double { return Int(value) }
+            return 0
+        }
+        func double(_ value: Any?) -> Double {
+            if let value = value as? Double { return value }
+            if let value = value as? Int { return Double(value) }
+            return 0
+        }
+        var days = [String: ServerDay]()
+        for row in (object["days"] as? [[String: Any]]) ?? [] {
+            guard let key = row["day"] as? String else { continue }
+            let books: [ServerDayBook] = ((row["books"] as? [[String: Any]]) ?? []).compactMap { book in
+                guard let document = book["document"] as? String else { return nil }
+                return ServerDayBook(document: document, pages: int(book["pages"]), from: double(book["from"]), to: double(book["to"]))
+            }
+            days[key] = ServerDay(day: key, pages: int(row["pages"]), syncs: int(row["syncs"]), books: books)
+        }
+        var finished = Set<String>()
+        for book in (object["books"] as? [[String: Any]]) ?? [] {
+            if let document = book["document"] as? String, book["finished_at"] != nil, !(book["finished_at"] is NSNull) {
+                finished.insert(document)
+            }
+        }
+        return ServerActivity(days: days, finished: finished)
+    }
+}
+
+extension ReadingStats {
+    public static func dayKey(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    public static func sessions(on day: Date, from all: [ReadingSession], calendar: Calendar) -> [ReadingSession] {
+        let start = calendar.startOfDay(for: day)
+        return all.filter { calendar.startOfDay(for: $0.startedAt) == start }.sorted { $0.startedAt < $1.startedAt }
+    }
+}

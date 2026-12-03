@@ -164,6 +164,11 @@ final class ReadsSync: ObservableObject {
         return BookMatcher.candidates(title: book.title, author: book.author, fileName: book.fileName, in: documents)
     }
 
+    func pushStatus(book: Book, file: URL, finished: Bool?) async {
+        guard let client = client(), let document = documentID(for: book, file: file) else { return }
+        try? await client.setStatus(document: document, finished: finished)
+    }
+
     func shouldPush(progress: Double, force: Bool) -> Bool {
         isConfigured && throttle.shouldPush(progress: progress, now: Date(), force: force)
     }

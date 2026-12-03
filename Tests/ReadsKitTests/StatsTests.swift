@@ -100,4 +100,24 @@ final class StatsTests: XCTestCase {
         XCTAssertTrue(dates.contains(calendar.date(byAdding: .day, value: -9, to: today)!))
         XCTAssertNil(StatsOverview.decode(Data("{}".utf8)))
     }
+
+    func testServerActivityDecode() throws {
+        let json = #"{"pages_total":10,"books":[{"document":"a","finished_at":1790000000},{"document":"b","finished_at":null}],"days":[{"day":"2026-12-02","pages":56,"syncs":4,"books":[{"document":"a","pages":56,"syncs":4,"from":0.41,"to":0.55}]}]}"#
+        let activity = try XCTUnwrap(ServerActivity.decode(Data(json.utf8)))
+        XCTAssertEqual(activity.finished, ["a"])
+        XCTAssertEqual(activity.days["2026-12-02"]?.pages, 56)
+        XCTAssertEqual(activity.days["2026-12-02"]?.books.first?.to, 0.55)
+        XCTAssertNil(ServerActivity.decode(Data("basura".utf8)))
+    }
+
+    func testDayKeyAndSessionsOnDay() {
+        XCTAssertEqual(ReadingStats.dayKey(date(2026, 12, 2, 23), calendar: calendar), "2026-12-02")
+        let sessions = [
+            session("1", book: "a", date(2026, 12, 2, 21), seconds: 600),
+            session("2", book: "b", date(2026, 12, 2, 9), seconds: 300),
+            session("3", book: "a", date(2026, 12, 3, 9), seconds: 100),
+        ]
+        let day = ReadingStats.sessions(on: date(2026, 12, 2, 5), from: sessions, calendar: calendar)
+        XCTAssertEqual(day.map(\.id), ["2", "1"])
+    }
 }

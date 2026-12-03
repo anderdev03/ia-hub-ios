@@ -11,6 +11,9 @@ struct ReadsStatsView: View {
     @State private var overview: StatsOverview?
     @State private var loadedServer = false
     @State private var month = Date()
+    @State private var selectedDay: Date?
+    @State private var activity: ServerActivity?
+    @State private var serverTitles: [String: String] = [:]
 
     private var calendar: Calendar {
         var calendar = Calendar.current
@@ -34,6 +37,7 @@ struct ReadsStatsView: View {
                 tiles
                 recentDays
                 calendarSection
+                dayDetail
                 topBooks
                 serverSection
             }
@@ -48,6 +52,12 @@ struct ReadsStatsView: View {
             return
         }
         overview = try? await client.fetchStatsOverview()
+        activity = try? await client.fetchActivity()
+        if let documents = try? await client.listDocuments(limit: 500) {
+            var titles = [String: String]()
+            for item in documents { if let title = item.title, !title.isEmpty { titles[item.document] = title } }
+            serverTitles = titles
+        }
         loadedServer = true
     }
 
@@ -154,7 +164,17 @@ struct ReadsStatsView: View {
 
     private func cell(_ day: CalendarDay) -> some View {
         let number = calendar.component(.day, from: day.date)
-        return Text("\(number)")
+        let selected = selectedDay.map { calendar.isDate($0, inSameDayAs: day.date) } ?? false
+        return Button {
+            Haptics.selection()
+            selectedDay = selected ? nil : day.date
+        } label: { cellLabel(day, number: number, selected: selected) }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Día \(number)")
+    }
+
+    private func cellLabel(_ day: CalendarDay, number: Int, selected: Bool) -> some View {
+        Text("\(number)")
             .hubFont(\.caption2, weight: day.isToday ? .semibold : .regular, digits: true)
             .foregroundStyle(day.intensity >= 3 ? Palette.onAccentFill : (day.inMonth ? Palette.textPrimary : Palette.textTertiary.opacity(0.5)))
             .frame(maxWidth: .infinity)
@@ -165,8 +185,9 @@ struct ReadsStatsView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(day.isToday ? Palette.accent : Color.clear, lineWidth: 1.5)
+                    .strokeBorder(selected ? Palette.textPrimary : (day.isToday ? Palette.accent : Color.clear), lineWidth: selected ? 2 : 1.5)
             )
+            .contentShape(Rectangle())
     }
 
     private func heat(_ level: Int) -> Color {
@@ -202,6 +223,77 @@ struct ReadsStatsView: View {
         if let next = calendar.date(byAdding: .month, value: delta, to: month) { month = next }
     }
 
+    private func bookTitle(_ document: String, bookID: String? = nil) -> String {
+        if let bookID, let book = library.state.book(id: bookID) { return book.title }
+        if let book = library.state.book(id: document) { return book.title }
+        return serverTitles[document] ?? "Libro sin título"
+    }
+
+    @ViewBuilder
+    private var dayDetail: some View {
+        if let day = selectedDay {
+            let local = ReadingStats.sessions(on: day, from: sessions.sessions, calendar: calendar)
+            let server = activity?.days[ReadingStats.dayKey(day, calendar: calendar)]
+            VStack(alignment: .leading, spacing: 10) {
+                CaptionLabel(text: dayTitle(day))
+                if local.isEmpty && (server?.books.isEmpty ?? true) {
+                    Text(serverDays.contains(calendar.startOfDay(for: day))
+                        ? "Leíste este día en otro dispositivo, sin más detalle."
+                        : "No hay lectura registrada este día.")
+                        .hubFont(\.subhead)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                if !local.isEmpty {
+                    Text("En este dispositivo")
+                        .hubFont(\.caption2)
+                        .foregroundStyle(Palette.textTertiary)
+                    ForEach(local) { item in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(bookTitle(item.document, bookID: item.bookID)).hubFont(\.subhead).lineLimit(1)
+                                Text(timeRange(item)).hubFont(\.caption2, digits: true).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer(minLength: 8)
+                            Text(ReadingStats.durationText(seconds: item.seconds))
+                                .hubFont(\.subhead, digits: true)
+                                .foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+                if let server, !server.books.isEmpty {
+                    Text("En el servidor (todos los dispositivos)")
+                        .hubFont(\.caption2)
+                        .foregroundStyle(Palette.textTertiary)
+                    ForEach(server.books, id: \.document) { item in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(bookTitle(item.document)).hubFont(\.subhead).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text("\(PercentFormat.text(item.from, decimals: 0)) → \(PercentFormat.text(item.to, decimals: 0))")
+                                .hubFont(\.subhead, digits: true)
+                                .foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .softFill(radius: 14)
+        }
+    }
+
+    private func dayTitle(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "es_ES")
+        formatter.dateFormat = "EEEE, d 'de' MMMM"
+        return formatter.string(from: date)
+    }
+
+    private func timeRange(_ item: ReadingSession) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return "\(formatter.string(from: item.startedAt))–\(formatter.string(from: item.endedAt))"
+    }
+
     @ViewBuilder
     private var topBooks: some View {
         let books = summary.books.prefix(5)
@@ -230,13 +322,17 @@ struct ReadsStatsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 CaptionLabel(text: "Servidor (KOReader y otros dispositivos)")
                 HStack(spacing: 10) {
-                    tile("Libros terminados", "\(overview.booksFinished)")
-                    tile("Este año", "\(overview.finishedThisYear)")
-                    tile("Páginas leídas", "\(overview.pagesRead)")
+                    tile("Terminados en la app", "\(library.state.books.filter { $0.status == .finished }.count)")
+                    tile("Terminados (servidor)", "\(overview.booksFinished)")
+                    tile("Terminados este año", "\(overview.finishedThisYear)")
                 }
+                Text("El servidor solo cuenta como terminado un libro cuyo progreso llegó al 98 % mientras usabas este servidor, o que marques como terminado. Los libros que acabaste antes no cuentan.")
+                    .hubFont(\.caption)
+                    .foregroundStyle(Palette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
+                    tile("Páginas leídas", "\(overview.pagesRead)")
                     tile("Racha máxima", "\(overview.longestStreak) días")
-                    tile("Días de lectura", "\(overview.readingDays)")
                     tile("Tiempo total", ReadingStats.durationText(seconds: overview.seconds))
                 }
             }
