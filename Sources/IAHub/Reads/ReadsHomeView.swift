@@ -47,9 +47,15 @@ struct ReadsHomeView: View {
                 .frame(maxWidth: 1100)
                 .frame(maxWidth: .infinity)
             }
-            .refreshable { await library.scan() }
+            .refreshable {
+                await library.scan()
+                await library.syncProgress(using: sync)
+            }
         }
-        .task { await library.scan() }
+        .task {
+            await library.scan()
+            await library.syncProgress(using: sync)
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [UTType(filenameExtension: "epub") ?? .data],

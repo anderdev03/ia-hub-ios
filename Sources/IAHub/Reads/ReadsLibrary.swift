@@ -80,6 +80,17 @@ final class ReadsLibrary: ObservableObject {
         persist()
     }
 
+    func syncProgress(using sync: ReadsSync) async {
+        guard let client = sync.client(), let documents = try? await client.listDocuments(limit: 500) else { return }
+        var changed = false
+        for book in state.books {
+            guard let document = sync.documentID(for: book, file: fileURL(for: book)),
+                  let remote = documents.first(where: { $0.document == document }) else { continue }
+            if state.adoptRemoteProgress(id: book.id, progress: remote.percentage, remoteDate: remote.timestamp) { changed = true }
+        }
+        if changed { persist() }
+    }
+
     func importFiles(_ urls: [URL]) async {
         ReadsPaths.ensureFolders()
         var failed = 0

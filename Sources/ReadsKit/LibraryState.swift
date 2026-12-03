@@ -92,6 +92,17 @@ public struct LibraryState: Codable, Equatable, Sendable {
         if progress < Book.finishedThreshold { books[index].markedFinished = false }
     }
 
+    @discardableResult
+    public mutating func adoptRemoteProgress(id: String, progress: Double, remoteDate: Date?) -> Bool {
+        guard let index = books.firstIndex(where: { $0.id == id }), let remoteDate else { return false }
+        let reference = books[index].lastOpenedAt ?? books[index].addedAt
+        let value = min(max(progress, 0), 1)
+        guard remoteDate > reference, abs(value - books[index].progress) > 0.005 else { return false }
+        books[index].progress = value
+        if value < Book.finishedThreshold { books[index].markedFinished = false }
+        return true
+    }
+
     public mutating func markOpened(id: String, at date: Date = Date()) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         books[index].lastOpenedAt = date

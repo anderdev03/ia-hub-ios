@@ -471,6 +471,18 @@ final class KOSyncTests: XCTestCase {
         XCTAssertEqual(marks.active.count, 2)
     }
 
+    func testAdoptRemoteProgressOnlyWhenNewer() {
+        let added = Date(timeIntervalSince1970: 1_000)
+        var state = LibraryState(books: [Book(id: "a", fileName: "a.epub", title: "A", author: "", addedAt: added, lastOpenedAt: Date(timeIntervalSince1970: 2_000), progress: 0.04)])
+        XCTAssertFalse(state.adoptRemoteProgress(id: "a", progress: 0.9, remoteDate: Date(timeIntervalSince1970: 1_500)))
+        XCTAssertEqual(state.books[0].progress, 0.04, accuracy: 0.0001)
+        XCTAssertTrue(state.adoptRemoteProgress(id: "a", progress: 0.9, remoteDate: Date(timeIntervalSince1970: 3_000)))
+        XCTAssertEqual(state.books[0].progress, 0.9, accuracy: 0.0001)
+        XCTAssertEqual(state.books[0].lastOpenedAt, Date(timeIntervalSince1970: 2_000))
+        XCTAssertFalse(state.adoptRemoteProgress(id: "a", progress: 0.9, remoteDate: Date(timeIntervalSince1970: 4_000)))
+        XCTAssertFalse(state.adoptRemoteProgress(id: "a", progress: 0.5, remoteDate: nil))
+    }
+
     func testResolveDoesNotMarkDirty() {
         var set = HighlightSet()
         set.merge([RemoteHighlight(id: "ko-1", spine: 0, chapter: "Capítulo 39", text: "Adonasium", note: "", color: "gray", createdAt: Date(), deleted: false)])
