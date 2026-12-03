@@ -14,6 +14,9 @@ private enum DateTarget: Identifiable {
 struct ReadsBookDetailView: View {
     let bookID: String
     @ObservedObject var library: ReadsLibrary
+    @ObservedObject var sessions: ReadsSessions
+    @ObservedObject var highlights: ReadsHighlights
+    @ObservedObject var bookmarks: ReadsBookmarks
     let onRead: () -> Void
     let onClose: () -> Void
 
@@ -32,6 +35,8 @@ struct ReadsBookDetailView: View {
                         statusStrip(book)
                         info(book)
                         rating(book)
+                        highlightsSection
+                        bookmarksSection
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 110)
@@ -62,6 +67,7 @@ struct ReadsBookDetailView: View {
             Spacer()
         }
         .padding(.top, 8)
+        .padding(.leading, ReadsLayout.windowControlsInset)
     }
 
     private func statusStrip(_ book: Book) -> some View {
@@ -82,9 +88,21 @@ struct ReadsBookDetailView: View {
             cell("FIN") {
                 dateButton(book.finishedAt, target: .finish)
             }
+            divider
+            cell("TIEMPO") {
+                Text(timeText(book))
+                    .hubFont(\.subhead, weight: .semibold, digits: true)
+                    .foregroundStyle(Palette.textPrimary)
+                    .padding(.vertical, 6)
+            }
         }
         .padding(.vertical, 12)
         .glassCard(radius: 20)
+    }
+
+    private func timeText(_ book: Book) -> String {
+        let seconds = sessions.sessions.filter { $0.bookID == book.id }.reduce(0) { $0 + $1.seconds }
+        return seconds > 0 ? ReadingStats.durationText(seconds: seconds) : "—"
     }
 
     private var divider: some View {
@@ -157,30 +175,20 @@ struct ReadsBookDetailView: View {
     }
 
     private func rating(_ book: Book) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Mi valoración")
                     .hubFont(\.headline, weight: .semibold)
                 Spacer()
-                if let value = book.rating {
-                    Text("\(value)")
-                        .hubFont(\.title2, weight: .semibold, digits: true)
-                        .foregroundStyle(Palette.accent)
-                    Text("/ 10")
-                        .hubFont(\.subhead)
-                        .foregroundStyle(Palette.textTertiary)
-                } else {
-                    Text("Sin valorar")
-                        .hubFont(\.subhead)
-                        .foregroundStyle(Palette.textTertiary)
-                }
+                Text(book.rating.map { ratingText($0) } ?? "Sin valorar")
+                    .hubFont(ratingFont(book.rating), weight: .semibold, digits: true)
+                    .foregroundStyle(book.rating == nil ? Palette.textTertiary : Palette.accent)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(0...10, id: \.self) { value in
-                        ratingChip(value, selected: book.rating == value)
-                    }
+            HStack(spacing: 10) {
+                ForEach(0..<5, id: \.self) { index in
+                    star(index, rating: book.rating ?? 0)
                 }
+                Spacer(minLength: 0)
             }
         }
         .padding(16)
@@ -188,19 +196,117 @@ struct ReadsBookDetailView: View {
         .glassCard(radius: 20)
     }
 
-    private func ratingChip(_ value: Int, selected: Bool) -> some View {
-        Button {
-            Haptics.selection()
-            library.setRating(bookID, selected ? nil : value)
-        } label: {
-            Text("\(value)")
-                .hubFont(\.subhead, weight: .semibold, digits: true)
-                .foregroundStyle(selected ? Palette.onAccentFill : Palette.textPrimary)
-                .frame(width: 42, height: 42)
-                .background(Circle().fill(selected ? Palette.accentFill : Palette.soft))
+    private func ratingFont(_ rating: Int?) -> KeyPath<Tokens.FontSize, CGFloat> {
+        rating == nil ? \Tokens.FontSize.subhead : \Tokens.FontSize.title3
+    }
+
+    private func swatch(_ hex: UInt32) -> Color {
+        Color(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+
+    private func ratingText(_ halves: Int) -> String {
+        halves % 2 == 0 ? "\(halves / 2)" : "\(halves / 2),5"
+    }
+
+    private func star(_ index: Int, rating: Int) -> some View {
+        let symbol = rating >= index * 2 + 2 ? "star.fill" : (rating == index * 2 + 1 ? "star.leadinghalf.filled" : "star")
+        return Image(systemName: symbol)
+            .font(.system(size: 34, weight: .regular))
+            .foregroundStyle(rating > index * 2 ? Palette.accent : Palette.textTertiary)
+            .frame(width: 40, height: 40)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0).onEnded { value in
+                    let half = value.location.x < 20 ? index * 2 + 1 : index * 2 + 2
+                    Haptics.selection()
+                    library.setRating(bookID, rating == half ? nil : half)
+                }
+            )
+            .accessibilityLabel("Estrella \(index + 1)")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var bookHighlights: [Highlight] { highlights.items(for: bookID) }
+    private var bookBookmarks: [Bookmark] { bookmarks.items(for: bookID) }
+
+    @ViewBuilder
+    private var highlightsSection: some View {
+        let items = bookHighlights
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle("Subrayados", count: items.count)
+                ForEach(items) { item in
+                    HStack(alignment: .top, spacing: 10) {
+                        Circle()
+                            .fill(swatch(item.color.hex(for: .dark)))
+                            .frame(width: 10, height: 10)
+                            .padding(.top, 5)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.text)
+                                .hubFont(\.subhead, design: .serif, italic: true)
+                                .foregroundStyle(Palette.textPrimary)
+                                .lineLimit(4)
+                            if !item.note.isEmpty {
+                                Text(item.note)
+                                    .hubFont(\.footnote)
+                                    .foregroundStyle(Palette.textSecondary)
+                                    .lineLimit(3)
+                            }
+                            if !item.chapter.isEmpty {
+                                Text(item.chapter)
+                                    .hubFont(\.caption2)
+                                    .foregroundStyle(Palette.textTertiary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(radius: 20)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Valoración \(value)")
+    }
+
+    @ViewBuilder
+    private var bookmarksSection: some View {
+        let items = bookBookmarks
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle("Marcadores", count: items.count)
+                ForEach(items) { item in
+                    HStack(spacing: 10) {
+                        Image(systemName: "bookmark.fill")
+                            .foregroundStyle(Palette.accent)
+                        Text(item.name.isEmpty ? (item.summary.isEmpty ? "Marcador" : item.summary) : item.name)
+                            .hubFont(\.subhead)
+                            .foregroundStyle(Palette.textPrimary)
+                            .lineLimit(2)
+                        Spacer(minLength: 8)
+                        Text(PercentFormat.text(item.percentage))
+                            .hubFont(\.footnote, digits: true)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(radius: 20)
+        }
+    }
+
+    private func sectionTitle(_ title: String, count: Int) -> some View {
+        HStack {
+            Text(title).hubFont(\.headline, weight: .semibold)
+            Spacer()
+            Text("\(count)")
+                .hubFont(\.subhead, weight: .semibold, digits: true)
+                .foregroundStyle(Palette.textTertiary)
+        }
     }
 
     private func readButton(_ book: Book) -> some View {

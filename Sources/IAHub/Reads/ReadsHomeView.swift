@@ -41,6 +41,9 @@ struct ReadsHomeView: View {
                     header
                     nowReading
                     journey
+                    softDivider
+                    ReadsWeekGoalCard(sessions: sessions)
+                    softDivider
                     searchField
                     chips
                     sortBar
@@ -129,6 +132,7 @@ struct ReadsHomeView: View {
             headerButton("gearshape", label: "Ajustes") { sheet = .settings }
         }
         .padding(.top, 8)
+        .padding(.leading, ReadsLayout.windowControlsInset)
     }
 
     private var streakChip: some View {
@@ -162,6 +166,14 @@ struct ReadsHomeView: View {
         if let book = library.state.currentlyReading, library.available.contains(book.id) {
             ReadsNowReadingWidget(book: book, library: library) { onOpen(book) }
         }
+    }
+
+    private var softDivider: some View {
+        Rectangle()
+            .fill(Palette.divider.opacity(0.6))
+            .frame(height: 1)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 2)
     }
 
     @ViewBuilder

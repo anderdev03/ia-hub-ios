@@ -85,6 +85,7 @@ struct ReaderTopBar: View {
             button("textformat.size", label: "Ajustes de lectura") { model.onSettings() }
         }
         .padding(.horizontal, 16)
+        .padding(.leading, ReadsLayout.windowControlsInset)
         .padding(.top, 8)
         .padding(.bottom, 6)
         .foregroundStyle(Palette.textPrimary)

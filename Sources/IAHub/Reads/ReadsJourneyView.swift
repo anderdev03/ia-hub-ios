@@ -24,7 +24,8 @@ struct ReadsJourneyView: View {
                     .tracking(1.4)
             }
             .foregroundStyle(Palette.sage)
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: 18) {
+                Spacer(minLength: 0)
                 column("ÚLTIMA", book: last)
                 column("ACTUAL", book: current)
                 nextColumn(next)

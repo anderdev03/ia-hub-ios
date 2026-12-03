@@ -5,7 +5,7 @@ import ReadsKit
 
 extension View {
     func coverTone() -> some View {
-        saturation(0.78)
+        saturation(0.58)
     }
 }
 

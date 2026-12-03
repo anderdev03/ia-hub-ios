@@ -40,6 +40,9 @@ struct ReadsRoot: View {
                     ReadsBookDetailView(
                         bookID: id,
                         library: library,
+                        sessions: sessions,
+                        highlights: highlights,
+                        bookmarks: bookmarks,
                         onRead: {
                             if let book = library.state.books.first(where: { $0.id == id }) { route = .reader(book) }
                         },
