@@ -291,9 +291,17 @@ struct ReadsBookDetailView: View {
     private var annotations: some View {
         if !bookHighlights.isEmpty || !bookBookmarks.isEmpty {
             if sizeClass == .regular {
-                HStack(alignment: .top, spacing: 14) {
-                    highlightsCard(framed: true)
-                    bookmarksCard(framed: true)
+                VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(annotationsReversed ? "Del final al principio" : "Del principio al final")
+                            .hubFont(\.caption2)
+                            .foregroundStyle(Palette.textTertiary)
+                        reverseButton
+                    }
+                    HStack(alignment: .top, spacing: 14) {
+                        highlightsCard(framed: true)
+                        bookmarksCard(framed: true)
+                    }
                 }
             } else {
                 VStack(spacing: 12) {
@@ -395,7 +403,6 @@ struct ReadsBookDetailView: View {
             Text(title).hubFont(\.headline, weight: .semibold)
             Spacer()
             countBadge(count)
-            reverseButton
         }
     }
 
