@@ -32,12 +32,14 @@ public struct RemoteMeta: Equatable, Sendable {
     public var rating: Int?
     public var startedAt: String?
     public var finishedAt: String?
+    public var editedAt: Date?
 
-    public init(document: String, rating: Int?, startedAt: String?, finishedAt: String?) {
+    public init(document: String, rating: Int?, startedAt: String?, finishedAt: String?, editedAt: Date? = nil) {
         self.document = document
         self.rating = rating
         self.startedAt = startedAt
         self.finishedAt = finishedAt
+        self.editedAt = editedAt
     }
 }
 
@@ -57,16 +59,28 @@ extension LibraryState {
         var changed = false
         var dirty = Set(books[index].metaDirty ?? [])
         let before = books[index]
+        let synced = books[index].metaSyncedAt
+        let remoteIsNewer: Bool = {
+            guard let edited = remote.editedAt, let synced else { return false }
+            return edited > synced
+        }()
         if !dirty.contains(MetaField.rating), books[index].rating != remote.rating {
-            books[index].rating = remote.rating
-            changed = true
+            if remote.rating != nil || remoteIsNewer {
+                books[index].rating = remote.rating
+                changed = true
+            } else {
+                dirty.insert(MetaField.rating)
+            }
         }
         let localStart = MetaDay.string(books[index].startedAt, calendar: calendar)
         if !dirty.contains(MetaField.startedAt), localStart != remote.startedAt {
             if let value = MetaDay.date(remote.startedAt, calendar: calendar) {
                 books[index].startedAt = value
                 changed = true
-            } else if localStart != nil {
+            } else if remoteIsNewer {
+                books[index].startedAt = nil
+                changed = true
+            } else {
                 dirty.insert(MetaField.startedAt)
             }
         }
@@ -75,13 +89,20 @@ extension LibraryState {
             if let value = MetaDay.date(remote.finishedAt, calendar: calendar) {
                 books[index].finishedAt = value
                 changed = true
-            } else if localFinish != nil {
+            } else if remoteIsNewer {
+                books[index].finishedAt = nil
+                changed = true
+            } else {
                 dirty.insert(MetaField.finishedAt)
             }
         }
         if dirty != Set(before.metaDirty ?? []) {
             books[index].metaDirty = dirty.sorted()
             books[index].metaEditedAt = books[index].metaEditedAt ?? date
+            changed = true
+        }
+        if let edited = remote.editedAt, synced == nil || edited > synced! {
+            books[index].metaSyncedAt = edited
             changed = true
         }
         return changed
@@ -115,6 +136,7 @@ extension LibraryState {
 
     public mutating func metaPushed(bookID: String, fields: [String], editedAt: Date) {
         guard let index = books.firstIndex(where: { $0.id == bookID }) else { return }
+        if books[index].metaSyncedAt == nil || editedAt > books[index].metaSyncedAt! { books[index].metaSyncedAt = editedAt }
         guard books[index].metaEditedAt == nil || books[index].metaEditedAt == editedAt else { return }
         let remaining = Set(books[index].metaDirty ?? []).subtracting(fields)
         books[index].metaDirty = remaining.isEmpty ? nil : remaining.sorted()

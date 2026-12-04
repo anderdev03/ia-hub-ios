@@ -17,6 +17,7 @@ final class ReadsMetaSync: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
+    @Published private(set) var report = ""
 
     private enum Keys {
         static let cursor = "reads.meta.cursor"
@@ -81,8 +82,10 @@ final class ReadsMetaSync: ObservableObject {
             var cursor = defaults.string(forKey: Keys.cursor)
             var known = Set(defaults.stringArray(forKey: Keys.known) ?? [])
             let page = try await client.readsMeta(since: cursor)
+            let matched = page.items.filter { library.hasBook($0.document) }.count
+            var sent = 0
             library.applyMeta(page.items.map {
-                RemoteMeta(document: $0.document, rating: $0.rating, startedAt: $0.startedAt, finishedAt: $0.finishedAt)
+                RemoteMeta(document: $0.document, rating: $0.rating, startedAt: $0.startedAt, finishedAt: $0.finishedAt, editedAt: ReadsMetaDates.parse($0.editedAt))
             })
             known.formUnion(page.items.map(\.document))
             cursor = ReadsMetaDates.latest(page.items, current: cursor)
@@ -97,12 +100,14 @@ final class ReadsMetaSync: ObservableObject {
                 )
                 library.metaPushed(bookID: change.bookID, fields: change.fields, editedAt: change.editedAt)
                 library.applyMeta([
-                    RemoteMeta(document: result.item.document, rating: result.item.rating, startedAt: result.item.startedAt, finishedAt: result.item.finishedAt),
+                    RemoteMeta(document: result.item.document, rating: result.item.rating, startedAt: result.item.startedAt, finishedAt: result.item.finishedAt, editedAt: ReadsMetaDates.parse(result.item.editedAt)),
                 ])
                 known.insert(change.bookID)
+                sent += 1
             }
             defaults.set(Array(known), forKey: Keys.known)
             if let cursor { defaults.set(cursor, forKey: Keys.cursor) }
+            report = "Recibidos \(page.items.count), de ellos \(matched) coinciden con tus libros. Enviados \(sent)."
             state = .done(Date())
         } catch FinanceError.unauthorized(_) {
             self.client = nil

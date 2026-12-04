@@ -65,14 +65,51 @@ final class MetaTests: XCTestCase {
         XCTAssertEqual(MetaDay.string(library.books[0].startedAt, calendar: calendar), "2026-11-02")
     }
 
-    func testRemoteClearedRatingIsAdoptedButAutomaticDatesAreKeptAndPushed() {
+    func testEmptyRemoteNeverErasesValuesThatWereNeverSynced() {
         let started = MetaDay.date("2026-11-05", calendar: calendar)
         var library = state(Book(id: id, fileName: "a.epub", title: "A", author: "", startedAt: started, rating: 8))
-        let remote = RemoteMeta(document: id, rating: nil, startedAt: nil, finishedAt: nil)
+        let remote = RemoteMeta(document: id, rating: nil, startedAt: nil, finishedAt: nil, editedAt: Date(timeIntervalSince1970: 5_000))
+        library.applyRemoteMeta(remote, calendar: calendar)
+        XCTAssertEqual(library.books[0].rating, 8)
+        XCTAssertEqual(MetaDay.string(library.books[0].startedAt, calendar: calendar), "2026-11-05")
+        XCTAssertEqual(Set(library.books[0].metaDirty ?? []), ["rating", "started_at"])
+    }
+
+    func testNewerEmptyRemoteClearsWhatThisDeviceAlreadySynced() {
+        let started = MetaDay.date("2026-11-05", calendar: calendar)
+        var library = state(Book(id: id, fileName: "a.epub", title: "A", author: "", startedAt: started, rating: 8, metaSyncedAt: Date(timeIntervalSince1970: 1_000)))
+        let remote = RemoteMeta(document: id, rating: nil, startedAt: nil, finishedAt: nil, editedAt: Date(timeIntervalSince1970: 2_000))
         library.applyRemoteMeta(remote, calendar: calendar)
         XCTAssertNil(library.books[0].rating)
-        XCTAssertEqual(MetaDay.string(library.books[0].startedAt, calendar: calendar), "2026-11-05")
-        XCTAssertEqual(library.books[0].metaDirty, ["started_at"])
+        XCTAssertNil(library.books[0].startedAt)
+        XCTAssertNil(library.books[0].metaDirty)
+        XCTAssertEqual(library.books[0].metaSyncedAt, Date(timeIntervalSince1970: 2_000))
+    }
+
+    func testOlderEmptyRemoteDoesNotClearAfterSync() {
+        var library = state(Book(id: id, fileName: "a.epub", title: "A", author: "", rating: 8, metaSyncedAt: Date(timeIntervalSince1970: 3_000)))
+        let remote = RemoteMeta(document: id, rating: nil, startedAt: nil, finishedAt: nil, editedAt: Date(timeIntervalSince1970: 2_000))
+        library.applyRemoteMeta(remote, calendar: calendar)
+        XCTAssertEqual(library.books[0].rating, 8)
+        XCTAssertEqual(library.books[0].metaDirty, ["rating"])
+    }
+
+    func testRemoteValueAlwaysWinsOverLocalWhenNotPending() {
+        var library = state(Book(id: id, fileName: "a.epub", title: "A", author: "", rating: 4))
+        let remote = RemoteMeta(document: id, rating: 9, startedAt: nil, finishedAt: nil, editedAt: Date(timeIntervalSince1970: 100))
+        library.applyRemoteMeta(remote, calendar: calendar)
+        XCTAssertEqual(library.books[0].rating, 9)
+    }
+
+    func testPushStampsSyncTimeSoOwnRowDoesNotLoopBack() {
+        var library = state()
+        let edited = Date(timeIntervalSince1970: 4_000)
+        library.setRating(id: id, 6, at: edited, calendar: calendar)
+        library.metaPushed(bookID: id, fields: ["rating"], editedAt: edited)
+        XCTAssertEqual(library.books[0].metaSyncedAt, edited)
+        let ownRow = RemoteMeta(document: id, rating: 6, startedAt: nil, finishedAt: nil, editedAt: edited)
+        XCTAssertFalse(library.applyRemoteMeta(ownRow, calendar: calendar))
+        XCTAssertNil(library.books[0].metaDirty)
     }
 
     func testBackfillOnlyForDocumentsUnknownToTheServer() {

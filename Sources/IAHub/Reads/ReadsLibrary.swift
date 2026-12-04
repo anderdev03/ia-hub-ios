@@ -151,6 +151,10 @@ final class ReadsLibrary: ObservableObject {
         onMetaChanged?()
     }
 
+    func hasBook(_ id: String) -> Bool {
+        state.books.contains { $0.id == id }
+    }
+
     func applyMeta(_ items: [RemoteMeta]) {
         var changed = false
         for item in items {

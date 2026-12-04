@@ -245,7 +245,7 @@ struct ReadsSettingsSheet: View {
             Text(meta.summary)
                 .hubFont(\.footnote)
                 .foregroundStyle(metaIsProblem ? Palette.rose : Palette.textSecondary)
-            Text(metaPendingText)
+            Text(metaPendingText + (meta.report.isEmpty ? "" : " " + meta.report))
                 .hubFont(\.caption)
                 .foregroundStyle(Palette.textTertiary)
             Button {
