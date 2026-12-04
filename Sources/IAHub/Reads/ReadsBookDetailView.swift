@@ -388,23 +388,27 @@ struct ReadsBookDetailView: View {
     }
 
     private func dateSheet(_ target: DateTarget) -> some View {
-        VStack(spacing: 14) {
-            Text(target == .start ? "Fecha de inicio" : "Fecha de fin")
-                .hubFont(\.headline, weight: .semibold)
-                .padding(.top, 18)
-            DatePicker("", selection: $draft, in: ...Date(), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .padding(.horizontal, 12)
-            HStack(spacing: 12) {
-                Button("Quitar fecha", role: .destructive) { save(target, nil) }
-                    .buttonStyle(.bordered)
-                Button("Guardar") { save(target, draft) }
-                    .buttonStyle(.borderedProminent)
+        ScrollView {
+            VStack(spacing: 14) {
+                Text(target == .start ? "Fecha de inicio" : "Fecha de fin")
+                    .hubFont(\.headline, weight: .semibold)
+                    .padding(.top, 24)
+                DatePicker("", selection: $draft, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .padding(.horizontal, 12)
+                HStack(spacing: 12) {
+                    Button("Quitar fecha", role: .destructive) { save(target, nil) }
+                        .buttonStyle(.bordered)
+                    Button("Guardar") { save(target, draft) }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(.bottom, 24)
             }
-            .padding(.bottom, 18)
+            .frame(maxWidth: .infinity)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
         .sheetSurface()
     }
 
