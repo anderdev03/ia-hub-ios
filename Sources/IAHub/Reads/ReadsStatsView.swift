@@ -9,6 +9,7 @@ struct ReadsStatsView: View {
     @ObservedObject var sync: ReadsSync
     var embedded = false
     var onClose: (() -> Void)?
+    var onOpen: ((Book) -> Void)?
 
     @State private var overview: StatsOverview?
     @State private var loadedServer = false
@@ -34,11 +35,9 @@ struct ReadsStatsView: View {
 
     private var sections: some View {
         VStack(alignment: .leading, spacing: 22) {
-            tiles
-            recentDays
+            ReadsPeriodStatsView(sessions: sessions, library: library, streak: summary.currentStreak) { onOpen?($0) }
             calendarSection
             dayDetail
-            topBooks
             serverSection
         }
     }
@@ -87,22 +86,6 @@ struct ReadsStatsView: View {
         loadedServer = true
     }
 
-    private var tiles: some View {
-        let data = summary
-        return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                tile("Hoy", ReadingStats.durationText(seconds: data.todaySeconds))
-                tile("Esta semana", ReadingStats.durationText(seconds: data.weekSeconds))
-                tile("Racha", "\(data.currentStreak) \(data.currentStreak == 1 ? "día" : "días")")
-            }
-            HStack(spacing: 10) {
-                tile("Este mes", ReadingStats.durationText(seconds: data.monthSeconds))
-                tile("Total", ReadingStats.durationText(seconds: data.totalSeconds))
-                tile("Días leídos", "\(data.readingDays)")
-            }
-        }
-    }
-
     private func tile(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
@@ -119,36 +102,6 @@ struct ReadsStatsView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .softFill(radius: 14)
-    }
-
-    private var recentDays: some View {
-        let data = summary
-        let today = calendar.startOfDay(for: Date())
-        let days: [Date] = (0..<14).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
-        let peak = max(days.map { data.dailySeconds[$0] ?? 0 }.max() ?? 0, 60)
-        return VStack(alignment: .leading, spacing: 8) {
-            CaptionLabel(text: "Últimos 14 días")
-            HStack(alignment: .bottom, spacing: 5) {
-                ForEach(days, id: \.self) { day in
-                    let seconds = data.dailySeconds[day] ?? 0
-                    VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(seconds > 0 ? Palette.accent : Palette.soft)
-                            .frame(height: max(CGFloat(seconds) / CGFloat(peak) * 70, 4))
-                        Text(weekdayLetter(day))
-                            .hubFont(\.caption2)
-                            .foregroundStyle(day == today ? Palette.accent : Palette.textTertiary)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: 96, alignment: .bottom)
-        }
-    }
-
-    private func weekdayLetter(_ date: Date) -> String {
-        let symbols = ["D", "L", "M", "X", "J", "V", "S"]
-        return symbols[calendar.component(.weekday, from: date) - 1]
     }
 
     private var calendarSection: some View {
@@ -321,32 +274,11 @@ struct ReadsStatsView: View {
     }
 
     @ViewBuilder
-    private var topBooks: some View {
-        let books = summary.books.prefix(5)
-        if !books.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                CaptionLabel(text: "Libros con más tiempo")
-                ForEach(Array(books), id: \.bookID) { entry in
-                    HStack {
-                        Text(library.state.book(id: entry.bookID)?.title ?? "Libro")
-                            .hubFont(\.subhead)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(ReadingStats.durationText(seconds: entry.seconds))
-                            .hubFont(\.subhead, digits: true)
-                            .foregroundStyle(Palette.textSecondary)
-                    }
-                    Hairline()
-                }
-            }
-        }
-    }
-
     @ViewBuilder
     private var serverSection: some View {
         if let overview {
-            VStack(alignment: .leading, spacing: 10) {
-                CaptionLabel(text: "Servidor (KOReader y otros dispositivos)")
+            DisclosureGroup {
+              VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     tile("Terminados en la app", "\(library.state.books.filter { $0.status == .finished }.count)")
                     tile("Terminados (servidor)", "\(overview.booksFinished)")
@@ -361,7 +293,12 @@ struct ReadsStatsView: View {
                     tile("Racha máxima", "\(overview.longestStreak) días")
                     tile("Tiempo total", ReadingStats.durationText(seconds: overview.seconds))
                 }
+              }
+              .padding(.top, 10)
+            } label: {
+                CaptionLabel(text: "Detalles del servidor (KOReader y otros dispositivos)")
             }
+            .tint(Palette.textTertiary)
         } else if loadedServer && sync.isConfigured {
             Text("El servidor aún no tiene estadísticas. Instala el plugin de KOReader para subir las del Kindle.")
                 .hubFont(\.footnote)

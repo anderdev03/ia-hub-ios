@@ -141,7 +141,7 @@ struct ReadsRoot: View {
                 onClose: back
             )
         case 2:
-            ReadsStatsView(sessions: sessions, library: library, sync: sync, embedded: true, onClose: back)
+            ReadsStatsView(sessions: sessions, library: library, sync: sync, embedded: true, onClose: back, onOpen: { route = .detail($0.id) })
         default:
             EmptyView()
         }
