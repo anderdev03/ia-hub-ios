@@ -178,8 +178,11 @@ struct ReadsWeekGoalCard: View {
     }
 
     private func daySheet(_ day: Date) -> some View {
-        let items = ReadingStats.sessions(on: day, from: sessions.all, calendar: calendar)
-        let total = items.reduce(0) { $0 + $1.seconds }
+        let raw = ReadingStats.sessions(on: day, from: sessions.all, calendar: calendar)
+        let total = raw.reduce(0) { $0 + $1.seconds }
+        let perBook = Dictionary(grouping: raw, by: \.bookID)
+            .map { (bookID: $0.key, seconds: $0.value.reduce(0) { $0 + $1.seconds }) }
+            .sorted { $0.seconds == $1.seconds ? $0.bookID < $1.bookID : $0.seconds > $1.seconds }
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
@@ -191,23 +194,18 @@ struct ReadsWeekGoalCard: View {
             .padding(.top, 20)
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(items) { item in
+                    ForEach(perBook, id: \.bookID) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(library.state.book(id: item.bookID)?.title ?? "Libro")
-                                    .hubFont(\.subhead, weight: .medium)
-                                    .lineLimit(2)
-                                Text(timeRange(item))
-                                    .hubFont(\.caption, digits: true)
-                                    .foregroundStyle(Palette.textTertiary)
-                            }
+                            Text(library.state.book(id: item.bookID)?.title ?? "Libro")
+                                .hubFont(\.subhead, weight: .medium)
+                                .lineLimit(2)
                             Spacer(minLength: 8)
                             Text(ReadingStats.durationText(seconds: item.seconds))
                                 .hubFont(\.subhead, digits: true)
                                 .foregroundStyle(Palette.textSecondary)
                         }
                         .padding(.vertical, 10)
-                        if item.id != items.last?.id { Hairline() }
+                        if item.bookID != perBook.last?.bookID { Hairline() }
                     }
                 }
             }
@@ -216,12 +214,6 @@ struct ReadsWeekGoalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .presentationDetents([.fraction(0.4), .medium])
         .sheetSurface()
-    }
-
-    private func timeRange(_ item: ReadingSession) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return "\(formatter.string(from: item.startedAt))–\(formatter.string(from: item.endedAt))"
     }
 
     private func hint(_ symbol: String, visible: Bool) -> some View {
