@@ -42,7 +42,15 @@ enum ReadsPaths {
 final class ReadsLibrary: ObservableObject {
     @Published private(set) var state: LibraryState
     @Published private(set) var available: Set<String> = []
-    @Published private(set) var remoteOnly: [RemoteDocument] = []
+    @Published private(set) var remoteDocuments: [RemoteDocument] = []
+    private var remoteKnown: Set<String> = []
+    private var remoteEpubIDs: Set<String> = []
+
+    var remoteOnly: [RemoteDocument] {
+        let epubs = remoteDocuments.filter { remoteEpubIDs.contains($0.document) }
+        return BookMatcher.unmatched(documents: epubs, books: state.books.filter { available.contains($0.id) }, knownIDs: remoteKnown)
+            .sorted { BookMatcher.normalize($0.title ?? $0.filename) < BookMatcher.normalize($1.title ?? $1.filename) }
+    }
     @Published private(set) var scanning = false
     @Published var notice: String?
     var onMetaChanged: (() -> Void)?
@@ -95,8 +103,9 @@ final class ReadsLibrary: ObservableObject {
         let listed = (try? await client.listLibrary()) ?? []
         let progressIDs = Set(documents.map(\.document))
         let everything = documents + listed.filter { !progressIDs.contains($0.document) }
-        remoteOnly = BookMatcher.unmatched(documents: everything, books: state.books.filter { available.contains($0.id) }, knownIDs: known)
-            .sorted { BookMatcher.normalize($0.title ?? $0.filename) < BookMatcher.normalize($1.title ?? $1.filename) }
+        remoteKnown = known
+        remoteEpubIDs = Set((documents + listed).filter { ($0.filename ?? "").lowercased().hasSuffix(".epub") }.map(\.document))
+        remoteDocuments = everything
     }
 
     func importFiles(_ urls: [URL]) async {
