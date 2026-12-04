@@ -11,14 +11,13 @@ private enum DateTarget: Identifiable {
     var id: Int { self == .start ? 0 : 1 }
 }
 
-private struct CardIf: ViewModifier {
-    let framed: Bool
-
-    func body(content: Content) -> some View {
+private extension View {
+    @ViewBuilder
+    func framedCard(_ framed: Bool) -> some View {
         if framed {
-            content.glassCard(radius: 20)
+            self.glassCard(radius: 20)
         } else {
-            content
+            self
         }
     }
 }
@@ -317,7 +316,7 @@ struct ReadsBookDetailView: View {
         }
         .padding(framed ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(CardIf(framed: framed))
+        .framedCard(framed)
     }
 
     private func emptyLine(_ text: String) -> some View {
@@ -348,7 +347,7 @@ struct ReadsBookDetailView: View {
         }
         .padding(framed ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(CardIf(framed: framed))
+        .framedCard(framed)
     }
 
     private func sectionTitle(_ title: String, count: Int) -> some View {
