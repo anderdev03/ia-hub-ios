@@ -273,11 +273,12 @@ struct ReadsBookDetailView: View {
                 }
             } else {
                 VStack(spacing: 12) {
-                    Picker("Anotaciones", selection: $annotationTab) {
-                        Text("Subrayados \(bookHighlights.count)").tag(0)
-                        Text("Marcadores \(bookBookmarks.count)").tag(1)
+                    HStack(spacing: 4) {
+                        annotationTabButton("Subrayados", count: bookHighlights.count, tag: 0)
+                        annotationTabButton("Marcadores", count: bookBookmarks.count, tag: 1)
                     }
-                    .pickerStyle(.segmented)
+                    .padding(3)
+                    .background(Capsule().fill(Palette.soft))
                     if annotationTab == 0 {
                         highlightsCard(framed: false)
                     } else {
@@ -362,10 +363,44 @@ struct ReadsBookDetailView: View {
         HStack {
             Text(title).hubFont(\.headline, weight: .semibold)
             Spacer()
-            Text("\(count)")
-                .hubFont(\.subhead, weight: .semibold, digits: true)
-                .foregroundStyle(Palette.textTertiary)
+            countBadge(count)
         }
+    }
+
+    private func countBadge(_ count: Int) -> some View {
+        Text("\(count)")
+            .hubFont(\.caption2, weight: .medium, digits: true)
+            .foregroundStyle(Palette.textTertiary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Palette.soft))
+    }
+
+    private func annotationTabButton(_ title: String, count: Int, tag: Int) -> some View {
+        let selected = annotationTab == tag
+        return Button {
+            Haptics.selection()
+            annotationTab = tag
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .hubFont(\.subhead, weight: selected ? .semibold : .medium)
+                    .foregroundStyle(selected ? Palette.textPrimary : Palette.textSecondary)
+                Text("\(count)")
+                    .hubFont(\.caption2, weight: .medium, digits: true)
+                    .foregroundStyle(Palette.textTertiary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(selected ? Palette.bg2 : Color.clear))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(Capsule().fill(selected ? Palette.accent.opacity(0.18) : Color.clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(count)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func readButton(_ book: Book) -> some View {
