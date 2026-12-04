@@ -59,10 +59,13 @@ final class ReadsMetaSync: ObservableObject {
         }
         running = true
         defer { running = false }
-        repeat {
-            again = false
-            await run(library)
-        } while again
+        // Tarea independiente: tirar para refrescar cancela la tarea que llama, y eso no debe cortar la petición.
+        await Task { [self] in
+            repeat {
+                again = false
+                await run(library)
+            } while again
+        }.value
     }
 
     private func field<T: Sendable>(_ present: Bool, _ value: T?) -> ReadsField<T> {
