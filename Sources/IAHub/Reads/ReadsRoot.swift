@@ -150,6 +150,8 @@ struct ReadsRoot: View {
         await library.scan()
         await library.syncProgress(using: sync)
         await syncAnnotations(bookID: nil)
+        await sessions.uploadPending(sync: sync)
+        await sessions.refreshRemote(sync: sync)
         await meta.sync(library: library)
     }
 

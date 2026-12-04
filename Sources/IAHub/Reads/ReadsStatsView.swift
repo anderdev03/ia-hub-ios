@@ -29,7 +29,7 @@ struct ReadsStatsView: View {
     }
 
     private var summary: StatsSummary {
-        ReadingStats.summary(sessions: sessions.sessions, now: Date(), calendar: calendar, extraReadingDays: serverDays)
+        ReadingStats.summary(sessions: sessions.all, now: Date(), calendar: calendar, extraReadingDays: serverDays)
     }
 
     private var sections: some View {
@@ -258,7 +258,7 @@ struct ReadsStatsView: View {
     @ViewBuilder
     private var dayDetail: some View {
         if let day = selectedDay {
-            let local = ReadingStats.sessions(on: day, from: sessions.sessions, calendar: calendar)
+            let local = ReadingStats.sessions(on: day, from: sessions.all, calendar: calendar)
             let server = activity?.days[ReadingStats.dayKey(day, calendar: calendar)]
             VStack(alignment: .leading, spacing: 10) {
                 CaptionLabel(text: dayTitle(day))

@@ -36,7 +36,7 @@ struct ReadsWeekGoalCard: View {
     }
 
     private var secondsByDay: [Date: Int] {
-        ReadingStats.summary(sessions: sessions.sessions, now: Date(), calendar: calendar).dailySeconds
+        ReadingStats.summary(sessions: sessions.all, now: Date(), calendar: calendar).dailySeconds
     }
 
     var body: some View {
@@ -168,7 +168,7 @@ struct ReadsWeekGoalCard: View {
     }
 
     private func daySheet(_ day: Date) -> some View {
-        let items = ReadingStats.sessions(on: day, from: sessions.sessions, calendar: calendar)
+        let items = ReadingStats.sessions(on: day, from: sessions.all, calendar: calendar)
         let total = items.reduce(0) { $0 + $1.seconds }
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {

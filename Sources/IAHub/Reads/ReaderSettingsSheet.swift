@@ -224,6 +224,18 @@ struct ReadsSettingsSheet: View {
         .sheetSurface()
     }
 
+    private var metaIsProblem: Bool {
+        switch meta.state {
+        case .signedOut, .offline, .failed: return true
+        default: return false
+        }
+    }
+
+    private var metaPendingText: String {
+        let count = library.pendingMeta().count
+        return count == 0 ? "Nada pendiente de enviar." : "Pendientes de enviar: \(count) \(count == 1 ? "libro" : "libros")."
+    }
+
     private var hubSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             CaptionLabel(text: "Valoración y fechas")
@@ -232,7 +244,10 @@ struct ReadsSettingsSheet: View {
                 .foregroundStyle(Palette.textSecondary)
             Text(meta.summary)
                 .hubFont(\.footnote)
-                .foregroundStyle(meta.state == .signedOut || meta.state == .offline ? Palette.rose : Palette.textSecondary)
+                .foregroundStyle(metaIsProblem ? Palette.rose : Palette.textSecondary)
+            Text(metaPendingText)
+                .hubFont(\.caption)
+                .foregroundStyle(Palette.textTertiary)
             Button {
                 Task { await meta.sync(library: library) }
             } label: {

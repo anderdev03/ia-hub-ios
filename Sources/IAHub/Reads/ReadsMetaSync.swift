@@ -12,6 +12,7 @@ final class ReadsMetaSync: ObservableObject {
         case syncing
         case signedOut
         case offline
+        case failed(String)
         case done(Date)
     }
 
@@ -32,6 +33,7 @@ final class ReadsMetaSync: ObservableObject {
         case .syncing: return "Sincronizando…"
         case .signedOut: return "Inicia sesión en el hub para sincronizar valoraciones y fechas entre dispositivos."
         case .offline: return "Sin conexión. Los cambios se enviarán cuando vuelva."
+        case .failed(let detail): return "No se pudo sincronizar: \(detail)"
         case .done(let date): return "Sincronizado a las \(date.formatted(date: .omitted, time: .shortened))."
         }
     }
@@ -105,6 +107,14 @@ final class ReadsMetaSync: ObservableObject {
         } catch FinanceError.unauthorized(_) {
             self.client = nil
             state = .signedOut
+        } catch let error as FinanceError {
+            switch error {
+            case .network: state = .offline
+            case .http(let status, let message): state = .failed("el servidor respondió \(status)\(message.isEmpty ? "" : " (\(message))").")
+            case .decoding(let detail): state = .failed("respuesta inesperada (\(detail.prefix(160))).")
+            case .invalidResponse: state = .failed("respuesta no válida.")
+            case .unauthorized: state = .signedOut
+            }
         } catch {
             state = .offline
         }

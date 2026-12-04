@@ -79,7 +79,7 @@ struct ReadsHomeView: View {
 
     private var streak: Int {
         let calendar = Calendar.current
-        let local = ReadingStats.summary(sessions: sessions.sessions, now: Date(), calendar: calendar).currentStreak
+        let local = ReadingStats.summary(sessions: sessions.all, now: Date(), calendar: calendar).currentStreak
         return max(local, serverStreak)
     }
 

@@ -6,14 +6,32 @@ import ReadsKit
 @MainActor
 final class ReadsSessions: ObservableObject {
     @Published private(set) var sessions: [ReadingSession]
+    @Published private(set) var all: [ReadingSession]
+    private var remote: [ReadingSession]
     private let url = ReadsPaths.support.appendingPathComponent("sessions.json")
+    private let remoteURL = ReadsPaths.support.appendingPathComponent("sessions-server.json")
     private var clock: SessionClock?
     private var current: (bookID: String, document: String)?
     private var uploading = false
 
     init() {
         ReadsPaths.ensureFolders()
-        sessions = SessionStorage.load(from: url)
+        let loaded = SessionStorage.load(from: url)
+        let cached = SessionStorage.load(from: remoteURL)
+        sessions = loaded
+        remote = cached
+        all = SessionLog.combine(local: loaded, remote: cached)
+    }
+
+    private func rebuild() {
+        all = SessionLog.combine(local: sessions, remote: remote)
+    }
+
+    func refreshRemote(sync: ReadsSync) async {
+        guard sync.isConfigured, let client = sync.client(), let fetched = try? await client.fetchSessionLog() else { return }
+        remote = fetched
+        SessionStorage.save(fetched, to: remoteURL)
+        rebuild()
     }
 
     func begin(bookID: String, document: String) {
@@ -33,6 +51,7 @@ final class ReadsSessions: ObservableObject {
         if let session = clock.finish(bookID: current.bookID, document: current.document, now: Date()) {
             sessions.append(session)
             SessionStorage.save(sessions, to: url)
+            rebuild()
         }
     }
 
@@ -47,6 +66,7 @@ final class ReadsSessions: ObservableObject {
             sessions[index].uploaded = true
         }
         SessionStorage.save(sessions, to: url)
+        rebuild()
     }
 }
 #endif

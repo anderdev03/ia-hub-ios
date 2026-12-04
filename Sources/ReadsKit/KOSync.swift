@@ -393,6 +393,17 @@ public struct KOSyncClient: Sendable {
         }
     }
 
+    public func fetchSessionLog(timeZone: TimeZone = .current) async throws -> [ReadingSession] {
+        let offset = -(timeZone.secondsFromGMT() / 60)
+        let (data, status) = try await perform(path: "/api/v1/stats/sessions/export?tz=\(offset)")
+        switch status {
+        case 200: return SessionLog.parse(data)
+        case 404: return []
+        case 401: throw KOSyncError.unauthorized
+        default: throw KOSyncError.server(status)
+        }
+    }
+
     public func setStatus(document: String, finished: Bool?) async throws {
         let encoded = document.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? document
         let payload: [String: Any] = ["status": finished.map { $0 ? "finished" : "reading" } ?? NSNull()]

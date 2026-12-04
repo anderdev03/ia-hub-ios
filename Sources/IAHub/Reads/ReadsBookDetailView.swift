@@ -134,7 +134,7 @@ struct ReadsBookDetailView: View {
     }
 
     private func timeText(_ book: Book) -> String {
-        let seconds = sessions.sessions.filter { $0.bookID == book.id }.reduce(0) { $0 + $1.seconds }
+        let seconds = sessions.all.filter { $0.bookID == book.id }.reduce(0) { $0 + $1.seconds }
         return seconds > 0 ? ReadingStats.durationText(seconds: seconds) : "—"
     }
 
