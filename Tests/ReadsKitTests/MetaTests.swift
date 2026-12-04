@@ -146,3 +146,18 @@ final class MetaTests: XCTestCase {
         XCTAssertNil(decoded.books[0].metaDirty)
     }
 }
+
+final class ReadingBooksTests: XCTestCase {
+    func testReadingBooksAreOrderedByMostRecentlyOpened() {
+        let old = Date(timeIntervalSince1970: 1_000)
+        let recent = Date(timeIntervalSince1970: 2_000)
+        var state = LibraryState()
+        state.books = [
+            Book(id: "a", fileName: "a.epub", title: "A", author: "", lastOpenedAt: old, progress: 0.2),
+            Book(id: "b", fileName: "b.epub", title: "B", author: "", lastOpenedAt: recent, progress: 0.4),
+            Book(id: "c", fileName: "c.epub", title: "C", author: "", lastOpenedAt: recent)
+        ]
+        XCTAssertEqual(state.readingBooks.map(\.id), ["b", "a"])
+        XCTAssertEqual(state.currentlyReading?.id, "b")
+    }
+}

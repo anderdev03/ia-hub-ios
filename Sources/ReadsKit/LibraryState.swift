@@ -209,6 +209,16 @@ public struct LibraryState: Codable, Equatable, Sendable {
             .max { ($0.lastOpenedAt ?? $0.addedAt) < ($1.lastOpenedAt ?? $1.addedAt) }
     }
 
+    public var readingBooks: [Book] {
+        books
+            .filter { $0.status == .reading }
+            .sorted {
+                let left = $0.lastOpenedAt ?? $0.addedAt
+                let right = $1.lastOpenedAt ?? $1.addedAt
+                return left == right ? Self.titleBefore($0, $1) : left > right
+            }
+    }
+
     public var lastFinished: Book? {
         books
             .filter { $0.status == .finished }

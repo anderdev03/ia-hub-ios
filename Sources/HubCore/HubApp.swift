@@ -36,7 +36,7 @@ public enum HubCatalog {
     public static let financeVersion = "0.9.8"
     public static let gymVersion = "0.9.9"
     public static let financeCommit = "a20b961"
-    public static let gymCommit = "a20b961"
+    public static let gymCommit = "f287b20"
     public static let habitsVersion = "0.0.1"
     public static let tasksVersion = "0.0.1"
     public static let readsVersion = "0.2.0"

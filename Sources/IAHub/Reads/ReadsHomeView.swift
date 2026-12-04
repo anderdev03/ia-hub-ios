@@ -57,8 +57,11 @@ struct ReadsHomeView: View {
 
     @ViewBuilder
     private var nowReading: some View {
-        if let book = library.state.currentlyReading, library.available.contains(book.id) {
+        let books = library.state.readingBooks.filter { library.available.contains($0.id) }
+        if books.count == 1, let book = books.first {
             ReadsNowReadingWidget(book: book, library: library) { onOpen(book) }
+        } else if books.count > 1 {
+            ReadsNowReadingPager(books: books, library: library, onOpen: onOpen)
         }
     }
 
