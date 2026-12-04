@@ -260,8 +260,32 @@ struct ReadsBookDetailView: View {
             .accessibilityAddTraits(.isButton)
     }
 
-    private var bookHighlights: [Highlight] { highlights.items(for: bookID) }
-    private var bookBookmarks: [Bookmark] { bookmarks.items(for: bookID) }
+    @AppStorage("reads.annotations.reversed") private var annotationsReversed = false
+
+    private var bookHighlights: [Highlight] {
+        let items = highlights.items(for: bookID)
+        return annotationsReversed ? Array(items.reversed()) : items
+    }
+
+    private var bookBookmarks: [Bookmark] {
+        let items = bookmarks.items(for: bookID)
+        return annotationsReversed ? Array(items.reversed()) : items
+    }
+
+    private var reverseButton: some View {
+        Button {
+            Haptics.selection()
+            annotationsReversed.toggle()
+        } label: {
+            Image(systemName: annotationsReversed ? "arrow.up" : "arrow.down")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.textTertiary)
+                .frame(width: 26, height: 22)
+                .background(Capsule().fill(Palette.soft))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(annotationsReversed ? "Orden: del final al principio" : "Orden: del principio al final")
+    }
 
     @ViewBuilder
     private var annotations: some View {
@@ -279,6 +303,13 @@ struct ReadsBookDetailView: View {
                     }
                     .padding(3)
                     .background(Capsule().fill(Palette.soft))
+                    HStack {
+                        Spacer()
+                        Text(annotationsReversed ? "Del final al principio" : "Del principio al final")
+                            .hubFont(\.caption2)
+                            .foregroundStyle(Palette.textTertiary)
+                        reverseButton
+                    }
                     if annotationTab == 0 {
                         highlightsCard(framed: false)
                     } else {
@@ -364,6 +395,7 @@ struct ReadsBookDetailView: View {
             Text(title).hubFont(\.headline, weight: .semibold)
             Spacer()
             countBadge(count)
+            reverseButton
         }
     }
 
