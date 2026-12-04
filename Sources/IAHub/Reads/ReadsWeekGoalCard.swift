@@ -63,9 +63,9 @@ struct ReadsWeekGoalCard: View {
             }
             summary(reached: reached, total: total)
         }
-        .padding(16)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 24)
         .sheet(isPresented: $editing) { goalSheet }
         .sheet(item: $picked) { item in daySheet(item.day) }
     }
