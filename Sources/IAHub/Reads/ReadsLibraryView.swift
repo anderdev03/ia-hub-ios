@@ -12,7 +12,9 @@ struct ReadsLibraryView: View {
     let onClose: (() -> Void)?
 
     @State private var filter: LibraryFilter = .all
-    @State private var sort: LibrarySort = .recent
+    @AppStorage("reads.library.sort") private var sortRaw = LibrarySort.recent.rawValue
+    @AppStorage("reads.library.reversed") private var reversed = false
+    @AppStorage("reads.library.group") private var groupRaw = LibraryGroup.none.rawValue
     @State private var query = ""
     @State private var showImporter = false
     @State private var newCollection = false
@@ -150,6 +152,9 @@ struct ReadsLibraryView: View {
         filter = value
     }
 
+    private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .recent }
+    private var group: LibraryGroup { LibraryGroup(rawValue: groupRaw) ?? .none }
+
     private var sortBar: some View {
         HStack {
             Text(countText)
@@ -157,13 +162,22 @@ struct ReadsLibraryView: View {
                 .foregroundStyle(Palette.textTertiary)
             Spacer()
             Menu {
-                Picker("Ordenar por", selection: $sort) {
-                    ForEach(LibrarySort.allCases, id: \.self) { Text($0.label).tag($0) }
+                Picker("Ordenar por", selection: $sortRaw) {
+                    ForEach(LibrarySort.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
+                }
+                Toggle(isOn: $reversed) { Label("Invertir orden", systemImage: "arrow.up.arrow.down") }
+                Picker("Agrupar por", selection: $groupRaw) {
+                    ForEach(LibraryGroup.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down").hubFont(\.caption2, weight: .light)
-                    Text(sort.label).hubFont(\.caption)
+                    Image(systemName: group == .none ? "arrow.up.arrow.down" : "rectangle.3.group")
+                        .hubFont(\.caption2, weight: .light)
+                    Text(group == .none ? sort.label : "\(group.label) · \(sort.label)")
+                        .hubFont(\.caption)
+                    if reversed {
+                        Image(systemName: "arrow.up").hubFont(\.caption2, weight: .medium)
+                    }
                 }
                 .foregroundStyle(Palette.textSecondary)
             }
@@ -171,7 +185,7 @@ struct ReadsLibraryView: View {
     }
 
     private var visible: [Book] {
-        library.books(filter: filter, sort: sort, query: query)
+        library.books(filter: filter, sort: sort, query: query, reversed: reversed)
     }
 
     private var countText: String {
@@ -185,9 +199,32 @@ struct ReadsLibraryView: View {
         if books.isEmpty {
             emptyState
         } else {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
-                ForEach(books) { book in cell(book) }
+            let sections = library.state.sections(of: books, group: group)
+            VStack(alignment: .leading, spacing: 26) {
+                ForEach(sections) { section in
+                    VStack(alignment: .leading, spacing: 14) {
+                        if group != .none { sectionHeader(section) }
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
+                            ForEach(section.books) { book in cell(book) }
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    private func sectionHeader(_ section: LibrarySection) -> some View {
+        HStack(spacing: 8) {
+            Text(section.title)
+                .hubFont(\.subhead, weight: .semibold)
+                .foregroundStyle(Palette.textSecondary)
+            Text("\(section.books.count)")
+                .hubFont(\.caption2, weight: .medium, digits: true)
+                .foregroundStyle(Palette.textTertiary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Palette.soft))
+            Rectangle().fill(Palette.divider).frame(height: 1)
         }
     }
 

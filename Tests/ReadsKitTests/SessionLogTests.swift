@@ -61,3 +61,50 @@ final class RemoteStatusTests: XCTestCase {
         XCTAssertEqual(docs.first?.statusAt, Date(timeIntervalSince1970: 1_796_385_623))
     }
 }
+
+final class LibraryGroupingTests: XCTestCase {
+    private func state() -> LibraryState {
+        let cal = Calendar(identifier: .gregorian)
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: d))! }
+        var state = LibraryState()
+        state.books = [
+            Book(id: "a", fileName: "a.epub", title: "Amanecer rojo", author: "Pierce Brown", progress: 1, finishedAt: day(2025, 8, 24), rating: 9),
+            Book(id: "b", fileName: "b.epub", title: "Hijo Dorado", author: "Pierce Brown", progress: 1, finishedAt: day(2026, 7, 20), rating: 8),
+            Book(id: "c", fileName: "c.epub", title: "El Imperio Final", author: "Brandon Sanderson", progress: 1, finishedAt: day(2024, 2, 25)),
+            Book(id: "d", fileName: "d.epub", title: "Mañana Azul", author: "Pierce Brown", progress: 0.4),
+            Book(id: "e", fileName: "e.epub", title: "Sin autor", author: ""),
+        ]
+        state.collections = [BookCollection(id: "red", name: "Red Rising", bookIDs: ["a", "b", "d"])]
+        return state
+    }
+
+    func testGroupByAuthorSortsNamesAndLeavesNoAuthorLast() {
+        let s = state()
+        let sections = s.sections(of: s.list(filter: .all, sort: .title), group: .author)
+        XCTAssertEqual(sections.map(\.title), ["Brandon Sanderson", "Pierce Brown", "Sin autor"])
+        XCTAssertEqual(sections[1].books.map(\.id), ["a", "b", "d"])
+    }
+
+    func testGroupByCollectionKeepsRestApart() {
+        let s = state()
+        let sections = s.sections(of: s.list(filter: .all, sort: .title), group: .collection)
+        XCTAssertEqual(sections.map(\.title), ["Red Rising", "Sin colección"])
+        XCTAssertEqual(sections[1].books.map(\.id).sorted(), ["c", "e"])
+    }
+
+    func testGroupByStatusAndYear() {
+        let s = state()
+        let all = s.list(filter: .all, sort: .title)
+        XCTAssertEqual(s.sections(of: all, group: .status).map(\.title), ["Leyendo", "Sin empezar", "Terminados"])
+        let years = s.sections(of: all, group: .year, calendar: Calendar(identifier: .gregorian))
+        XCTAssertEqual(years.map(\.title), ["2026", "2025", "2024", "Sin terminar"])
+    }
+
+    func testSortByRatingAndFinishedAndReverse() {
+        let s = state()
+        XCTAssertEqual(s.list(filter: .all, sort: .rating).prefix(2).map(\.id), ["a", "b"])
+        XCTAssertEqual(s.list(filter: .all, sort: .finished).prefix(3).map(\.id), ["b", "a", "c"])
+        XCTAssertEqual(s.list(filter: .all, sort: .title, reversed: true).first?.id, "e")
+        XCTAssertEqual(s.sections(of: [], group: .author), [])
+    }
+}

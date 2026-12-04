@@ -64,8 +64,8 @@ final class ReadsLibrary: ObservableObject {
         refreshAvailability()
     }
 
-    func books(filter: LibraryFilter, sort: LibrarySort, query: String = "") -> [Book] {
-        state.list(filter: filter, sort: sort, query: query).filter { available.contains($0.id) }
+    func books(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false) -> [Book] {
+        state.list(filter: filter, sort: sort, query: query, reversed: reversed).filter { available.contains($0.id) }
     }
 
     func count(_ filter: LibraryFilter) -> Int {

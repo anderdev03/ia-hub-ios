@@ -12,6 +12,8 @@ public enum LibrarySort: String, Codable, Sendable, CaseIterable {
     case title
     case author
     case progress
+    case rating
+    case finished
 
     public var label: String {
         switch self {
@@ -20,6 +22,8 @@ public enum LibrarySort: String, Codable, Sendable, CaseIterable {
         case .title: return "Título"
         case .author: return "Autor"
         case .progress: return "Progreso"
+        case .rating: return "Valoración"
+        case .finished: return "Fecha de fin"
         }
     }
 }
@@ -45,7 +49,7 @@ public struct LibraryState: Codable, Equatable, Sendable {
         collections.first { $0.id == id }
     }
 
-    public func list(filter: LibraryFilter, sort: LibrarySort, query: String = "") -> [Book] {
+    public func list(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false) -> [Book] {
         var result = books
         switch filter {
         case .all:
@@ -63,7 +67,8 @@ public struct LibraryState: Codable, Equatable, Sendable {
                     || $0.author.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
         }
-        return result.sorted { LibraryState.ordered($0, $1, by: sort) }
+        let sorted = result.sorted { LibraryState.ordered($0, $1, by: sort) }
+        return reversed ? Array(sorted.reversed()) : sorted
     }
 
     public func count(filter: LibraryFilter) -> Int {
@@ -258,6 +263,17 @@ public struct LibraryState: Codable, Equatable, Sendable {
             return order == .orderedSame ? titleBefore(a, b) : order == .orderedAscending
         case .progress:
             return a.progress == b.progress ? titleBefore(a, b) : a.progress > b.progress
+        case .rating:
+            let left = a.rating ?? -1
+            let right = b.rating ?? -1
+            return left == right ? titleBefore(a, b) : left > right
+        case .finished:
+            switch (a.finishedAt, b.finishedAt) {
+            case let (left?, right?): return left == right ? titleBefore(a, b) : left > right
+            case (nil, nil): return titleBefore(a, b)
+            case (_?, nil): return true
+            case (nil, _?): return false
+            }
         }
     }
 
