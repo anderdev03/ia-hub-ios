@@ -79,16 +79,15 @@ final class ReadsMetaSync: ObservableObject {
         state = .syncing
         let defaults = UserDefaults.standard
         do {
-            var cursor = defaults.string(forKey: Keys.cursor)
+            defaults.removeObject(forKey: Keys.cursor)
             var known = Set(defaults.stringArray(forKey: Keys.known) ?? [])
-            let page = try await client.readsMeta(since: cursor)
+            let page = try await client.readsMeta(since: nil)
             let matched = page.items.filter { library.hasBook($0.document) }.count
             var sent = 0
             library.applyMeta(page.items.map {
                 RemoteMeta(document: $0.document, rating: $0.rating, startedAt: $0.startedAt, finishedAt: $0.finishedAt, editedAt: ReadsMetaDates.parse($0.editedAt))
             })
             known.formUnion(page.items.map(\.document))
-            cursor = ReadsMetaDates.latest(page.items, current: cursor)
             library.backfillMeta(known: known)
             for change in library.pendingMeta() {
                 let result = try await client.putReadsMeta(
@@ -106,7 +105,6 @@ final class ReadsMetaSync: ObservableObject {
                 sent += 1
             }
             defaults.set(Array(known), forKey: Keys.known)
-            if let cursor { defaults.set(cursor, forKey: Keys.cursor) }
             report = "Recibidos \(page.items.count), de ellos \(matched) coinciden con tus libros. Enviados \(sent)."
             state = .done(Date())
         } catch FinanceError.unauthorized(_) {
