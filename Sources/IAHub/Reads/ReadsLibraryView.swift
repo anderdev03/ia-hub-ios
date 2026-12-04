@@ -250,11 +250,6 @@ struct ReadsLibraryView: View {
                         .lineLimit(1)
                         .foregroundStyle(Palette.textTertiary)
                 }
-                if let format = foreignFormat(item) {
-                    Text("Solo en el Kindle · \(format)")
-                        .hubFont(\.caption2, weight: .semibold)
-                        .foregroundStyle(Palette.sage)
-                }
                 if item.percentage > 0 {
                     Text(PercentFormat.text(item.percentage) + " en \(item.device)")
                         .hubFont(\.caption2, digits: true)
@@ -263,12 +258,6 @@ struct ReadsLibraryView: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private func foreignFormat(_ item: RemoteDocument) -> String? {
-        guard let name = item.filename, let dot = name.lastIndex(of: ".") else { return nil }
-        let value = String(name[name.index(after: dot)...]).lowercased()
-        return value == "epub" || value.isEmpty ? nil : value.uppercased()
     }
 
     private var emptyState: some View {
