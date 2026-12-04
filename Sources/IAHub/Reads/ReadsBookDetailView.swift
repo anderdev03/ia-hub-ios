@@ -59,16 +59,6 @@ struct ReadsBookDetailView: View {
                 EmptyNote(text: "Este libro ya no está en la biblioteca.")
             }
         }
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 24)
-                .onEnded { value in
-                    if value.startLocation.x < 40, value.translation.width > 80, abs(value.translation.height) < 80 {
-                        Haptics.selection()
-                        onClose()
-                    }
-                }
-        )
         .task(id: bookID) { await countPagesIfNeeded() }
         .sheet(item: $editing) { target in
             dateSheet(target)
@@ -92,33 +82,51 @@ struct ReadsBookDetailView: View {
     }
 
     private func statusStrip(_ book: Book) -> some View {
-        HStack(spacing: 0) {
-            cell("ESTADO") {
-                HStack(spacing: 6) {
-                    Image(systemName: statusSymbol(book.status))
-                    Text(statusText(book.status))
-                }
-                .hubFont(\.footnote, weight: .semibold)
+        let state = cell("ESTADO") {
+            HStack(spacing: 6) {
+                Image(systemName: statusSymbol(book.status))
+                Text(statusText(book.status))
+            }
+            .hubFont(\.footnote, weight: .semibold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(statusColor(book.status))
+        }
+        let start = cell("INICIO") { dateButton(book.startedAt, target: .start) }
+        let finish = cell("FIN") { dateButton(book.finishedAt, target: .finish) }
+        let time = cell("TIEMPO") {
+            Text(timeText(book))
+                .hubFont(\.footnote, weight: .semibold, digits: true)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(statusColor(book.status))
-            }
-            divider
-            cell("INICIO") {
-                dateButton(book.startedAt, target: .start)
-            }
-            divider
-            cell("FIN") {
-                dateButton(book.finishedAt, target: .finish)
-            }
-            divider
-            cell("TIEMPO") {
-                Text(timeText(book))
-                    .hubFont(\.footnote, weight: .semibold, digits: true)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .foregroundStyle(Palette.textPrimary)
-                    .padding(.vertical, 6)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(Palette.textPrimary)
+                .padding(.vertical, 6)
+        }
+        return Group {
+            if sizeClass == .regular {
+                HStack(spacing: 0) {
+                    state
+                    divider
+                    start
+                    divider
+                    finish
+                    divider
+                    time
+                }
+            } else {
+                VStack(spacing: 10) {
+                    HStack(spacing: 0) {
+                        state
+                        divider
+                        time
+                    }
+                    Hairline().padding(.horizontal, 16)
+                    HStack(spacing: 0) {
+                        start
+                        divider
+                        finish
+                    }
+                }
             }
         }
         .padding(.vertical, 12)
