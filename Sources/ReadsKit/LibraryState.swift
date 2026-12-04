@@ -133,15 +133,31 @@ public struct LibraryState: Codable, Equatable, Sendable {
         }
     }
 
-    public mutating func setRating(id: String, _ rating: Int?) {
+    public mutating func setRating(id: String, _ rating: Int?, at date: Date = Date(), calendar: Calendar = .current) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
-        books[index].rating = rating.map { min(max($0, 0), 10) }
+        let value = rating.map { min(max($0, 0), 10) }
+        guard books[index].rating != value else { return }
+        books[index].rating = value
+        markMeta(index, MetaField.rating, at: date)
     }
 
-    public mutating func setDates(id: String, started: Date?, finished: Date?) {
+    public mutating func setDates(id: String, started: Date?, finished: Date?, at date: Date = Date(), calendar: Calendar = .current) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        if MetaDay.string(books[index].startedAt, calendar: calendar) != MetaDay.string(started, calendar: calendar) {
+            markMeta(index, MetaField.startedAt, at: date)
+        }
+        if MetaDay.string(books[index].finishedAt, calendar: calendar) != MetaDay.string(finished, calendar: calendar) {
+            markMeta(index, MetaField.finishedAt, at: date)
+        }
         books[index].startedAt = started
         books[index].finishedAt = finished
+    }
+
+    private mutating func markMeta(_ index: Int, _ field: String, at date: Date) {
+        var dirty = Set(books[index].metaDirty ?? [])
+        dirty.insert(field)
+        books[index].metaDirty = dirty.sorted()
+        books[index].metaEditedAt = date
     }
 
     public mutating func setPageCount(id: String, _ count: Int) {

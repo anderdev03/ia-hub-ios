@@ -20,6 +20,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var finishedAt: Date?
     public var rating: Int?
     public var pageCount: Int?
+    public var metaEditedAt: Date?
+    public var metaDirty: [String]?
 
     public init(
         id: String,
@@ -34,7 +36,9 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         startedAt: Date? = nil,
         finishedAt: Date? = nil,
         rating: Int? = nil,
-        pageCount: Int? = nil
+        pageCount: Int? = nil,
+        metaEditedAt: Date? = nil,
+        metaDirty: [String]? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -49,6 +53,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.finishedAt = finishedAt
         self.rating = rating
         self.pageCount = pageCount
+        self.metaEditedAt = metaEditedAt
+        self.metaDirty = metaDirty
     }
 
     public static let finishedThreshold = 0.99

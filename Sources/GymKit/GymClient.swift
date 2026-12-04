@@ -86,6 +86,19 @@ public actor GymClient: GymRepository {
         try await get("/routines")
     }
 
+    public func readsMeta(since: String?) async throws -> ReadsMetaPage {
+        let query = since.map { [URLQueryItem(name: "since", value: $0)] } ?? []
+        return try await get("/reads/meta", query: query)
+    }
+
+    public func putReadsMeta(document: String, rating: ReadsField<Int>, startedAt: ReadsField<String>, finishedAt: ReadsField<String>, editedAt: Date) async throws -> ReadsMetaPut {
+        var body: [String: Any] = ["edited_at": ReadsMetaDates.string(editedAt)]
+        if let value = rating.jsonValue { body["rating"] = value }
+        if let value = startedAt.jsonValue { body["started_at"] = value }
+        if let value = finishedAt.jsonValue { body["finished_at"] = value }
+        return try await send("PUT", "/reads/meta/\(document)", body: body)
+    }
+
     public func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws {
         let weekStart = WeekStrip.monday(of: Day.today()).key
         var body: [String: Any] = ["routine_id": routineId, "week_start": weekStart, "weekday": weekday]

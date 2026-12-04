@@ -184,6 +184,8 @@ struct ReaderSettingsForm: View {
 
 struct ReadsSettingsSheet: View {
     @ObservedObject var sync: ReadsSync
+    @ObservedObject var meta: ReadsMetaSync
+    @ObservedObject var library: ReadsLibrary
     private let buildMeta = BuildMeta(
         version: HubCatalog.readsVersion,
         commit: BuildMeta.hub(info: Bundle.main.infoDictionary ?? [:]).commit
@@ -194,6 +196,7 @@ struct ReadsSettingsSheet: View {
         SheetContainer(title: "Ajustes") {
             VStack(alignment: .leading, spacing: 26) {
                 syncSection
+                hubSection
                 VStack(alignment: .leading, spacing: 10) {
                     CaptionLabel(text: "Versión")
                     Text("Reads \(buildMeta.versionText) · \(buildMeta.commitText)")
@@ -219,6 +222,27 @@ struct ReadsSettingsSheet: View {
             }
         }
         .sheetSurface()
+    }
+
+    private var hubSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CaptionLabel(text: "Valoración y fechas")
+            Text("Se sincronizan entre tus dispositivos con la cuenta del hub, la misma de Gym. Si ya has iniciado sesión en el hub, no tienes que hacer nada más.")
+                .hubFont(\.footnote)
+                .foregroundStyle(Palette.textSecondary)
+            Text(meta.summary)
+                .hubFont(\.footnote)
+                .foregroundStyle(meta.state == .signedOut || meta.state == .offline ? Palette.rose : Palette.textSecondary)
+            Button {
+                Task { await meta.sync(library: library) }
+            } label: {
+                Text("Sincronizar ahora")
+                    .hubFont(\.subhead, weight: .semibold)
+                    .foregroundStyle(Palette.accent)
+            }
+            .buttonStyle(.plain)
+            .disabled(meta.state == .syncing)
+        }
     }
 
     private var syncSection: some View {

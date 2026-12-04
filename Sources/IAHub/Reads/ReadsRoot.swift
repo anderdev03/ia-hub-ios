@@ -30,6 +30,8 @@ struct ReadsRoot: View {
     @StateObject private var bookmarks = ReadsBookmarks()
     @StateObject private var highlights = ReadsHighlights()
     @StateObject private var sessions = ReadsSessions()
+    @StateObject private var meta = ReadsMetaSync()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var route: ReadsRoute?
     @State private var selection = 0
     @State private var width: CGFloat = 0
@@ -61,8 +63,14 @@ struct ReadsRoot: View {
         .tint(Palette.accent)
         .hubFontScale(fontSize)
         .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
-        .task { await refreshAll() }
-        .sheet(isPresented: $showSettings) { ReadsSettingsSheet(sync: sync) }
+        .task {
+            library.onMetaChanged = { Task { await meta.sync(library: library) } }
+            await refreshAll()
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { Task { await refreshAll() } }
+        }
+        .sheet(isPresented: $showSettings) { ReadsSettingsSheet(sync: sync, meta: meta, library: library) }
         .fullScreenCover(item: $route) { current in
             switch current {
             case .detail(let id):
@@ -142,6 +150,7 @@ struct ReadsRoot: View {
         await library.scan()
         await library.syncProgress(using: sync)
         await syncAnnotations(bookID: nil)
+        await meta.sync(library: library)
     }
 
     private func syncAnnotations(bookID: String?) async {

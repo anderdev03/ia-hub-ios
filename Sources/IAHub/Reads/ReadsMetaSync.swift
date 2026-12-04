@@ -1,0 +1,113 @@
+#if canImport(SwiftUI) && canImport(UIKit)
+import Foundation
+import SwiftUI
+import FinanceKit
+import GymKit
+import ReadsKit
+
+@MainActor
+final class ReadsMetaSync: ObservableObject {
+    enum State: Equatable {
+        case idle
+        case syncing
+        case signedOut
+        case offline
+        case done(Date)
+    }
+
+    @Published private(set) var state: State = .idle
+
+    private enum Keys {
+        static let cursor = "reads.meta.cursor"
+        static let known = "reads.meta.known"
+    }
+
+    private var client: GymClient?
+    private var running = false
+    private var again = false
+
+    var summary: String {
+        switch state {
+        case .idle: return "Sin sincronizar todavía."
+        case .syncing: return "Sincronizando…"
+        case .signedOut: return "Inicia sesión en el hub para sincronizar valoraciones y fechas entre dispositivos."
+        case .offline: return "Sin conexión. Los cambios se enviarán cuando vuelva."
+        case .done(let date): return "Sincronizado a las \(date.formatted(date: .omitted, time: .shortened))."
+        }
+    }
+
+    private func prepare() async -> GymClient? {
+        guard let saved = GymKeychain.loadCredentials(), let auth = GymKeychain.loadAuth() else {
+            client = nil
+            return nil
+        }
+        if let client { return client }
+        let created = GymClient()
+        await created.restore(accessToken: auth.accessToken, credentials: saved)
+        await created.setAuthObserver { GymKeychain.saveAuth($0) }
+        client = created
+        return created
+    }
+
+    func sync(library: ReadsLibrary) async {
+        if running {
+            again = true
+            return
+        }
+        running = true
+        defer { running = false }
+        repeat {
+            again = false
+            await run(library)
+        } while again
+    }
+
+    private func field<T: Sendable>(_ present: Bool, _ value: T?) -> ReadsField<T> {
+        guard present else { return .omit }
+        guard let value else { return .clear }
+        return .set(value)
+    }
+
+    private func run(_ library: ReadsLibrary) async {
+        guard let client = await prepare() else {
+            state = .signedOut
+            return
+        }
+        state = .syncing
+        let defaults = UserDefaults.standard
+        do {
+            var cursor = defaults.string(forKey: Keys.cursor)
+            var known = Set(defaults.stringArray(forKey: Keys.known) ?? [])
+            let page = try await client.readsMeta(since: cursor)
+            library.applyMeta(page.items.map {
+                RemoteMeta(document: $0.document, rating: $0.rating, startedAt: $0.startedAt, finishedAt: $0.finishedAt)
+            })
+            known.formUnion(page.items.map(\.document))
+            cursor = ReadsMetaDates.latest(page.items, current: cursor)
+            library.backfillMeta(known: known)
+            for change in library.pendingMeta() {
+                let result = try await client.putReadsMeta(
+                    document: change.bookID,
+                    rating: field(change.fields.contains(MetaField.rating), change.rating),
+                    startedAt: field(change.fields.contains(MetaField.startedAt), change.startedAt),
+                    finishedAt: field(change.fields.contains(MetaField.finishedAt), change.finishedAt),
+                    editedAt: change.editedAt
+                )
+                library.metaPushed(bookID: change.bookID, fields: change.fields, editedAt: change.editedAt)
+                library.applyMeta([
+                    RemoteMeta(document: result.item.document, rating: result.item.rating, startedAt: result.item.startedAt, finishedAt: result.item.finishedAt),
+                ])
+                known.insert(change.bookID)
+            }
+            defaults.set(Array(known), forKey: Keys.known)
+            if let cursor { defaults.set(cursor, forKey: Keys.cursor) }
+            state = .done(Date())
+        } catch FinanceError.unauthorized(_) {
+            self.client = nil
+            state = .signedOut
+        } catch {
+            state = .offline
+        }
+    }
+}
+#endif

@@ -45,6 +45,7 @@ final class ReadsLibrary: ObservableObject {
     @Published private(set) var remoteOnly: [RemoteDocument] = []
     @Published private(set) var scanning = false
     @Published var notice: String?
+    var onMetaChanged: (() -> Void)?
 
     private var saveTask: Task<Void, Never>?
     private let coverCache = NSCache<NSString, UIImage>()
@@ -141,10 +142,35 @@ final class ReadsLibrary: ObservableObject {
     func setRating(_ id: String, _ rating: Int?) {
         state.setRating(id: id, rating)
         persist()
+        onMetaChanged?()
     }
 
     func setDates(_ id: String, started: Date?, finished: Date?) {
         state.setDates(id: id, started: started, finished: finished)
+        persist()
+        onMetaChanged?()
+    }
+
+    func applyMeta(_ items: [RemoteMeta]) {
+        var changed = false
+        for item in items {
+            if state.applyRemoteMeta(item) { changed = true }
+        }
+        if changed { persist() }
+    }
+
+    func backfillMeta(known: Set<String>) {
+        let before = state.pendingMeta().count
+        state.backfillMeta(knownDocuments: known)
+        if state.pendingMeta().count != before { persist() }
+    }
+
+    func pendingMeta() -> [MetaChange] {
+        state.pendingMeta()
+    }
+
+    func metaPushed(bookID: String, fields: [String], editedAt: Date) {
+        state.metaPushed(bookID: bookID, fields: fields, editedAt: editedAt)
         persist()
     }
 
