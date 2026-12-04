@@ -15,6 +15,7 @@ final class ReadsSessions: ObservableObject {
     private var clock: SessionClock?
     private var current: (bookID: String, document: String)?
     private var uploading = false
+    private var lastRemoteFetch = Date.distantPast
 
     init() {
         ReadsPaths.ensureFolders()
@@ -30,12 +31,17 @@ final class ReadsSessions: ObservableObject {
         all = SessionLog.visible(SessionLog.combine(local: sessions, remote: remote), serverDocuments: serverDocuments, localBookIDs: localBookIDs)
     }
 
-    func refreshRemote(sync: ReadsSync, localBookIDs ids: Set<String>) async {
+    func refreshRemote(sync: ReadsSync, localBookIDs ids: Set<String>, force: Bool = false) async {
+        if localBookIDs != ids {
+            localBookIDs = ids
+            rebuild()
+        }
+        if !force, Date().timeIntervalSince(lastRemoteFetch) < 300 { return }
         guard sync.isConfigured, let client = sync.client(), let fetched = try? await client.fetchSessionLog() else { return }
-        localBookIDs = ids
         if let progress = try? await client.listDocuments(limit: 500), let library = try? await client.listLibrary() {
             serverDocuments = Set((progress + library).map { $0.document.lowercased() })
         }
+        lastRemoteFetch = Date()
         remote = fetched
         SessionStorage.save(fetched, to: remoteURL)
         rebuild()

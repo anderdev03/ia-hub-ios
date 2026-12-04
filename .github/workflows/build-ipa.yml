@@ -12,6 +12,8 @@ jobs:
           if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
           xcodebuild -version
           swift --version
+      - name: Pruebas de los módulos puros
+        run: swift test 2>&1 | tail -25
       - name: Instalar XcodeGen
         run: brew install xcodegen
       - name: Generar proyecto

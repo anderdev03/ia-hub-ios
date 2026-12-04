@@ -36,6 +36,7 @@ struct ReadsRoot: View {
     @State private var selection = 0
     @State private var width: CGFloat = 0
     @State private var showSettings = false
+    @State private var lastRefresh = Date.distantPast
     @AppStorage(FontSizeSetting.key) private var fontSize = FontSizeSetting.normal
     @AppStorage("finance.appearance") private var appearance = "dark"
 
@@ -68,7 +69,7 @@ struct ReadsRoot: View {
             await refreshAll()
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { Task { await refreshAll() } }
+            if phase == .active, Date().timeIntervalSince(lastRefresh) > 60 { Task { await refreshAll() } }
         }
         .sheet(isPresented: $showSettings) { ReadsSettingsSheet(sync: sync, meta: meta, library: library) }
         .fullScreenCover(item: $route) { current in
@@ -126,7 +127,7 @@ struct ReadsRoot: View {
                 library: library,
                 sync: sync,
                 sessions: sessions,
-                refresh: { await refreshAll() },
+                refresh: { await refreshAll(force: true) },
                 onOpen: { route = .detail($0.id) },
                 onSettings: { showSettings = true },
                 onClose: back
@@ -135,7 +136,7 @@ struct ReadsRoot: View {
             ReadsLibraryView(
                 library: library,
                 sync: sync,
-                refresh: { await refreshAll() },
+                refresh: { await refreshAll(force: true) },
                 onOpen: { route = .detail($0.id) },
                 onClose: back
             )
@@ -146,13 +147,20 @@ struct ReadsRoot: View {
         }
     }
 
-    private func refreshAll() async {
+    private func refreshAll(force: Bool = false) async {
+        lastRefresh = Date()
         await library.scan()
         await library.syncProgress(using: sync)
-        await syncAnnotations(bookID: nil)
-        await sessions.uploadPending(sync: sync)
-        await sessions.refreshRemote(sync: sync, localBookIDs: Set(library.state.books.map(\.id)))
-        await meta.sync(library: library)
+        // Lo que no depende de lo demás va en paralelo.
+        let annotationsTask = Task { await syncAnnotations(bookID: nil) }
+        let sessionsTask = Task {
+            await sessions.uploadPending(sync: sync)
+            await sessions.refreshRemote(sync: sync, localBookIDs: Set(library.state.books.map(\.id)), force: force)
+        }
+        let metaTask = Task { await meta.sync(library: library) }
+        await annotationsTask.value
+        await sessionsTask.value
+        await metaTask.value
     }
 
     private func syncAnnotations(bookID: String?) async {
