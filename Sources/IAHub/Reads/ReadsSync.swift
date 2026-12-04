@@ -12,6 +12,7 @@ final class ReadsSync: ObservableObject {
         static let device = "reads.sync.deviceID"
         static let account = "reads.kosync"
         static let overrides = "reads.sync.documentOverrides"
+        static let hidden = "reads.sync.hiddenDevices"
     }
 
     @Published var server: String
@@ -156,7 +157,16 @@ final class ReadsSync: ObservableObject {
 
     func devices(for book: Book, file: URL) async -> [DeviceProgress] {
         guard let client = client(), let document = documentID(for: book, file: file) else { return [] }
-        return (try? await client.fetchDevices(document: document)) ?? []
+        let rows = (try? await client.fetchDevices(document: document)) ?? []
+        let hidden = Set(UserDefaults.standard.stringArray(forKey: Keys.hidden) ?? [])
+        return rows.filter { $0.deviceID == deviceID || !hidden.contains($0.deviceID) }
+    }
+
+    func hideDevice(_ id: String) {
+        guard id != deviceID else { return }
+        var hidden = Set(UserDefaults.standard.stringArray(forKey: Keys.hidden) ?? [])
+        hidden.insert(id)
+        UserDefaults.standard.set(Array(hidden), forKey: Keys.hidden)
     }
 
     func candidates(for book: Book) async -> [RemoteDocument] {

@@ -19,6 +19,7 @@ final class ReaderSyncModel: ObservableObject {
 
     struct DeviceRow: Identifiable {
         let id: String
+        let deviceID: String
         let title: String
         let detail: String
         let isThisDevice: Bool
@@ -31,6 +32,7 @@ final class ReaderSyncModel: ObservableObject {
     }
 
     var onUseCandidate: (String) -> Void = { _ in }
+    var onHideDevice: (String) -> Void = { _ in }
     var onClearForced: () -> Void = {}
     var onPush: () -> Void = {}
     var onPull: () -> Void = {}
@@ -65,6 +67,15 @@ struct ReaderSyncContent: View {
                             Text(device.detail)
                                 .hubFont(\.caption, digits: true)
                                 .foregroundStyle(Palette.textSecondary)
+                        }
+                        .contextMenu {
+                            if !device.isThisDevice {
+                                Button(role: .destructive) {
+                                    model.onHideDevice(device.deviceID)
+                                } label: {
+                                    Label("Ocultar este dispositivo", systemImage: "eye.slash")
+                                }
+                            }
                         }
                     }
                 }

@@ -406,6 +406,10 @@ struct ReaderScreen: View {
             sync.useDocument(id, for: book)
             Task { await refreshSync() }
         }
+        syncModel.onHideDevice = { id in
+            sync.hideDevice(id)
+            Task { await refreshSync() }
+        }
         syncModel.onClearForced = {
             sync.clearOverride(for: book)
             Task { await refreshSync() }
@@ -444,6 +448,7 @@ struct ReaderScreen: View {
             let mine = row.deviceID == sync.deviceID
             return ReaderSyncModel.DeviceRow(
                 id: row.deviceID + name,
+                deviceID: row.deviceID,
                 title: mine ? "\(name) (este)" : name,
                 detail: "\(PercentFormat.text(row.percentage))\(when)",
                 isThisDevice: mine

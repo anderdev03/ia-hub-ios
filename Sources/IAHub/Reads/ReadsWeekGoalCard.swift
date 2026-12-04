@@ -5,10 +5,17 @@ import ReadsKit
 
 struct ReadsWeekGoalCard: View {
     @ObservedObject var sessions: ReadsSessions
+    @ObservedObject var library: ReadsLibrary
     @AppStorage("reads.goalMinutes") private var goalMinutes = 20
     @AppStorage("reads.goalDays") private var goalDays = 5
     @State private var weekOffset = 0
     @State private var editing = false
+    @State private var picked: PickedDay?
+
+    private struct PickedDay: Identifiable {
+        let day: Date
+        var id: Date { day }
+    }
 
     private var calendar: Calendar {
         var value = Calendar.current
@@ -60,6 +67,7 @@ struct ReadsWeekGoalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard(radius: 24)
         .sheet(isPresented: $editing) { goalSheet }
+        .sheet(item: $picked) { item in daySheet(item.day) }
     }
 
     private var title: String {
@@ -96,7 +104,14 @@ struct ReadsWeekGoalCard: View {
                 .foregroundStyle(Palette.textTertiary)
         }
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard seconds > 0 else { return }
+            Haptics.selection()
+            picked = PickedDay(day: day)
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(seconds > 0 ? .isButton : [])
         .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).day())): \(seconds / 60) minutos\(done ? ", objetivo cumplido" : "")")
     }
 
@@ -150,6 +165,53 @@ struct ReadsWeekGoalCard: View {
         .padding(.horizontal, 20)
         .presentationDetents([.medium])
         .sheetSurface()
+    }
+
+    private func daySheet(_ day: Date) -> some View {
+        let items = ReadingStats.sessions(on: day, from: sessions.sessions, calendar: calendar)
+        let total = items.reduce(0) { $0 + $1.seconds }
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)).capitalized)
+                    .hubFont(\.headline, weight: .semibold)
+                Text("\(ReadingStats.durationText(seconds: total)) leídos")
+                    .hubFont(\.footnote, digits: true)
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            .padding(.top, 20)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(library.state.book(id: item.bookID)?.title ?? "Libro")
+                                    .hubFont(\.subhead, weight: .medium)
+                                    .lineLimit(2)
+                                Text(timeRange(item))
+                                    .hubFont(\.caption, digits: true)
+                                    .foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer(minLength: 8)
+                            Text(ReadingStats.durationText(seconds: item.seconds))
+                                .hubFont(\.subhead, digits: true)
+                                .foregroundStyle(Palette.textSecondary)
+                        }
+                        .padding(.vertical, 10)
+                        if item.id != items.last?.id { Hairline() }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .presentationDetents([.fraction(0.4), .medium])
+        .sheetSurface()
+    }
+
+    private func timeRange(_ item: ReadingSession) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return "\(formatter.string(from: item.startedAt))–\(formatter.string(from: item.endedAt))"
     }
 
     private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {

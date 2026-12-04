@@ -11,6 +11,18 @@ private enum DateTarget: Identifiable {
     var id: Int { self == .start ? 0 : 1 }
 }
 
+private struct CardIf: ViewModifier {
+    let framed: Bool
+
+    func body(content: Content) -> some View {
+        if framed {
+            content.glassCard(radius: 20)
+        } else {
+            content
+        }
+    }
+}
+
 struct ReadsBookDetailView: View {
     let bookID: String
     @ObservedObject var library: ReadsLibrary
@@ -22,6 +34,8 @@ struct ReadsBookDetailView: View {
 
     @State private var editing: DateTarget?
     @State private var draft = Date()
+    @State private var annotationTab = 0
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var book: Book? { library.state.books.first { $0.id == bookID } }
 
@@ -35,18 +49,27 @@ struct ReadsBookDetailView: View {
                         hero(book)
                         statusStrip(book)
                         rating(book)
-                        highlightsSection
-                        bookmarksSection
+                        annotations
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 40)
-                    .frame(maxWidth: 640)
+                    .frame(maxWidth: sizeClass == .regular ? 820 : 640)
                     .frame(maxWidth: .infinity)
                 }
             } else {
                 EmptyNote(text: "Este libro ya no está en la biblioteca.")
             }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    if value.startLocation.x < 40, value.translation.width > 80, abs(value.translation.height) < 80 {
+                        Haptics.selection()
+                        onClose()
+                    }
+                }
+        )
         .task(id: bookID) { await countPagesIfNeeded() }
         .sheet(item: $editing) { target in
             dateSheet(target)
@@ -234,12 +257,38 @@ struct ReadsBookDetailView: View {
     private var bookBookmarks: [Bookmark] { bookmarks.items(for: bookID) }
 
     @ViewBuilder
-    private var highlightsSection: some View {
+    private var annotations: some View {
+        if !bookHighlights.isEmpty || !bookBookmarks.isEmpty {
+            if sizeClass == .regular {
+                HStack(alignment: .top, spacing: 14) {
+                    highlightsCard(framed: true)
+                    bookmarksCard(framed: true)
+                }
+            } else {
+                VStack(spacing: 12) {
+                    Picker("Anotaciones", selection: $annotationTab) {
+                        Text("Subrayados \(bookHighlights.count)").tag(0)
+                        Text("Marcadores \(bookBookmarks.count)").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    if annotationTab == 0 {
+                        highlightsCard(framed: false)
+                    } else {
+                        bookmarksCard(framed: false)
+                    }
+                }
+                .padding(16)
+                .glassCard(radius: 20)
+            }
+        }
+    }
+
+    private func highlightsCard(framed: Bool) -> some View {
         let items = bookHighlights
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("Subrayados", count: items.count)
-                ForEach(items) { item in
+        return VStack(alignment: .leading, spacing: 12) {
+            if framed { sectionTitle("Subrayados", count: items.count) }
+            if items.isEmpty { emptyLine("Sin subrayados") }
+            ForEach(items) { item in
                     HStack(alignment: .top, spacing: 10) {
                         Circle()
                             .fill(swatch(item.color.hex(for: .dark)))
@@ -265,20 +314,24 @@ struct ReadsBookDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(radius: 20)
         }
+        .padding(framed ? 16 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(CardIf(framed: framed))
     }
 
-    @ViewBuilder
-    private var bookmarksSection: some View {
+    private func emptyLine(_ text: String) -> some View {
+        Text(text)
+            .hubFont(\.footnote)
+            .foregroundStyle(Palette.textTertiary)
+    }
+
+    private func bookmarksCard(framed: Bool) -> some View {
         let items = bookBookmarks
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("Marcadores", count: items.count)
-                ForEach(items) { item in
+        return VStack(alignment: .leading, spacing: 12) {
+            if framed { sectionTitle("Marcadores", count: items.count) }
+            if items.isEmpty { emptyLine("Sin marcadores") }
+            ForEach(items) { item in
                     HStack(spacing: 10) {
                         Image(systemName: "bookmark.fill")
                             .foregroundStyle(Palette.accent)
@@ -292,11 +345,10 @@ struct ReadsBookDetailView: View {
                             .foregroundStyle(Palette.textTertiary)
                     }
                 }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(radius: 20)
         }
+        .padding(framed ? 16 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(CardIf(framed: framed))
     }
 
     private func sectionTitle(_ title: String, count: Int) -> some View {

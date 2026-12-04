@@ -7,6 +7,8 @@ struct ReadsStatsView: View {
     @ObservedObject var sessions: ReadsSessions
     @ObservedObject var library: ReadsLibrary
     @ObservedObject var sync: ReadsSync
+    var embedded = false
+    var onClose: (() -> Void)?
 
     @State private var overview: StatsOverview?
     @State private var loadedServer = false
@@ -30,20 +32,44 @@ struct ReadsStatsView: View {
         ReadingStats.summary(sessions: sessions.sessions, now: Date(), calendar: calendar, extraReadingDays: serverDays)
     }
 
-    var body: some View {
-        SheetContainer(title: "Estadísticas", headless: true) {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("Estadísticas").pageTitleStyle()
-                tiles
-                recentDays
-                calendarSection
-                dayDetail
-                topBooks
-                serverSection
-            }
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            tiles
+            recentDays
+            calendarSection
+            dayDetail
+            topBooks
+            serverSection
         }
-        .sheetSurface()
-        .task { await loadServer() }
+    }
+
+    var body: some View {
+        if embedded {
+            ZStack {
+                HubBackground()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ReadsPageHeader(title: "Estadísticas", onClose: onClose) {}
+                        sections
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: 1100)
+                    .frame(maxWidth: .infinity)
+                }
+                .refreshable { await loadServer() }
+            }
+            .task { await loadServer() }
+        } else {
+            SheetContainer(title: "Estadísticas", headless: true) {
+                VStack(alignment: .leading, spacing: 22) {
+                    Text("Estadísticas").pageTitleStyle()
+                    sections
+                }
+            }
+            .sheetSurface()
+            .task { await loadServer() }
+        }
     }
 
     private func loadServer() async {
