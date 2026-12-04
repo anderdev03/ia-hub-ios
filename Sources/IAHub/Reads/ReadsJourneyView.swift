@@ -9,11 +9,13 @@ struct ReadsJourneyView: View {
     let onOpen: (Book) -> Void
 
     private let cardWidth: CGFloat = 116
+    @State private var currentID = ""
 
     var body: some View {
         let state = library.state
         let last = state.lastFinished
-        let current = state.currentlyReading
+        let reading = state.readingBooks.filter { library.available.contains($0.id) }
+        let current = reading.first ?? state.currentlyReading
         let next = state.books.first { $0.id == nextBookID && $0.status == .unread }
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
@@ -27,7 +29,11 @@ struct ReadsJourneyView: View {
             HStack(alignment: .top, spacing: 18) {
                 Spacer(minLength: 0)
                 column("ÚLTIMA", book: last)
-                column("ACTUAL", book: current)
+                if reading.count > 1 {
+                    currentPager(reading)
+                } else {
+                    column("ACTUAL", book: current)
+                }
                 nextColumn(next)
                 Spacer(minLength: 0)
             }
@@ -55,6 +61,41 @@ struct ReadsJourneyView: View {
                 emptySlot(text: "—")
                 title(" ")
             }
+        }
+        .frame(maxWidth: cardWidth, alignment: .leading)
+    }
+
+    private func currentPager(_ books: [Book]) -> some View {
+        let selected = books.contains { $0.id == currentID } ? currentID : (books.first?.id ?? "")
+        return VStack(alignment: .leading, spacing: 6) {
+            caption("ACTUAL")
+            TabView(selection: Binding(get: { selected }, set: { currentID = $0 })) {
+                ForEach(books) { book in
+                    Button {
+                        Haptics.tap()
+                        onOpen(book)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            BookCoverView(book: book, library: library)
+                            title(book.title)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .tag(book.id)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: cardWidth * 1.5 + 34)
+            HStack(spacing: 5) {
+                ForEach(books) { book in
+                    Circle()
+                        .fill(book.id == selected ? Palette.accent : Palette.soft)
+                        .frame(width: 5, height: 5)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
         }
         .frame(maxWidth: cardWidth, alignment: .leading)
     }
