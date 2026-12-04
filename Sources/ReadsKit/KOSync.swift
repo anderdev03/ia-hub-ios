@@ -414,6 +414,28 @@ public struct KOSyncClient: Sendable {
         }
     }
 
+    public func listLibrary(maxPages: Int = 4) async throws -> [RemoteDocument] {
+        var all = [RemoteDocument]()
+        var cursor: String?
+        for _ in 0..<maxPages {
+            var path = "/api/v1/documents"
+            if let cursor, let encoded = cursor.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                path += "?cursor=\(encoded)"
+            }
+            let (data, status) = try await perform(path: path)
+            switch status {
+            case 200: break
+            case 401: throw KOSyncError.unauthorized
+            default: throw KOSyncError.server(status)
+            }
+            all.append(contentsOf: KOSyncClient.decodeDocuments(data))
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let next = object["next"] as? String, !next.isEmpty else { break }
+            cursor = next
+        }
+        return all
+    }
+
     public static func decodeDevices(_ data: Data) -> [DeviceProgress] {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = object["devices"] as? [[String: Any]] else { return [] }

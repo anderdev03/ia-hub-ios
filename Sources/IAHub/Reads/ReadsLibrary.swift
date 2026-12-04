@@ -91,7 +91,10 @@ final class ReadsLibrary: ObservableObject {
         }
         if changed { persist() }
         let known = Set(state.books.compactMap { sync.documentID(for: $0, file: fileURL(for: $0)) })
-        remoteOnly = BookMatcher.unmatched(documents: documents, books: state.books.filter { available.contains($0.id) }, knownIDs: known)
+        let listed = (try? await client.listLibrary()) ?? []
+        let progressIDs = Set(documents.map(\.document))
+        let everything = documents + listed.filter { !progressIDs.contains($0.document) }
+        remoteOnly = BookMatcher.unmatched(documents: everything, books: state.books.filter { available.contains($0.id) }, knownIDs: known)
             .sorted { BookMatcher.normalize($0.title ?? $0.filename) < BookMatcher.normalize($1.title ?? $1.filename) }
     }
 
