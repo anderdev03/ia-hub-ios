@@ -42,3 +42,22 @@ final class SessionVisibilityTests: XCTestCase {
         XCTAssertEqual(SessionLog.visible(all, serverDocuments: nil, localBookIDs: []).count, 3)
     }
 }
+
+final class RemoteStatusTests: XCTestCase {
+    func testFinishedOnKindleMarksBookFinished() {
+        var state = LibraryState()
+        state.books = [Book(id: "a", fileName: "a.epub", title: "A", author: "", addedAt: Date(timeIntervalSince1970: 100))]
+        XCTAssertFalse(state.adoptRemoteStatus(id: "a", status: "reading", at: Date(timeIntervalSince1970: 500)))
+        XCTAssertFalse(state.adoptRemoteStatus(id: "a", status: "finished", at: Date(timeIntervalSince1970: 50)))
+        XCTAssertTrue(state.adoptRemoteStatus(id: "a", status: "finished", at: Date(timeIntervalSince1970: 500)))
+        XCTAssertEqual(state.books[0].status, .finished)
+        XCTAssertEqual(state.books[0].finishedAt, Date(timeIntervalSince1970: 500))
+    }
+
+    func testStatusIsDecodedFromServerRows() {
+        let json = #"{"items":[{"document":"d","title":"T","status":"finished","status_at":1796385623}]}"#
+        let docs = KOSyncClient.decodeDocuments(Data(json.utf8))
+        XCTAssertEqual(docs.first?.status, "finished")
+        XCTAssertEqual(docs.first?.statusAt, Date(timeIntervalSince1970: 1_796_385_623))
+    }
+}

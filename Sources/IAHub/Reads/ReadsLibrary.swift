@@ -98,9 +98,15 @@ final class ReadsLibrary: ObservableObject {
                   let remote = documents.first(where: { $0.document == document }) else { continue }
             if state.adoptRemoteProgress(id: book.id, progress: remote.percentage, remoteDate: remote.timestamp) { changed = true }
         }
+        let listedFirst = (try? await client.listLibrary()) ?? []
+        for book in state.books {
+            guard let document = sync.documentID(for: book, file: fileURL(for: book)),
+                  let remote = (documents + listedFirst).filter({ $0.document == document && $0.status != nil }).max(by: { ($0.statusAt ?? .distantPast) < ($1.statusAt ?? .distantPast) }) else { continue }
+            if state.adoptRemoteStatus(id: book.id, status: remote.status, at: remote.statusAt) { changed = true }
+        }
         if changed { persist() }
         let known = Set(state.books.compactMap { sync.documentID(for: $0, file: fileURL(for: $0)) })
-        let listed = (try? await client.listLibrary()) ?? []
+        let listed = listedFirst
         let progressIDs = Set(documents.map(\.document))
         let everything = documents + listed.filter { !progressIDs.contains($0.document) }
         remoteKnown = known

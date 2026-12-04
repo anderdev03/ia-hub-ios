@@ -59,8 +59,12 @@ public struct RemoteDocument: Equatable, Sendable {
     public var percentage: Double
     public var device: String
     public var timestamp: Date?
+    public var status: String?
+    public var statusAt: Date?
 
-    public init(document: String, title: String?, author: String?, filename: String?, percentage: Double, device: String, timestamp: Date?) {
+    public init(document: String, title: String?, author: String?, filename: String?, percentage: Double, device: String, timestamp: Date?, status: String? = nil, statusAt: Date? = nil) {
+        self.status = status
+        self.statusAt = statusAt
         self.document = document
         self.title = title
         self.author = author
@@ -474,7 +478,9 @@ public struct KOSyncClient: Sendable {
                 filename: row["filename"] as? String,
                 percentage: number(row["percentage"]) ?? 0,
                 device: row["device"] as? String ?? "",
-                timestamp: number(row["timestamp"]).map { Date(timeIntervalSince1970: $0) }
+                timestamp: number(row["timestamp"]).map { Date(timeIntervalSince1970: $0) },
+                status: row["status"] as? String,
+                statusAt: number(row["status_at"]).map { Date(timeIntervalSince1970: $0) }
             )
         }
     }

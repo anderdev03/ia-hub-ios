@@ -115,6 +115,16 @@ public struct LibraryState: Codable, Equatable, Sendable {
         return true
     }
 
+    @discardableResult
+    public mutating func adoptRemoteStatus(id: String, status: String?, at date: Date?) -> Bool {
+        guard status == "finished", let date, let index = books.firstIndex(where: { $0.id == id }),
+              books[index].status != .finished else { return false }
+        let reference = books[index].lastOpenedAt ?? books[index].addedAt
+        guard date > reference else { return false }
+        setFinished(id: id, true, at: date)
+        return true
+    }
+
     public mutating func markOpened(id: String, at date: Date = Date()) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         books[index].lastOpenedAt = date
