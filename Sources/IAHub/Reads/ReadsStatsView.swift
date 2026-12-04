@@ -274,7 +274,6 @@ struct ReadsStatsView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var serverSection: some View {
         if let overview {
             DisclosureGroup {

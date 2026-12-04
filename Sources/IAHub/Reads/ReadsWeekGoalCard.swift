@@ -12,6 +12,12 @@ struct ReadsWeekGoalCard: View {
     @State private var editing = false
     @State private var picked: PickedDay?
 
+    private struct DayBook: Identifiable {
+        let bookID: String
+        let seconds: Int
+        var id: String { bookID }
+    }
+
     private struct PickedDay: Identifiable {
         let day: Date
         var id: Date { day }
@@ -180,8 +186,8 @@ struct ReadsWeekGoalCard: View {
     private func daySheet(_ day: Date) -> some View {
         let raw = ReadingStats.sessions(on: day, from: sessions.all, calendar: calendar)
         let total = raw.reduce(0) { $0 + $1.seconds }
-        let perBook = Dictionary(grouping: raw, by: \.bookID)
-            .map { (bookID: $0.key, seconds: $0.value.reduce(0) { $0 + $1.seconds }) }
+        let perBook: [DayBook] = Dictionary(grouping: raw, by: \.bookID)
+            .map { DayBook(bookID: $0.key, seconds: $0.value.reduce(0) { $0 + $1.seconds }) }
             .sorted { $0.seconds == $1.seconds ? $0.bookID < $1.bookID : $0.seconds > $1.seconds }
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
@@ -194,7 +200,7 @@ struct ReadsWeekGoalCard: View {
             .padding(.top, 20)
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(perBook, id: \.bookID) { item in
+                    ForEach(perBook) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(library.state.book(id: item.bookID)?.title ?? "Libro")
                                 .hubFont(\.subhead, weight: .medium)
