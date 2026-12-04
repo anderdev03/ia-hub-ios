@@ -24,16 +24,21 @@ struct ReadsWeekGoalCard: View {
         return value
     }
 
-    private var weekStart: Date {
+    private let maxWeeksBack = 52
+
+    private func weekStart(_ offset: Int) -> Date {
         let today = calendar.startOfDay(for: Date())
         let interval = calendar.dateInterval(of: .weekOfYear, for: today)
         let base = interval?.start ?? today
-        return calendar.date(byAdding: .day, value: weekOffset * 7, to: base) ?? base
+        return calendar.date(byAdding: .day, value: offset * 7, to: base) ?? base
     }
 
-    private var days: [Date] {
-        (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: weekStart) }
+    private func days(_ offset: Int) -> [Date] {
+        let start = weekStart(offset)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     }
+
+    private var days: [Date] { days(weekOffset) }
 
     private var secondsByDay: [Date: Int] {
         ReadingStats.summary(sessions: sessions.all, now: Date(), calendar: calendar).dailySeconds
@@ -46,21 +51,26 @@ struct ReadsWeekGoalCard: View {
         let total = days.reduce(0) { $0 + (seconds[$1] ?? 0) }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                arrow("chevron.left", "Semana anterior") { weekOffset -= 1 }
+                hint("chevron.left", visible: weekOffset > -maxWeeksBack)
                 Spacer()
                 Text(title)
                     .hubFont(\.subhead, weight: .medium)
                     .foregroundStyle(Palette.textSecondary)
                 Spacer()
-                arrow("chevron.right", "Semana siguiente") { weekOffset = min(weekOffset + 1, 0) }
-                    .opacity(weekOffset < 0 ? 1 : 0.3)
-                    .disabled(weekOffset >= 0)
+                hint("chevron.right", visible: weekOffset < 0)
             }
-            HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                    dayCell(index: index, day: day, seconds: seconds[day] ?? 0, goal: goal)
+            TabView(selection: $weekOffset) {
+                ForEach(-maxWeeksBack...0, id: \.self) { offset in
+                    HStack(spacing: 0) {
+                        ForEach(Array(days(offset).enumerated()), id: \.offset) { index, day in
+                            dayCell(index: index, day: day, seconds: seconds[day] ?? 0, goal: goal)
+                        }
+                    }
+                    .tag(offset)
                 }
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 92)
             summary(reached: reached, total: total)
         }
         .padding(.horizontal, 4)
@@ -73,8 +83,8 @@ struct ReadsWeekGoalCard: View {
     private var title: String {
         if weekOffset == 0 { return "Esta semana" }
         if weekOffset == -1 { return "Semana pasada" }
-        let end = days.last ?? weekStart
-        return "\(weekStart.formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated)))"
+        let end = days.last ?? weekStart(weekOffset)
+        return "\(weekStart(weekOffset).formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated)))"
     }
 
     private func dayCell(index: Int, day: Date, seconds: Int, goal: Int) -> some View {
@@ -214,19 +224,13 @@ struct ReadsWeekGoalCard: View {
         return "\(formatter.string(from: item.startedAt))–\(formatter.string(from: item.endedAt))"
     }
 
-    private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.selection()
-            action()
-        } label: {
-            Image(systemName: symbol)
-                .hubFont(\.footnote, weight: .medium)
-                .foregroundStyle(Palette.textSecondary)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Palette.soft))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+    private func hint(_ symbol: String, visible: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 11, weight: .regular))
+            .foregroundStyle(Palette.textTertiary.opacity(0.45))
+            .frame(width: 14, height: 24)
+            .opacity(visible ? 1 : 0)
+            .accessibilityHidden(true)
     }
 }
 #endif
