@@ -30,3 +30,15 @@ final class SessionLogTests: XCTestCase {
         XCTAssertEqual(combined.reduce(0) { $0 + $1.seconds }, 900)
     }
 }
+
+final class SessionVisibilityTests: XCTestCase {
+    func testSessionsOfDeletedBooksAreHidden() {
+        let alive = String(repeating: "a", count: 32), gone = String(repeating: "b", count: 32), mine = String(repeating: "c", count: 32)
+        func make(_ doc: String) -> ReadingSession {
+            ReadingSession(id: doc, bookID: doc, document: doc, startedAt: Date(timeIntervalSince1970: 1_780_000_000), endedAt: Date(timeIntervalSince1970: 1_780_000_100), seconds: 100, utcOffsetMinutes: 0, uploaded: true)
+        }
+        let all = [make(alive), make(gone), make(mine)]
+        XCTAssertEqual(SessionLog.visible(all, serverDocuments: [alive], localBookIDs: [mine]).map(\.id), [alive, mine])
+        XCTAssertEqual(SessionLog.visible(all, serverDocuments: nil, localBookIDs: []).count, 3)
+    }
+}

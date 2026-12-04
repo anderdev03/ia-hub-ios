@@ -8,6 +8,8 @@ final class ReadsSessions: ObservableObject {
     @Published private(set) var sessions: [ReadingSession]
     @Published private(set) var all: [ReadingSession]
     private var remote: [ReadingSession]
+    private var serverDocuments: Set<String>?
+    private var localBookIDs: Set<String> = []
     private let url = ReadsPaths.support.appendingPathComponent("sessions.json")
     private let remoteURL = ReadsPaths.support.appendingPathComponent("sessions-server.json")
     private var clock: SessionClock?
@@ -21,14 +23,19 @@ final class ReadsSessions: ObservableObject {
         sessions = loaded
         remote = cached
         all = SessionLog.combine(local: loaded, remote: cached)
+        localBookIDs = []
     }
 
     private func rebuild() {
-        all = SessionLog.combine(local: sessions, remote: remote)
+        all = SessionLog.visible(SessionLog.combine(local: sessions, remote: remote), serverDocuments: serverDocuments, localBookIDs: localBookIDs)
     }
 
-    func refreshRemote(sync: ReadsSync) async {
+    func refreshRemote(sync: ReadsSync, localBookIDs ids: Set<String>) async {
         guard sync.isConfigured, let client = sync.client(), let fetched = try? await client.fetchSessionLog() else { return }
+        localBookIDs = ids
+        if let progress = try? await client.listDocuments(limit: 500), let library = try? await client.listLibrary() {
+            serverDocuments = Set((progress + library).map { $0.document.lowercased() })
+        }
         remote = fetched
         SessionStorage.save(fetched, to: remoteURL)
         rebuild()

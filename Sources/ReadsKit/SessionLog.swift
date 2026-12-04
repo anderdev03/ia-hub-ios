@@ -38,6 +38,15 @@ public enum SessionLog {
         return (local + extra).sorted { $0.startedAt < $1.startedAt }
     }
 
+    /// Oculta las sesiones de libros que ya no existen en el servidor ni en este dispositivo
+    /// (el servidor no permite borrar sesiones sueltas, solo el documento).
+    public static func visible(_ sessions: [ReadingSession], serverDocuments: Set<String>?, localBookIDs: Set<String>) -> [ReadingSession] {
+        guard let serverDocuments else { return sessions }
+        return sessions.filter {
+            serverDocuments.contains($0.document.lowercased()) || localBookIDs.contains($0.bookID) || localBookIDs.contains($0.document)
+        }
+    }
+
     private static func integer(_ value: Any?) -> Int? {
         if let value = value as? Int { return value }
         if let value = value as? Double { return Int(value) }
