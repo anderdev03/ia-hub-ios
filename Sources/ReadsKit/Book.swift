@@ -25,6 +25,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var metaSyncedAt: Date?
     /// Título y autor puestos a mano: el escaneo del EPUB no los pisa.
     public var detailsEdited: Bool?
+    public var detailsEditedAt: Date?
+    public var detailsDirty: Bool?
 
     public init(
         id: String,
@@ -43,7 +45,9 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         metaEditedAt: Date? = nil,
         metaDirty: [String]? = nil,
         metaSyncedAt: Date? = nil,
-        detailsEdited: Bool? = nil
+        detailsEdited: Bool? = nil,
+        detailsEditedAt: Date? = nil,
+        detailsDirty: Bool? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -62,6 +66,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.metaDirty = metaDirty
         self.metaSyncedAt = metaSyncedAt
         self.detailsEdited = detailsEdited
+        self.detailsEditedAt = detailsEditedAt
+        self.detailsDirty = detailsDirty
     }
 
     public static let finishedThreshold = 0.99
@@ -81,11 +87,15 @@ public struct BookCollection: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var name: String
     public var bookIDs: [String]
+    public var editedAt: Date?
+    public var dirty: Bool?
 
-    public init(id: String = UUID().uuidString, name: String, bookIDs: [String] = []) {
+    public init(id: String = UUID().uuidString, name: String, bookIDs: [String] = [], editedAt: Date? = nil, dirty: Bool? = nil) {
         self.id = id
         self.name = name
         self.bookIDs = bookIDs
+        self.editedAt = editedAt
+        self.dirty = dirty
     }
 }
 

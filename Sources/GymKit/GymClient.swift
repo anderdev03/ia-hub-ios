@@ -99,6 +99,15 @@ public actor GymClient: GymRepository {
         return try await send("PUT", "/reads/meta/\(document)", body: body)
     }
 
+    public func readsLibrary() async throws -> ReadsLibraryPage {
+        try await get("/reads/library")
+    }
+
+    public func putReadsLibrary(kind: String, key: String, data: [String: Any]?, editedAt: Date) async throws -> ReadsLibraryPut {
+        let body: [String: Any] = ["data": data ?? NSNull(), "edited_at": ReadsMetaDates.string(editedAt)]
+        return try await send("PUT", "/reads/library/\(kind)/\(key)", body: body)
+    }
+
     public func setCheck(routineId: String, weekday: Int, status: RecurringStatus?) async throws {
         let weekStart = WeekStrip.monday(of: Day.today()).key
         var body: [String: Any] = ["routine_id": routineId, "week_start": weekStart, "weekday": weekday]

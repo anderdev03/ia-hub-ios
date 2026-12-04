@@ -74,6 +74,40 @@ final class ReadsMetaSync: ObservableObject {
         return .set(value)
     }
 
+    private func remoteItem(_ item: ReadsLibraryItem) -> RemoteLibraryItem? {
+        guard let kind = LibraryItemKind(rawValue: item.kind), let edited = ReadsMetaDates.parse(item.editedAt) else { return nil }
+        guard let data = item.data else { return RemoteLibraryItem(kind: kind, key: item.key, data: .deleted, editedAt: edited) }
+        switch kind {
+        case .collection:
+            guard let name = data.name else { return nil }
+            return RemoteLibraryItem(kind: kind, key: item.key, data: .collection(name: name, books: data.books ?? []), editedAt: edited)
+        case .book:
+            guard let title = data.title else { return nil }
+            return RemoteLibraryItem(kind: kind, key: item.key, data: .book(title: title, author: data.author ?? ""), editedAt: edited)
+        }
+    }
+
+    private func payload(_ data: LibraryItemData) -> [String: Any]? {
+        switch data {
+        case .collection(let name, let books): return ["name": name, "books": books]
+        case .book(let title, let author): return ["title": title, "author": author]
+        case .deleted: return nil
+        }
+    }
+
+    private func syncLibrary(_ client: GymClient, _ library: ReadsLibrary) async throws -> (received: Int, sent: Int) {
+        let page = try await client.readsLibrary()
+        library.applyRemoteLibrary(page.items.compactMap(remoteItem))
+        var sent = 0
+        for change in library.pendingLibrary() {
+            let result = try await client.putReadsLibrary(kind: change.kind.rawValue, key: change.key, data: payload(change.data), editedAt: change.editedAt)
+            library.libraryPushed(change)
+            if let item = remoteItem(result.item) { library.applyRemoteLibrary([item]) }
+            sent += 1
+        }
+        return (page.items.count, sent)
+    }
+
     private func run(_ library: ReadsLibrary) async {
         guard let client = await prepare() else {
             state = .signedOut
@@ -108,7 +142,13 @@ final class ReadsMetaSync: ObservableObject {
                 sent += 1
             }
             defaults.set(Array(known), forKey: Keys.known)
-            report = "Recibidos \(page.items.count), de ellos \(matched) coinciden con tus libros. Enviados \(sent)."
+            var shelf: (received: Int, sent: Int) = (0, 0)
+            do {
+                shelf = try await syncLibrary(client, library)
+            } catch FinanceError.http(let status, _) where status == 404 {
+                shelf = (0, 0)
+            }
+            report = "Recibidos \(page.items.count), de ellos \(matched) coinciden con tus libros. Enviados \(sent). Colecciones y nombres: recibidos \(shelf.received), enviados \(shelf.sent)."
             state = .done(Date())
         } catch FinanceError.unauthorized(_) {
             self.client = nil

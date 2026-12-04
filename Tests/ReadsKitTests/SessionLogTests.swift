@@ -235,3 +235,103 @@ final class PeriodStatsTests: XCTestCase {
         XCTAssertNil(r.bestDay?.date)
     }
 }
+
+final class LibrarySyncTests: XCTestCase {
+    private func t(_ seconds: Double) -> Date { Date(timeIntervalSince1970: 1_800_000_000 + seconds) }
+
+    private func state() -> LibraryState {
+        var s = LibraryState()
+        s.books = [Book(id: "a", fileName: "a.epub", title: "A", author: "X"), Book(id: "b", fileName: "b.epub", title: "B", author: "X")]
+        return s
+    }
+
+    func testLocalEditsAreStampedAndPending() {
+        var s = state()
+        let id = s.addCollection(name: "Saga", at: t(1))!
+        s.add(book: "a", to: id, at: t(2))
+        s.rename(book: "b", title: "Nuevo", author: "Y", at: t(3))
+        let pending = s.pendingLibrary()
+        XCTAssertEqual(pending.count, 2)
+        XCTAssertEqual(pending.first { $0.kind == .collection }?.editedAt, t(2))
+        s.libraryPushed(kind: .collection, key: id, editedAt: t(1))
+        XCTAssertEqual(s.pendingLibrary().count, 2)
+        s.libraryPushed(kind: .collection, key: id, editedAt: t(2))
+        s.libraryPushed(kind: .book, key: "b", editedAt: t(3))
+        XCTAssertTrue(s.pendingLibrary().isEmpty)
+    }
+
+    func testRemoteCollectionCreatedAndUpdatedOnOtherDevice() {
+        var s = state()
+        let item = RemoteLibraryItem(kind: .collection, key: "K", data: .collection(name: "Red Rising", books: ["a", "b"]), editedAt: t(10))
+        XCTAssertTrue(s.applyRemoteLibrary([item], now: t(11)))
+        XCTAssertEqual(s.collections.first?.name, "Red Rising")
+        XCTAssertTrue(s.pendingLibrary().isEmpty)
+        let newer = RemoteLibraryItem(kind: .collection, key: "K", data: .collection(name: "Red Rising", books: ["b", "a"]), editedAt: t(20))
+        s.applyRemoteLibrary([newer], now: t(21))
+        XCTAssertEqual(s.collections.first?.bookIDs, ["b", "a"])
+        XCTAssertFalse(s.applyRemoteLibrary([newer], now: t(22)))
+    }
+
+    func testLocalUnsyncedEditBeatsOlderRemoteButNotNewer() {
+        var s = state()
+        let id = s.addCollection(name: "Local", at: t(50))!
+        let older = RemoteLibraryItem(kind: .collection, key: id, data: .collection(name: "Remota", books: []), editedAt: t(40))
+        s.applyRemoteLibrary([older], now: t(60))
+        XCTAssertEqual(s.collections.first?.name, "Local")
+        let newer = RemoteLibraryItem(kind: .collection, key: id, data: .collection(name: "Remota", books: []), editedAt: t(70))
+        s.applyRemoteLibrary([newer], now: t(80))
+        XCTAssertEqual(s.collections.first?.name, "Remota")
+    }
+
+    func testDeletionPropagatesBothWaysAndDoesNotResurrect() {
+        var s = state()
+        let id = s.addCollection(name: "Saga", at: t(1))!
+        s.libraryPushed(kind: .collection, key: id, editedAt: t(1))
+        s.deleteCollection(id: id, at: t(30))
+        XCTAssertEqual(s.pendingLibrary().first?.data, .deleted)
+        let stale = RemoteLibraryItem(kind: .collection, key: id, data: .collection(name: "Saga", books: []), editedAt: t(20))
+        s.applyRemoteLibrary([stale], now: t(31))
+        XCTAssertTrue(s.collections.isEmpty)
+        s.libraryPushed(kind: .collection, key: id, editedAt: t(30))
+        XCTAssertTrue(s.pendingLibrary().isEmpty)
+
+        var other = state()
+        let key = other.addCollection(name: "Saga", at: t(1))!
+        other.libraryPushed(kind: .collection, key: key, editedAt: t(1))
+        other.applyRemoteLibrary([RemoteLibraryItem(kind: .collection, key: key, data: .deleted, editedAt: t(40))], now: t(41))
+        XCTAssertTrue(other.collections.isEmpty)
+    }
+
+    func testBookRenameArrivesBeforeTheFileAndSurvivesFirstScan() {
+        var s = LibraryState()
+        let item = RemoteLibraryItem(kind: .book, key: "z", data: .book(title: "Mi título", author: "Yo"), editedAt: t(5))
+        s.applyRemoteLibrary([item], now: t(6))
+        XCTAssertTrue(s.books.isEmpty)
+        s.upsert(Book(id: "z", fileName: "z.epub", title: "original", author: "Otro"))
+        XCTAssertEqual(s.book(id: "z")?.title, "Mi título")
+        XCTAssertEqual(s.book(id: "z")?.detailsDirty, false)
+        s.upsert(Book(id: "z", fileName: "z.epub", title: "original", author: "Otro"))
+        XCTAssertEqual(s.book(id: "z")?.title, "Mi título")
+    }
+
+    func testLegacyLocalDataGetsStampedAndPushedOnFirstSync() {
+        var s = state()
+        s.collections = [BookCollection(id: "old", name: "Antigua", bookIDs: ["a"])]
+        s.books[0].title = "Renombrado"
+        s.books[0].detailsEdited = true
+        XCTAssertTrue(s.pendingLibrary().isEmpty)
+        s.applyRemoteLibrary([], now: t(100))
+        XCTAssertEqual(s.pendingLibrary().count, 2)
+        XCTAssertEqual(s.collections[0].editedAt, t(100))
+    }
+
+    func testBookRenameConflictFollowsLatestEdit() {
+        var s = state()
+        s.rename(book: "a", title: "Local", author: "X", at: t(50))
+        s.applyRemoteLibrary([RemoteLibraryItem(kind: .book, key: "a", data: .book(title: "Antiguo", author: "X"), editedAt: t(40))], now: t(60))
+        XCTAssertEqual(s.book(id: "a")?.title, "Local")
+        s.applyRemoteLibrary([RemoteLibraryItem(kind: .book, key: "a", data: .book(title: "Nuevo", author: "Z"), editedAt: t(70))], now: t(80))
+        XCTAssertEqual(s.book(id: "a")?.title, "Nuevo")
+        XCTAssertEqual(s.book(id: "a")?.author, "Z")
+    }
+}

@@ -193,6 +193,19 @@ final class ReadsLibrary: ObservableObject {
         persist()
     }
 
+    func applyRemoteLibrary(_ items: [RemoteLibraryItem]) {
+        if state.applyRemoteLibrary(items) { persist() }
+    }
+
+    func pendingLibrary() -> [LibraryChange] {
+        state.pendingLibrary()
+    }
+
+    func libraryPushed(_ change: LibraryChange) {
+        state.libraryPushed(kind: change.kind, key: change.key, editedAt: change.editedAt)
+        persist()
+    }
+
     func setPageCount(_ id: String, _ count: Int) {
         state.setPageCount(id: id, count)
         persist()
@@ -222,42 +235,50 @@ final class ReadsLibrary: ObservableObject {
     func addCollection(_ name: String) -> String? {
         let id = state.addCollection(name: name)
         persist()
+        onMetaChanged?()
         return id
     }
 
     func rename(_ bookID: String, title: String, author: String) {
         state.rename(book: bookID, title: title, author: author)
         persist()
+        onMetaChanged?()
     }
 
     func add(_ bookID: String, to collectionID: String) {
         state.add(book: bookID, to: collectionID)
         persist()
+        onMetaChanged?()
     }
 
     func remove(_ bookID: String, from collectionID: String) {
         state.remove(book: bookID, from: collectionID)
         persist()
+        onMetaChanged?()
     }
 
     func moveBooks(in collectionID: String, fromOffsets offsets: [Int], toOffset destination: Int) {
         state.moveBooks(in: collectionID, fromOffsets: offsets, toOffset: destination)
         persist()
+        onMetaChanged?()
     }
 
     func renameCollection(_ id: String, to name: String) {
         state.renameCollection(id: id, to: name)
         persist()
+        onMetaChanged?()
     }
 
     func deleteCollection(_ id: String) {
         state.deleteCollection(id: id)
         persist()
+        onMetaChanged?()
     }
 
     func toggle(_ bookID: String, in collectionID: String) {
         state.toggle(book: bookID, in: collectionID)
         persist()
+        onMetaChanged?()
     }
 
     private func register(_ file: URL) async {

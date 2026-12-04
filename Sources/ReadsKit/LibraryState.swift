@@ -33,6 +33,8 @@ public enum LibrarySort: String, Codable, Sendable, CaseIterable {
 public struct LibraryState: Codable, Equatable, Sendable {
     public var books: [Book]
     public var collections: [BookCollection]
+    public var tombstones: [CollectionTombstone]?
+    public var pendingDetails: [String: RemoteBookDetails]?
 
     public init(books: [Book] = [], collections: [BookCollection] = []) {
         self.books = books
@@ -95,10 +97,21 @@ public struct LibraryState: Codable, Equatable, Sendable {
                 merged.title = books[index].title
                 merged.author = books[index].author
                 merged.detailsEdited = true
+                merged.detailsEditedAt = books[index].detailsEditedAt
+                merged.detailsDirty = books[index].detailsDirty
             }
             books[index] = merged
         } else {
-            books.append(book)
+            var added = book
+            if let pending = pendingDetails?[book.id] {
+                added.title = pending.title
+                added.author = pending.author
+                added.detailsEdited = true
+                added.detailsEditedAt = pending.editedAt
+                added.detailsDirty = false
+                pendingDetails?[book.id] = nil
+            }
+            books.append(added)
         }
     }
 
@@ -201,57 +214,77 @@ public struct LibraryState: Codable, Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func addCollection(name: String) -> String? {
+    public mutating func addCollection(name: String, at date: Date = Date()) -> String? {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
         if let existing = collections.first(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) {
             return existing.id
         }
-        let collection = BookCollection(name: clean)
+        let collection = BookCollection(name: clean, editedAt: Self.wholeSecond(date), dirty: true)
         collections.append(collection)
         return collection.id
     }
 
-    public mutating func renameCollection(id: String, to name: String) {
+    public mutating func renameCollection(id: String, to name: String, at date: Date = Date()) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, let index = collections.firstIndex(where: { $0.id == id }) else { return }
         collections[index].name = clean
+        stamp(index, date)
     }
 
-    public mutating func deleteCollection(id: String) {
+    public mutating func deleteCollection(id: String, at date: Date = Date()) {
+        guard collections.contains(where: { $0.id == id }) else { return }
         collections.removeAll { $0.id == id }
+        var marks = tombstones ?? []
+        marks.removeAll { $0.id == id }
+        marks.append(CollectionTombstone(id: id, editedAt: Self.wholeSecond(date), dirty: true))
+        tombstones = marks
     }
 
-    public mutating func toggle(book bookID: String, in collectionID: String) {
+    mutating func stamp(_ index: Int, _ date: Date) {
+        collections[index].editedAt = Self.wholeSecond(date)
+        collections[index].dirty = true
+    }
+
+    static func wholeSecond(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+    }
+
+    public mutating func toggle(book bookID: String, in collectionID: String, at date: Date = Date()) {
         guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
         if let position = collections[index].bookIDs.firstIndex(of: bookID) {
             collections[index].bookIDs.remove(at: position)
         } else {
             collections[index].bookIDs.append(bookID)
         }
+        stamp(index, date)
     }
 
-    public mutating func rename(book id: String, title: String, author: String) {
+    public mutating func rename(book id: String, title: String, author: String, at date: Date = Date()) {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty, let index = books.firstIndex(where: { $0.id == id }) else { return }
         books[index].title = cleanTitle
         books[index].author = author.trimmingCharacters(in: .whitespacesAndNewlines)
         books[index].detailsEdited = true
+        books[index].detailsEditedAt = Self.wholeSecond(date)
+        books[index].detailsDirty = true
     }
 
-    public mutating func add(book bookID: String, to collectionID: String) {
+    public mutating func add(book bookID: String, to collectionID: String, at date: Date = Date()) {
         guard let index = collections.firstIndex(where: { $0.id == collectionID }),
               !collections[index].bookIDs.contains(bookID) else { return }
         collections[index].bookIDs.append(bookID)
+        stamp(index, date)
     }
 
-    public mutating func remove(book bookID: String, from collectionID: String) {
+    public mutating func remove(book bookID: String, from collectionID: String, at date: Date = Date()) {
         guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
         collections[index].bookIDs.removeAll { $0 == bookID }
+        stamp(index, date)
     }
 
     /// Mueve los libros en las posiciones `offsets` para que queden antes de la posición `destination` (como `onMove` de SwiftUI).
-    public mutating func moveBooks(in collectionID: String, fromOffsets offsets: [Int], toOffset destination: Int) {
+    public mutating func moveBooks(in collectionID: String, fromOffsets offsets: [Int], toOffset destination: Int, at date: Date = Date()) {
         guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
         var ids = collections[index].bookIDs
         let valid = Set(offsets.filter { ids.indices.contains($0) })
@@ -260,6 +293,7 @@ public struct LibraryState: Codable, Equatable, Sendable {
         ids = ids.enumerated().filter { !valid.contains($0.offset) }.map(\.element)
         ids.insert(contentsOf: moving, at: min(max(destination - before, 0), ids.count))
         collections[index].bookIDs = ids
+        stamp(index, date)
     }
 
     public var currentlyReading: Book? {
