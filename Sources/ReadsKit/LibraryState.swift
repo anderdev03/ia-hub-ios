@@ -14,6 +14,7 @@ public enum LibrarySort: String, Codable, Sendable, CaseIterable {
     case progress
     case rating
     case finished
+    case manual
 
     public var label: String {
         switch self {
@@ -24,6 +25,7 @@ public enum LibrarySort: String, Codable, Sendable, CaseIterable {
         case .progress: return "Progreso"
         case .rating: return "Valoración"
         case .finished: return "Fecha de fin"
+        case .manual: return "Mi orden"
         }
     }
 }
@@ -67,7 +69,13 @@ public struct LibraryState: Codable, Equatable, Sendable {
                     || $0.author.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
         }
-        let sorted = result.sorted { LibraryState.ordered($0, $1, by: sort) }
+        let sorted: [Book]
+        if sort == .manual, case .collection(let id) = filter, let order = collection(id: id)?.bookIDs {
+            let position = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            sorted = result.sorted { (position[$0.id] ?? .max) < (position[$1.id] ?? .max) }
+        } else {
+            sorted = result.sorted { LibraryState.ordered($0, $1, by: sort == .manual ? .title : sort) }
+        }
         return reversed ? Array(sorted.reversed()) : sorted
     }
 
@@ -83,6 +91,11 @@ public struct LibraryState: Codable, Equatable, Sendable {
             merged.progress = books[index].progress
             merged.locator = books[index].locator
             merged.markedFinished = books[index].markedFinished
+            if books[index].detailsEdited == true {
+                merged.title = books[index].title
+                merged.author = books[index].author
+                merged.detailsEdited = true
+            }
             books[index] = merged
         } else {
             books.append(book)
@@ -218,6 +231,37 @@ public struct LibraryState: Codable, Equatable, Sendable {
         }
     }
 
+    public mutating func rename(book id: String, title: String, author: String) {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty, let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].title = cleanTitle
+        books[index].author = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        books[index].detailsEdited = true
+    }
+
+    public mutating func add(book bookID: String, to collectionID: String) {
+        guard let index = collections.firstIndex(where: { $0.id == collectionID }),
+              !collections[index].bookIDs.contains(bookID) else { return }
+        collections[index].bookIDs.append(bookID)
+    }
+
+    public mutating func remove(book bookID: String, from collectionID: String) {
+        guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
+        collections[index].bookIDs.removeAll { $0 == bookID }
+    }
+
+    /// Mueve los libros en las posiciones `offsets` para que queden antes de la posición `destination` (como `onMove` de SwiftUI).
+    public mutating func moveBooks(in collectionID: String, fromOffsets offsets: [Int], toOffset destination: Int) {
+        guard let index = collections.firstIndex(where: { $0.id == collectionID }) else { return }
+        var ids = collections[index].bookIDs
+        let valid = Set(offsets.filter { ids.indices.contains($0) })
+        let moving = ids.enumerated().filter { valid.contains($0.offset) }.map(\.element)
+        let before = valid.filter { $0 < destination }.count
+        ids = ids.enumerated().filter { !valid.contains($0.offset) }.map(\.element)
+        ids.insert(contentsOf: moving, at: min(max(destination - before, 0), ids.count))
+        collections[index].bookIDs = ids
+    }
+
     public var currentlyReading: Book? {
         books
             .filter { $0.status == .reading }
@@ -256,7 +300,7 @@ public struct LibraryState: Codable, Equatable, Sendable {
             return left == right ? titleBefore(a, b) : left > right
         case .added:
             return a.addedAt == b.addedAt ? titleBefore(a, b) : a.addedAt > b.addedAt
-        case .title:
+        case .title, .manual:
             return titleBefore(a, b)
         case .author:
             let order = a.author.compare(b.author, options: [.caseInsensitive, .diacriticInsensitive, .numeric])

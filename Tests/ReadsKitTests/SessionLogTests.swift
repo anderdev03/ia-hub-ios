@@ -108,3 +108,46 @@ final class LibraryGroupingTests: XCTestCase {
         XCTAssertEqual(s.sections(of: [], group: .author), [])
     }
 }
+
+final class CollectionEditingTests: XCTestCase {
+    private func state() -> LibraryState {
+        var s = LibraryState()
+        s.books = ["a", "b", "c", "d"].map { Book(id: $0, fileName: "\($0).epub", title: "T\($0)", author: "X") }
+        s.collections = [BookCollection(id: "k", name: "Saga", bookIDs: ["a", "b", "c", "d"])]
+        return s
+    }
+
+    func testMoveDownAndUp() {
+        var s = state()
+        s.moveBooks(in: "k", fromOffsets: [0], toOffset: 3)
+        XCTAssertEqual(s.collections[0].bookIDs, ["b", "c", "a", "d"])
+        s.moveBooks(in: "k", fromOffsets: [3], toOffset: 0)
+        XCTAssertEqual(s.collections[0].bookIDs, ["d", "b", "c", "a"])
+    }
+
+    func testManualSortFollowsCollectionOrder() {
+        var s = state()
+        s.moveBooks(in: "k", fromOffsets: [3], toOffset: 0)
+        XCTAssertEqual(s.list(filter: .collection("k"), sort: .manual).map(\.id), ["d", "a", "b", "c"])
+        let sections = s.sections(of: s.list(filter: .all, sort: .title), group: .collection, manualOrder: true)
+        XCTAssertEqual(sections[0].books.map(\.id), ["d", "a", "b", "c"])
+    }
+
+    func testAddRemoveAndNoDuplicates() {
+        var s = state()
+        s.remove(book: "b", from: "k")
+        s.add(book: "b", to: "k")
+        s.add(book: "b", to: "k")
+        XCTAssertEqual(s.collections[0].bookIDs, ["a", "c", "d", "b"])
+    }
+
+    func testRenameSurvivesRescan() {
+        var s = state()
+        s.rename(book: "a", title: "  Amanecer rojo ", author: "Pierce Brown")
+        s.upsert(Book(id: "a", fileName: "a.epub", title: "red rising", author: "Brown, Pierce"))
+        XCTAssertEqual(s.book(id: "a")?.title, "Amanecer rojo")
+        XCTAssertEqual(s.book(id: "a")?.author, "Pierce Brown")
+        s.rename(book: "a", title: "   ", author: "Z")
+        XCTAssertEqual(s.book(id: "a")?.title, "Amanecer rojo")
+    }
+}

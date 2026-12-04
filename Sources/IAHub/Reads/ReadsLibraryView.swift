@@ -22,6 +22,10 @@ struct ReadsLibraryView: View {
     @State private var renaming: BookCollection?
     @State private var renameText = ""
     @State private var toDelete: Book?
+    @State private var editing: Book?
+    @State private var editTitle = ""
+    @State private var editAuthor = ""
+    @State private var managing: BookCollection?
     @State private var showMissingInfo = false
 
     private let columns = [GridItem(.adaptive(minimum: 108, maximum: 168), spacing: 16, alignment: .top)]
@@ -71,6 +75,20 @@ struct ReadsLibraryView: View {
                 renaming = nil
             }
             Button("Cancelar", role: .cancel) { renaming = nil }
+        }
+        .alert("Renombrar libro", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            TextField("Título", text: $editTitle)
+            TextField("Autor", text: $editAuthor)
+            Button("Guardar") {
+                if let editing { library.rename(editing.id, title: editTitle, author: editAuthor) }
+                editing = nil
+            }
+            Button("Cancelar", role: .cancel) { editing = nil }
+        } message: {
+            Text("Solo cambia cómo se ve en la app. El archivo y la sincronización con el Kindle no se tocan.")
+        }
+        .sheet(item: $managing) { collection in
+            ReadsCollectionSheet(library: library, collectionID: collection.id)
         }
         .alert("¿Borrar el libro?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
             Button("Borrar", role: .destructive) {
@@ -132,6 +150,7 @@ struct ReadsLibraryView: View {
                             renameText = collection.name
                             renaming = collection
                         }
+                        action("Libros, orden y quitar", "list.bullet") { managing = collection }
                         action("Borrar colección", "trash", role: .destructive) {
                             if filter == .collection(collection.id) { filter = .all }
                             library.deleteCollection(collection.id)
@@ -199,7 +218,7 @@ struct ReadsLibraryView: View {
         if books.isEmpty {
             emptyState
         } else {
-            let sections = library.state.sections(of: books, group: group)
+            let sections = library.state.sections(of: books, group: group, manualOrder: sort == .manual)
             VStack(alignment: .leading, spacing: 26) {
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 14) {
@@ -379,6 +398,11 @@ struct ReadsLibraryView: View {
             } label: {
                 Label("Colecciones", systemImage: "folder")
             }
+        }
+        action("Renombrar", "pencil") {
+            editTitle = book.title
+            editAuthor = book.author
+            editing = book
         }
         if book.status == .finished {
             action("Marcar como no leído", "arrow.uturn.backward") {

@@ -32,14 +32,14 @@ public struct LibrarySection: Equatable, Sendable, Identifiable {
 
 public extension LibraryState {
     /// Parte una lista ya filtrada y ordenada en secciones, conservando el orden de los libros dentro de cada una.
-    func sections(of books: [Book], group: LibraryGroup, calendar: Calendar = .current) -> [LibrarySection] {
+    func sections(of books: [Book], group: LibraryGroup, manualOrder: Bool = false, calendar: Calendar = .current) -> [LibrarySection] {
         switch group {
         case .none:
             return books.isEmpty ? [] : [LibrarySection(id: "all", title: "", books: books)]
         case .author:
             return authorSections(books)
         case .collection:
-            return collectionSections(books)
+            return collectionSections(books, manualOrder: manualOrder)
         case .status:
             return statusSections(books)
         case .year:
@@ -67,12 +67,16 @@ public extension LibraryState {
         return sorted.map { LibrarySection(id: "author-\($0)", title: titles[$0] ?? "", books: bucket[$0] ?? []) }
     }
 
-    private func collectionSections(_ books: [Book]) -> [LibrarySection] {
+    private func collectionSections(_ books: [Book], manualOrder: Bool) -> [LibrarySection] {
         var sections = [LibrarySection]()
         var placed = Set<String>()
         for collection in collections {
             let ids = Set(collection.bookIDs)
-            let members = books.filter { ids.contains($0.id) }
+            var members = books.filter { ids.contains($0.id) }
+            if manualOrder {
+                let position = Dictionary(collection.bookIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+                members.sort { (position[$0.id] ?? .max) < (position[$1.id] ?? .max) }
+            }
             guard !members.isEmpty else { continue }
             placed.formUnion(members.map(\.id))
             sections.append(LibrarySection(id: "collection-\(collection.id)", title: collection.name, books: members))

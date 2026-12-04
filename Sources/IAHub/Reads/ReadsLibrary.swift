@@ -225,6 +225,26 @@ final class ReadsLibrary: ObservableObject {
         return id
     }
 
+    func rename(_ bookID: String, title: String, author: String) {
+        state.rename(book: bookID, title: title, author: author)
+        persist()
+    }
+
+    func add(_ bookID: String, to collectionID: String) {
+        state.add(book: bookID, to: collectionID)
+        persist()
+    }
+
+    func remove(_ bookID: String, from collectionID: String) {
+        state.remove(book: bookID, from: collectionID)
+        persist()
+    }
+
+    func moveBooks(in collectionID: String, fromOffsets offsets: [Int], toOffset destination: Int) {
+        state.moveBooks(in: collectionID, fromOffsets: offsets, toOffset: destination)
+        persist()
+    }
+
     func renameCollection(_ id: String, to name: String) {
         state.renameCollection(id: id, to: name)
         persist()

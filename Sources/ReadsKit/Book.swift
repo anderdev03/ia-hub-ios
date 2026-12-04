@@ -23,6 +23,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var metaEditedAt: Date?
     public var metaDirty: [String]?
     public var metaSyncedAt: Date?
+    /// Título y autor puestos a mano: el escaneo del EPUB no los pisa.
+    public var detailsEdited: Bool?
 
     public init(
         id: String,
@@ -40,7 +42,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         pageCount: Int? = nil,
         metaEditedAt: Date? = nil,
         metaDirty: [String]? = nil,
-        metaSyncedAt: Date? = nil
+        metaSyncedAt: Date? = nil,
+        detailsEdited: Bool? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -58,6 +61,7 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.metaEditedAt = metaEditedAt
         self.metaDirty = metaDirty
         self.metaSyncedAt = metaSyncedAt
+        self.detailsEdited = detailsEdited
     }
 
     public static let finishedThreshold = 0.99
