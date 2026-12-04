@@ -306,6 +306,20 @@ final class KOSyncTests: XCTestCase {
         XCTAssertTrue(BookMatcher.candidates(title: "Otro libro", author: "", fileName: "otro.epub", in: docs).isEmpty)
     }
 
+    func testUnmatchedDocumentsAreTheOnesWithoutLocalCopy() {
+        let docs = [
+            RemoteDocument(document: "d1", title: "El héroe de las eras", author: "Brandon Sanderson", filename: nil, percentage: 0.4, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d2", title: "Dune", author: "Frank Herbert", filename: nil, percentage: 0.1, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d3", title: "Dune", author: "Frank Herbert", filename: nil, percentage: 0.2, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d4", title: nil, author: nil, filename: nil, percentage: 0.2, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d5", title: nil, author: nil, filename: "Foundryside.epub", percentage: 0.3, device: "Kindle", timestamp: nil),
+            RemoteDocument(document: "d6", title: "Emilia", author: "X", filename: nil, percentage: 0.3, device: "Kindle", timestamp: nil),
+        ]
+        let local = [Book(id: "b1", fileName: "heroe.epub", title: "PRUEBA - El Héroe de las Eras", author: "Brandon Sanderson", addedAt: Date())]
+        let missing = BookMatcher.unmatched(documents: docs, books: local, knownIDs: ["d6"])
+        XCTAssertEqual(missing.map(\.document), ["d2", "d5"])
+    }
+
     func testSHA256Vectors() {
         XCTAssertEqual(SHA256.hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         XCTAssertEqual(SHA256.hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

@@ -20,6 +20,7 @@ struct ReadsLibraryView: View {
     @State private var renaming: BookCollection?
     @State private var renameText = ""
     @State private var toDelete: Book?
+    @State private var showMissingInfo = false
 
     private let columns = [GridItem(.adaptive(minimum: 108, maximum: 168), spacing: 16, alignment: .top)]
 
@@ -35,6 +36,7 @@ struct ReadsLibraryView: View {
                     chips
                     sortBar
                     content
+                    remoteSection
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 40)
@@ -76,6 +78,11 @@ struct ReadsLibraryView: View {
             Button("Cancelar", role: .cancel) { toDelete = nil }
         } message: {
             Text("Se elimina el archivo de la carpeta Reads. El progreso en el servidor no se toca.")
+        }
+        .alert("Libro sin copia aquí", isPresented: $showMissingInfo) {
+            Button("Vale", role: .cancel) {}
+        } message: {
+            Text("Este libro está en el servidor porque lo has leído en otro dispositivo. Para tenerlo aquí, impórtalo con el botón + o cópialo a la carpeta Reads desde Archivos.")
         }
         .alert("Reads", isPresented: Binding(get: { library.notice != nil }, set: { if !$0 { library.notice = nil } })) {
             Button("Vale", role: .cancel) {}
@@ -182,6 +189,75 @@ struct ReadsLibraryView: View {
                 ForEach(books) { book in cell(book) }
             }
         }
+    }
+
+    private var remoteVisible: [RemoteDocument] {
+        guard filter == .all else { return [] }
+        let wanted = BookMatcher.normalize(query)
+        guard !wanted.isEmpty else { return library.remoteOnly }
+        return library.remoteOnly.filter {
+            BookMatcher.normalize($0.title ?? $0.filename).contains(wanted) || BookMatcher.normalize($0.author).contains(wanted)
+        }
+    }
+
+    @ViewBuilder
+    private var remoteSection: some View {
+        let items = remoteVisible
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "icloud.and.arrow.down")
+                        .hubFont(\.subhead, weight: .light)
+                    Text("Sin copia en este dispositivo")
+                        .hubFont(\.subhead, weight: .semibold)
+                    Spacer()
+                    Text("\(items.count)")
+                        .hubFont(\.subhead, weight: .semibold, digits: true)
+                        .foregroundStyle(Palette.textTertiary)
+                }
+                .foregroundStyle(Palette.textSecondary)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
+                    ForEach(items, id: \.document) { item in remoteCell(item) }
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private func remoteCell(_ item: RemoteDocument) -> some View {
+        let title = item.title ?? ((item.filename ?? "Libro") as NSString).deletingPathExtension
+        return Button {
+            Haptics.selection()
+            showMissingInfo = true
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Palette.textTertiary.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                    .overlay {
+                        Image(systemName: "book.closed")
+                            .hubFont(\.title3, weight: .light)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                Text(title)
+                    .hubFont(\.footnote, weight: .semibold)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Palette.textSecondary)
+                if let author = item.author, !author.isEmpty {
+                    Text(author)
+                        .hubFont(\.caption2)
+                        .lineLimit(1)
+                        .foregroundStyle(Palette.textTertiary)
+                }
+                if item.percentage > 0 {
+                    Text(PercentFormat.text(item.percentage) + " en \(item.device)")
+                        .hubFont(\.caption2, digits: true)
+                        .foregroundStyle(Palette.textTertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyState: some View {

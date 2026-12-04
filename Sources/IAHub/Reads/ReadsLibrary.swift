@@ -42,6 +42,7 @@ enum ReadsPaths {
 final class ReadsLibrary: ObservableObject {
     @Published private(set) var state: LibraryState
     @Published private(set) var available: Set<String> = []
+    @Published private(set) var remoteOnly: [RemoteDocument] = []
     @Published private(set) var scanning = false
     @Published var notice: String?
 
@@ -89,6 +90,9 @@ final class ReadsLibrary: ObservableObject {
             if state.adoptRemoteProgress(id: book.id, progress: remote.percentage, remoteDate: remote.timestamp) { changed = true }
         }
         if changed { persist() }
+        let known = Set(state.books.compactMap { sync.documentID(for: $0, file: fileURL(for: $0)) })
+        remoteOnly = BookMatcher.unmatched(documents: documents, books: state.books.filter { available.contains($0.id) }, knownIDs: known)
+            .sorted { BookMatcher.normalize($0.title ?? $0.filename) < BookMatcher.normalize($1.title ?? $1.filename) }
     }
 
     func importFiles(_ urls: [URL]) async {

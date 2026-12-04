@@ -101,6 +101,28 @@ public enum BookMatcher {
     }
 }
 
+extension BookMatcher {
+    public static func unmatched(documents: [RemoteDocument], books: [Book], knownIDs: Set<String>) -> [RemoteDocument] {
+        var matched = knownIDs
+        for book in books {
+            if let best = candidates(title: book.title, author: book.author, fileName: book.fileName, in: documents).first {
+                matched.insert(best.document)
+            }
+        }
+        var seen = Set<String>()
+        var result = [RemoteDocument]()
+        for document in documents where !matched.contains(document.document) {
+            let name = normalize(document.title).isEmpty
+                ? normalize((document.filename.map { ($0 as NSString).deletingPathExtension }) ?? "")
+                : normalize(document.title)
+            guard !name.isEmpty else { continue }
+            let key = name + "|" + normalize(document.author)
+            if seen.insert(key).inserted { result.append(document) }
+        }
+        return result
+    }
+}
+
 public enum KOSyncError: Error, Equatable, Sendable {
     case invalidServer
     case unauthorized
