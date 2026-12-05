@@ -258,8 +258,8 @@ final class ReadsLibrary: ObservableObject {
     }
 
     @discardableResult
-    func addCollection(_ name: String) -> String? {
-        let id = state.addCollection(name: name)
+    func addCollection(_ name: String, kind: BookKind? = nil) -> String? {
+        let id = state.addCollection(name: name, kind: kind)
         persist()
         onMetaChanged?()
         return id

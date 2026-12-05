@@ -49,6 +49,15 @@ public struct LibraryState: Codable, Equatable, Sendable {
         books.first { $0.fileName == fileName }
     }
 
+    /// Colecciones que se muestran en un tipo: las que tienen algún libro de ese tipo; las vacías, según donde se crearon.
+    public func collections(for kind: BookKind) -> [BookCollection] {
+        collections.filter { collection in
+            let members = collection.bookIDs.compactMap { id in books.first { $0.id == id } }
+            if members.isEmpty { return collection.kind == nil || collection.kind == kind }
+            return members.contains { $0.resolvedKind == kind }
+        }
+    }
+
     public func collection(id: String) -> BookCollection? {
         collections.first { $0.id == id }
     }
@@ -217,13 +226,13 @@ public struct LibraryState: Codable, Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func addCollection(name: String, at date: Date = Date()) -> String? {
+    public mutating func addCollection(name: String, kind: BookKind? = nil, at date: Date = Date()) -> String? {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
         if let existing = collections.first(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) {
             return existing.id
         }
-        let collection = BookCollection(name: clean, editedAt: Self.wholeSecond(date), dirty: true)
+        let collection = BookCollection(name: clean, editedAt: Self.wholeSecond(date), dirty: true, kind: kind)
         collections.append(collection)
         return collection.id
     }

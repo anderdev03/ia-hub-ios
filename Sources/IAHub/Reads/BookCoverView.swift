@@ -15,7 +15,9 @@ struct BookCoverView: View {
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
+        Color.clear
+        .aspectRatio(2.0 / 3.0, contentMode: .fit)
+        .overlay {
             if let image {
                 Image(uiImage: image)
                     .resizable()
@@ -25,7 +27,6 @@ struct BookCoverView: View {
                 placeholder
             }
         }
-        .aspectRatio(2.0 / 3.0, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)

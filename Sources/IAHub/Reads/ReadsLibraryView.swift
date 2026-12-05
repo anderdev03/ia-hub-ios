@@ -65,7 +65,7 @@ struct ReadsLibraryView: View {
         .alert("Nueva colección", isPresented: $newCollection) {
             TextField("Nombre", text: $collectionName)
             Button("Crear") {
-                if let id = library.addCollection(collectionName) { filter = .collection(id) }
+                if let id = library.addCollection(collectionName, kind: kind) { filter = .collection(id) }
                 collectionName = ""
             }
             Button("Cancelar", role: .cancel) { collectionName = "" }
@@ -90,7 +90,7 @@ struct ReadsLibraryView: View {
             Text("Solo cambia cómo se ve en la app. El archivo y la sincronización con el Kindle no se tocan.")
         }
         .sheet(item: $managing) { collection in
-            ReadsCollectionSheet(library: library, collectionID: collection.id)
+            ReadsCollectionSheet(library: library, collectionID: collection.id, kind: kind)
         }
         .alert("¿Borrar el libro?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
             Button("Borrar", role: .destructive) {
@@ -160,7 +160,7 @@ struct ReadsLibraryView: View {
                 chip("Leyendo", .status(.reading))
                 chip("Sin empezar", .status(.unread))
                 chip("Terminados", .status(.finished))
-                ForEach(library.state.collections) { collection in
+                ForEach(library.state.collections(for: kind)) { collection in
                     SoftChip(
                         title: collection.name,
                         systemImage: "folder",
@@ -405,9 +405,10 @@ struct ReadsLibraryView: View {
 
     @ViewBuilder
     private func menu(for book: Book) -> some View {
-        if !library.state.collections.isEmpty {
+        let shelves = library.state.collections(for: book.resolvedKind)
+        if !shelves.isEmpty {
             Menu {
-                ForEach(library.state.collections) { collection in
+                ForEach(shelves) { collection in
                     Button {
                         library.toggle(book.id, in: collection.id)
                     } label: {

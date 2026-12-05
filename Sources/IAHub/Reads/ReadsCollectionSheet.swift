@@ -7,6 +7,7 @@ import ReadsKit
 struct ReadsCollectionSheet: View {
     @ObservedObject var library: ReadsLibrary
     let collectionID: String
+    let kind: BookKind
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
 
@@ -19,7 +20,7 @@ struct ReadsCollectionSheet: View {
     private var others: [Book] {
         let ids = Set(collection?.bookIDs ?? [])
         return library.state.books
-            .filter { !ids.contains($0.id) && library.available.contains($0.id) }
+            .filter { !ids.contains($0.id) && library.available.contains($0.id) && $0.resolvedKind == kind }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 

@@ -98,13 +98,15 @@ public struct BookCollection: Codable, Identifiable, Equatable, Sendable {
     public var bookIDs: [String]
     public var editedAt: Date?
     public var dirty: Bool?
+    public var kind: BookKind?
 
-    public init(id: String = UUID().uuidString, name: String, bookIDs: [String] = [], editedAt: Date? = nil, dirty: Bool? = nil) {
+    public init(id: String = UUID().uuidString, name: String, bookIDs: [String] = [], editedAt: Date? = nil, dirty: Bool? = nil, kind: BookKind? = nil) {
         self.id = id
         self.name = name
         self.bookIDs = bookIDs
         self.editedAt = editedAt
         self.dirty = dirty
+        self.kind = kind
     }
 }
 

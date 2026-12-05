@@ -398,3 +398,29 @@ final class FileMoveTests: XCTestCase {
         XCTAssertNil(s.book(fileName: "a.epub"))
     }
 }
+
+final class CollectionKindTests: XCTestCase {
+    func testCollectionsFollowTheirBooks() {
+        var s = LibraryState()
+        s.books = [
+            Book(id: "b", fileName: "b.epub", title: "B", author: ""),
+            Book(id: "c", fileName: "c.cbz", title: "C", author: ""),
+        ]
+        s.collections = [
+            BookCollection(id: "k1", name: "Libros", bookIDs: ["b"]),
+            BookCollection(id: "k2", name: "Cómics", bookIDs: ["c"]),
+            BookCollection(id: "k3", name: "Mixta", bookIDs: ["b", "c"]),
+            BookCollection(id: "k4", name: "Vacía cómics", bookIDs: [], kind: .comic),
+            BookCollection(id: "k5", name: "Vacía sin tipo", bookIDs: []),
+        ]
+        XCTAssertEqual(s.collections(for: .book).map(\.id), ["k1", "k3", "k5"])
+        XCTAssertEqual(s.collections(for: .comic).map(\.id), ["k2", "k3", "k4", "k5"])
+    }
+
+    func testNewCollectionRemembersWhereItWasCreated() {
+        var s = LibraryState()
+        let id = s.addCollection(name: "Sagas", kind: .comic)!
+        XCTAssertEqual(s.collections(for: .comic).map(\.id), [id])
+        XCTAssertTrue(s.collections(for: .book).isEmpty)
+    }
+}
