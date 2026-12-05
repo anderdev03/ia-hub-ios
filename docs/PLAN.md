@@ -184,7 +184,11 @@ Biblioteca EPUB local, lector propio y sync kosync con KOReader (sync.crosspoint
 - Hecho: fase 1 (biblioteca) y fase 2 (lector con ajustes). Pendiente: fase 3 (sync de lectura), fase 4 (sync de escritura), modal de estadísticas y ajustes de sync.
 - Sin compilar SwiftUI ni Readium en Linux: la validación real es build-ipa.
 
-### Pendiente más adelante: cómics y manga en Reads
+### Cómics y manga en Reads (en curso, rama `feat/reads-comics`)
+
+Decidido con Ander (2026-12-05): solo CBZ; lector página a página con modo manga (derecha a izquierda) y página doble en horizontal; sincronización por el hub (valoración, fechas, colecciones, nombres) como los EPUB, sin pasar por el Kindle. Biblioteca con selector Libros / Cómics (`Book.kind`, por defecto según la extensión). Lector propio sobre `Publication.readingOrder` de Readium (no `CBZNavigatorViewController`). Progreso por página con locator `page:N`. Fuera de esta primera versión: CBR y PDF, scroll vertical (webtoon), panel a panel, detección de páginas anchas.
+
+### Notas previas sobre cómics y manga en Reads
 
 Ander usa la app Panels para leer cómic y manga y quiere tenerlo dentro de Reads. Sin diseñar todavía; pendiente de ver la captura de Panels.
 

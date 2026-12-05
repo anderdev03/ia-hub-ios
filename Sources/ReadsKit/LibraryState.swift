@@ -53,8 +53,9 @@ public struct LibraryState: Codable, Equatable, Sendable {
         collections.first { $0.id == id }
     }
 
-    public func list(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false) -> [Book] {
+    public func list(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false, kind: BookKind? = nil) -> [Book] {
         var result = books
+        if let kind { result = result.filter { $0.resolvedKind == kind } }
         switch filter {
         case .all:
             break
@@ -81,8 +82,8 @@ public struct LibraryState: Codable, Equatable, Sendable {
         return reversed ? Array(sorted.reversed()) : sorted
     }
 
-    public func count(filter: LibraryFilter) -> Int {
-        list(filter: filter, sort: .title).count
+    public func count(filter: LibraryFilter, kind: BookKind? = nil) -> Int {
+        list(filter: filter, sort: .title, kind: kind).count
     }
 
     public mutating func upsert(_ book: Book) {
@@ -93,6 +94,8 @@ public struct LibraryState: Codable, Equatable, Sendable {
             merged.progress = books[index].progress
             merged.locator = books[index].locator
             merged.markedFinished = books[index].markedFinished
+            merged.comicRTL = books[index].comicRTL
+            merged.comicDouble = books[index].comicDouble
             if books[index].detailsEdited == true {
                 merged.title = books[index].title
                 merged.author = books[index].author

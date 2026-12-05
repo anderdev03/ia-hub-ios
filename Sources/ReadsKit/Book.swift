@@ -27,6 +27,9 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var detailsEdited: Bool?
     public var detailsEditedAt: Date?
     public var detailsDirty: Bool?
+    public var kind: BookKind?
+    public var comicRTL: Bool?
+    public var comicDouble: Bool?
 
     public init(
         id: String,
@@ -47,7 +50,10 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         metaSyncedAt: Date? = nil,
         detailsEdited: Bool? = nil,
         detailsEditedAt: Date? = nil,
-        detailsDirty: Bool? = nil
+        detailsDirty: Bool? = nil,
+        kind: BookKind? = nil,
+        comicRTL: Bool? = nil,
+        comicDouble: Bool? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -68,6 +74,9 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.detailsEdited = detailsEdited
         self.detailsEditedAt = detailsEditedAt
         self.detailsDirty = detailsDirty
+        self.kind = kind
+        self.comicRTL = comicRTL
+        self.comicDouble = comicDouble
     }
 
     public static let finishedThreshold = 0.99

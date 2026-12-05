@@ -8,6 +8,7 @@ struct BookMetadata {
     let title: String?
     let author: String
     let cover: UIImage?
+    let rtl: Bool
 }
 
 final class OpenedBook {
@@ -51,7 +52,7 @@ enum ReadiumEngine {
         if case .success(let value) = await publication.coverFitting(maxSize: CGSize(width: 480, height: 720)) {
             image = value
         }
-        return BookMetadata(title: publication.metadata.title, author: authors, cover: image)
+        return BookMetadata(title: publication.metadata.title, author: authors, cover: image, rtl: publication.metadata.readingProgression == .rtl)
     }
 }
 #endif

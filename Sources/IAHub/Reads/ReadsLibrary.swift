@@ -64,12 +64,19 @@ final class ReadsLibrary: ObservableObject {
         refreshAvailability()
     }
 
-    func books(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false) -> [Book] {
-        state.list(filter: filter, sort: sort, query: query, reversed: reversed).filter { available.contains($0.id) }
+    func books(filter: LibraryFilter, sort: LibrarySort, query: String = "", reversed: Bool = false, kind: BookKind? = nil) -> [Book] {
+        state.list(filter: filter, sort: sort, query: query, reversed: reversed, kind: kind).filter { available.contains($0.id) }
     }
 
-    func count(_ filter: LibraryFilter) -> Int {
-        books(filter: filter, sort: .title).count
+    func count(_ filter: LibraryFilter, kind: BookKind? = nil) -> Int {
+        books(filter: filter, sort: .title, kind: kind).count
+    }
+
+    func setComicOptions(_ id: String, rtl: Bool? = nil, double: Bool? = nil) {
+        guard let index = state.books.firstIndex(where: { $0.id == id }) else { return }
+        if let rtl { state.books[index].comicRTL = rtl }
+        if let double { state.books[index].comicDouble = double }
+        persist()
     }
 
     func fileURL(for book: Book) -> URL {
@@ -82,7 +89,7 @@ final class ReadsLibrary: ObservableObject {
         defer { scanning = false }
         ReadsPaths.ensureFolders()
         let files = (try? FileManager.default.contentsOfDirectory(at: ReadsPaths.booksFolder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension.lowercased() == "epub" {
+        for file in files where BookKind.allExtensions.contains(file.pathExtension.lowercased()) {
             if state.book(fileName: file.lastPathComponent) != nil { continue }
             await register(file)
         }
@@ -292,6 +299,9 @@ final class ReadsLibrary: ObservableObject {
             title: (title?.isEmpty == false ? title : nil) ?? fallback,
             author: meta?.author ?? ""
         )
+        var book = book
+        book.kind = BookKind.from(fileName: file.lastPathComponent)
+        if book.kind == .comic, meta?.rtl == true { book.comicRTL = true }
         if let data = meta?.cover?.jpegData(compressionQuality: 0.82) {
             try? data.write(to: ReadsPaths.cover(for: id), options: .atomic)
             coverCache.removeObject(forKey: id as NSString)

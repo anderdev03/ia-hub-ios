@@ -12,6 +12,7 @@ struct ReadsLibraryView: View {
     let onClose: (() -> Void)?
 
     @State private var filter: LibraryFilter = .all
+    @AppStorage("reads.library.kind") private var kindRaw = BookKind.book.rawValue
     @AppStorage("reads.library.sort") private var sortRaw = LibrarySort.recent.rawValue
     @AppStorage("reads.library.reversed") private var reversed = false
     @AppStorage("reads.library.group") private var groupRaw = LibraryGroup.none.rawValue
@@ -36,8 +37,9 @@ struct ReadsLibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ReadsPageHeader(title: "Biblioteca", onClose: onClose) {
-                        ReadsHeaderButton(symbol: "plus", label: "Importar EPUB") { showImporter = true }
+                        ReadsHeaderButton(symbol: "plus", label: "Importar EPUB o CBZ") { showImporter = true }
                     }
+                    kindSwitch
                     searchField
                     chips
                     sortBar
@@ -53,7 +55,7 @@ struct ReadsLibraryView: View {
         }
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [UTType(filenameExtension: "epub") ?? .data],
+            allowedContentTypes: [UTType(filenameExtension: "epub") ?? .data, UTType(filenameExtension: "cbz") ?? .data],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result {
@@ -111,6 +113,25 @@ struct ReadsLibraryView: View {
         }
     }
 
+    private var kind: BookKind { BookKind(rawValue: kindRaw) ?? .book }
+
+    private var kindSwitch: some View {
+        HStack(spacing: 8) {
+            ForEach(BookKind.allCases, id: \.self) { value in
+                SoftChip(
+                    title: "\(value.label) \(library.count(.all, kind: value))",
+                    systemImage: value == .book ? "book" : "square.grid.2x2",
+                    selected: kind == value
+                ) {
+                    Haptics.selection()
+                    kindRaw = value.rawValue
+                    filter = .all
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
@@ -163,7 +184,7 @@ struct ReadsLibraryView: View {
     }
 
     private func chip(_ title: String, _ value: LibraryFilter) -> some View {
-        SoftChip(title: "\(title) \(library.count(value))", selected: filter == value) { select(value) }
+        SoftChip(title: "\(title) \(library.count(value, kind: kind))", selected: filter == value) { select(value) }
     }
 
     private func select(_ value: LibraryFilter) {
@@ -204,7 +225,7 @@ struct ReadsLibraryView: View {
     }
 
     private var visible: [Book] {
-        library.books(filter: filter, sort: sort, query: query, reversed: reversed)
+        library.books(filter: filter, sort: sort, query: query, reversed: reversed, kind: kind)
     }
 
     private var countText: String {
@@ -248,7 +269,7 @@ struct ReadsLibraryView: View {
     }
 
     private var remoteVisible: [RemoteDocument] {
-        guard filter == .all else { return [] }
+        guard filter == .all, kind == .book else { return [] }
         let wanted = BookMatcher.normalize(query)
         guard !wanted.isEmpty else { return library.remoteOnly }
         return library.remoteOnly.filter {
@@ -318,10 +339,12 @@ struct ReadsLibraryView: View {
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if library.state.books.isEmpty {
-                EmptyNote(text: "No hay libros todavía. Importa un EPUB o copia los archivos a la carpeta Reads de esta app en Archivos.")
+            if library.count(.all, kind: kind) == 0 {
+                EmptyNote(text: kind == .comic
+                    ? "No hay cómics todavía. Importa un CBZ o copia los archivos a la carpeta Reads de esta app en Archivos."
+                    : "No hay libros todavía. Importa un EPUB o copia los archivos a la carpeta Reads de esta app en Archivos.")
                 Button { showImporter = true } label: {
-                    Text("Importar EPUB")
+                    Text(kind == .comic ? "Importar CBZ" : "Importar EPUB")
                         .hubFont(\.subhead, weight: .semibold)
                         .foregroundStyle(Palette.accent)
                         .padding(.horizontal, 16)

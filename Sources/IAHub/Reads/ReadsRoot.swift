@@ -92,9 +92,16 @@ struct ReadsRoot: View {
                 .hubFontScale(fontSize)
                 .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
             case .reader(let book):
-                ReaderScreen(book: book, library: library, prefs: prefs, sync: sync, bookmarks: bookmarks, highlights: highlights, sessions: sessions) {
-                    library.flush()
-                    route = .detail(book.id)
+                if book.isComic {
+                    ComicReaderScreen(book: book, library: library, sync: sync, sessions: sessions) {
+                        library.flush()
+                        route = .detail(book.id)
+                    }
+                } else {
+                    ReaderScreen(book: book, library: library, prefs: prefs, sync: sync, bookmarks: bookmarks, highlights: highlights, sessions: sessions) {
+                        library.flush()
+                        route = .detail(book.id)
+                    }
                 }
             }
         }

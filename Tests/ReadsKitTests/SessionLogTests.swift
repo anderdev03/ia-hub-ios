@@ -335,3 +335,53 @@ final class LibrarySyncTests: XCTestCase {
         XCTAssertEqual(s.book(id: "a")?.author, "Z")
     }
 }
+
+final class ComicTests: XCTestCase {
+    func testKindFromExtension() {
+        XCTAssertEqual(BookKind.from(fileName: "Akira 01.CBZ"), .comic)
+        XCTAssertEqual(BookKind.from(fileName: "x.epub"), .book)
+        XCTAssertTrue(Book(id: "a", fileName: "a.cbz", title: "A", author: "").isComic)
+        XCTAssertFalse(Book(id: "b", fileName: "b.epub", title: "B", author: "").isComic)
+        XCTAssertTrue(Book(id: "c", fileName: "c.epub", title: "C", author: "", kind: .comic).isComic)
+    }
+
+    func testListFiltersByKind() {
+        var s = LibraryState()
+        s.books = [Book(id: "a", fileName: "a.cbz", title: "A", author: ""), Book(id: "b", fileName: "b.epub", title: "B", author: "")]
+        XCTAssertEqual(s.list(filter: .all, sort: .title, kind: .comic).map(\.id), ["a"])
+        XCTAssertEqual(s.list(filter: .all, sort: .title, kind: .book).map(\.id), ["b"])
+        XCTAssertEqual(s.list(filter: .all, sort: .title).count, 2)
+        XCTAssertEqual(s.count(filter: .all, kind: .comic), 1)
+    }
+
+    func testSpreads() {
+        XCTAssertEqual(ComicLayout.spreads(pageCount: 0, double: true), [])
+        XCTAssertEqual(ComicLayout.spreads(pageCount: 3, double: false).map(\.pages), [[0], [1], [2]])
+        XCTAssertEqual(ComicLayout.spreads(pageCount: 6, double: true).map(\.pages), [[0], [1, 2], [3, 4], [5]])
+        XCTAssertEqual(ComicLayout.spreads(pageCount: 5, double: true).map(\.pages), [[0], [1, 2], [3, 4]])
+        let spreads = ComicLayout.spreads(pageCount: 6, double: true)
+        XCTAssertEqual(ComicLayout.spreadIndex(containing: 4, in: spreads), 2)
+        XCTAssertEqual(ComicLayout.spreadIndex(containing: 99, in: spreads), 0)
+    }
+
+    func testProgressAndLocator() {
+        XCTAssertEqual(ComicLayout.progress(page: 0, count: 10), 0)
+        XCTAssertEqual(ComicLayout.progress(page: 9, count: 10), 1)
+        XCTAssertEqual(ComicLayout.progress(page: 3, count: 1), 1)
+        XCTAssertEqual(ComicLayout.page(forProgress: 0.5, count: 11), 5)
+        XCTAssertEqual(ComicLayout.page(forProgress: 2, count: 11), 10)
+        XCTAssertEqual(ComicLayout.page(fromLocator: "page:7", count: 10), 7)
+        XCTAssertEqual(ComicLayout.page(fromLocator: "page:70", count: 10), 9)
+        XCTAssertNil(ComicLayout.page(fromLocator: "{json}", count: 10))
+        XCTAssertNil(ComicLayout.page(fromLocator: nil, count: 10))
+        XCTAssertEqual(ComicLayout.locator(page: 4), "page:4")
+    }
+
+    func testTapZonesFollowReadingDirection() {
+        XCTAssertEqual(ComicLayout.step(forTapAtFraction: 0.1, rtl: false), -1)
+        XCTAssertEqual(ComicLayout.step(forTapAtFraction: 0.9, rtl: false), 1)
+        XCTAssertEqual(ComicLayout.step(forTapAtFraction: 0.1, rtl: true), 1)
+        XCTAssertEqual(ComicLayout.step(forTapAtFraction: 0.9, rtl: true), -1)
+        XCTAssertNil(ComicLayout.step(forTapAtFraction: 0.5, rtl: true))
+    }
+}
