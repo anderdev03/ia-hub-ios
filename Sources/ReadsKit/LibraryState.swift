@@ -186,12 +186,6 @@ public struct LibraryState: Codable, Equatable, Sendable {
         }
     }
 
-    public mutating func setReview(id: String, _ text: String?) {
-        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
-        let clean = text?.trimmingCharacters(in: .whitespacesAndNewlines)
-        books[index].review = (clean?.isEmpty ?? true) ? nil : clean
-    }
-
     public mutating func setRating(id: String, _ rating: Int?, at date: Date = Date(), calendar: Calendar = .current) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         let value = rating.map { min(max($0, 0), 10) }

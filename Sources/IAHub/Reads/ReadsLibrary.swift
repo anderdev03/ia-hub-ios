@@ -186,11 +186,6 @@ final class ReadsLibrary: ObservableObject {
         onMetaChanged?()
     }
 
-    func setReview(_ id: String, _ text: String?) {
-        state.setReview(id: id, text)
-        persist()
-    }
-
     func setDates(_ id: String, started: Date?, finished: Date?) {
         state.setDates(id: id, started: started, finished: finished)
         persist()

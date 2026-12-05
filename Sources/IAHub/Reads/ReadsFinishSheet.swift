@@ -29,7 +29,6 @@ struct ReadsFinishSheet: View {
 
     @State private var cover: UIImage?
     @State private var finishedDate = Date()
-    @State private var review = ""
     @State private var appeared = false
     @State private var committed = false
     @State private var shareImage: UIImage?
@@ -45,7 +44,6 @@ struct ReadsFinishSheet: View {
                     summaryTiles(book)
                     ratingBlock(book)
                     dateRow
-                    reviewField
                     actions(book)
                 }
                 .padding(.horizontal, 20)
@@ -60,12 +58,10 @@ struct ReadsFinishSheet: View {
         .interactiveDismissDisabled(false)
         .task {
             cover = await library.cover(for: bookID)
-            review = book?.review ?? ""
             if let existing = book?.finishedAt { finishedDate = existing }
             Haptics.success()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) { appeared = true }
         }
-        .onDisappear { saveReview() }
         .sheet(isPresented: $sharing) {
             if let shareImage { ActivityView(items: [shareImage]) }
         }
@@ -190,24 +186,6 @@ struct ReadsFinishSheet: View {
         .softFill(radius: 14)
     }
 
-    private var reviewField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("RESEÑA CORTA")
-                .hubFont(\.caption2, weight: .semibold)
-                .tracking(1.2)
-                .foregroundStyle(Palette.textTertiary)
-            TextField("Una línea sobre lo que te ha parecido", text: $review, axis: .vertical)
-                .lineLimit(2...4)
-                .hubFont(\.subhead)
-                .padding(12)
-                .softFill(radius: 14)
-            Text("Se guarda en este dispositivo.")
-                .hubFont(\.caption2)
-                .foregroundStyle(Palette.textTertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private func actions(_ book: Book) -> some View {
         let next = library.state.nextBook(after: bookID, available: library.available)
         return VStack(spacing: 10) {
@@ -227,7 +205,6 @@ struct ReadsFinishSheet: View {
             }
             button("Compartir tarjeta", symbol: "square.and.arrow.up", prominent: false) { share(book) }
             Button("Seguir leyendo") {
-                saveReview()
                 onContinue()
             }
             .hubFont(\.subhead)
@@ -275,17 +252,11 @@ struct ReadsFinishSheet: View {
         .buttonStyle(.plain)
     }
 
-    private func saveReview() {
-        guard let book, (book.review ?? "") != review.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-        library.setReview(bookID, review)
-    }
-
     private func commit() {
         guard !committed, let book else { return }
         committed = true
         library.setFinished(bookID, true)
         library.setDates(bookID, started: book.startedAt ?? finishedDate, finished: finishedDate)
-        saveReview()
         library.flush()
         Task { await sync.pushStatus(book: book, file: library.fileURL(for: book), finished: true) }
     }
@@ -331,12 +302,6 @@ private struct ShareCard: View {
                             .font(.system(size: 26))
                     }
                 }
-            }
-            if let review = book.review, !review.isEmpty {
-                Text("“\(review)”")
-                    .font(.system(size: 16, design: .serif).italic())
-                    .multilineTextAlignment(.center)
-                    .opacity(0.85)
             }
             Text("I&A Reads")
                 .font(.system(size: 13, weight: .semibold))
