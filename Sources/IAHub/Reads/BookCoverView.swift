@@ -9,6 +9,30 @@ extension View {
     }
 }
 
+struct RemoteCoverView: View {
+    let document: String
+    @ObservedObject var library: ReadsLibrary
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .coverTone()
+                } else {
+                    Image(systemName: "book.closed")
+                        .font(.system(size: 14, weight: .light))
+                        .foregroundStyle(Palette.textTertiary)
+                }
+            }
+            .clipped()
+            .task(id: "\(document)-\(library.remoteCoverVersion)") { image = await library.remoteCover(for: document) }
+    }
+}
+
 struct BookCoverView: View {
     let book: Book
     @ObservedObject var library: ReadsLibrary

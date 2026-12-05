@@ -99,6 +99,18 @@ public actor GymClient: GymRepository {
         return try await send("PUT", "/reads/meta/\(document)", body: body)
     }
 
+    public func readsCovers() async throws -> ReadsCoverList {
+        try await get("/reads/covers")
+    }
+
+    public func readsCover(document: String) async throws -> ReadsCoverFile {
+        try await get("/reads/covers/\(document)")
+    }
+
+    public func putReadsCover(document: String, base64: String) async throws {
+        try await sendVoid("PUT", "/reads/covers/\(document)", body: ["data": base64])
+    }
+
     public func readsLibrary() async throws -> ReadsLibraryPage {
         try await get("/reads/library")
     }

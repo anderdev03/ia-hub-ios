@@ -24,3 +24,18 @@ public struct ReadsLibraryPut: Decodable, Equatable, Sendable {
     public let applied: Bool
     public let item: ReadsLibraryItem
 }
+
+public struct ReadsCoverEntry: Decodable, Equatable, Sendable {
+    public let document: String
+    public let updatedAt: String
+}
+
+public struct ReadsCoverList: Decodable, Equatable, Sendable {
+    public let items: [ReadsCoverEntry]
+}
+
+public struct ReadsCoverFile: Decodable, Equatable, Sendable {
+    public let document: String
+    public let data: String
+    public let updatedAt: String
+}

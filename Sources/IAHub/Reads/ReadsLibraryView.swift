@@ -308,14 +308,13 @@ struct ReadsLibraryView: View {
             showMissingInfo = true
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Palette.textTertiary.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                RemoteCoverView(document: item.document, library: library)
                     .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                    .overlay {
-                        Image(systemName: "book.closed")
-                            .hubFont(\.title3, weight: .light)
-                            .foregroundStyle(Palette.textTertiary)
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Palette.textTertiary.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                    )
                 Text(title)
                     .hubFont(\.footnote, weight: .semibold)
                     .lineLimit(2)

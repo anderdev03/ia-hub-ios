@@ -108,6 +108,26 @@ final class ReadsMetaSync: ObservableObject {
         return (page.items.count, sent)
     }
 
+    private func syncCovers(_ client: GymClient, _ library: ReadsLibrary) async {
+        guard let list = try? await client.readsCovers() else { return }
+        var onServer = Set(list.items.map { $0.document.lowercased() })
+        var uploaded = 0
+        for book in library.state.books where library.available.contains(book.id) && !onServer.contains(book.id) {
+            guard uploaded < 20, let data = library.coverThumbnail(for: book.id) else { continue }
+            if (try? await client.putReadsCover(document: book.id, base64: data.base64EncodedString())) != nil {
+                onServer.insert(book.id)
+                uploaded += 1
+            }
+        }
+        var downloaded = 0
+        for document in onServer.sorted() where downloaded < 30 {
+            if library.state.book(id: document) != nil || library.hasRemoteCover(document) { continue }
+            guard let file = try? await client.readsCover(document: document), let data = Data(base64Encoded: file.data) else { continue }
+            library.storeRemoteCover(data, document: document)
+            downloaded += 1
+        }
+    }
+
     private func run(_ library: ReadsLibrary) async {
         guard let client = await prepare() else {
             state = .signedOut
@@ -148,6 +168,7 @@ final class ReadsMetaSync: ObservableObject {
             } catch FinanceError.http(let status, _) where status == 404 {
                 shelf = (0, 0)
             }
+            await syncCovers(client, library)
             report = "Recibidos \(page.items.count), de ellos \(matched) coinciden con tus libros. Enviados \(sent). Colecciones y nombres: recibidos \(shelf.received), enviados \(shelf.sent)."
             state = .done(Date())
         } catch FinanceError.unauthorized(_) {

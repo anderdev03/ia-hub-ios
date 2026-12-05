@@ -30,9 +30,17 @@ enum ReadsPaths {
         covers.appendingPathComponent("\(id).jpg")
     }
 
+    static var remoteCovers: URL {
+        support.appendingPathComponent("RemoteCovers", isDirectory: true)
+    }
+
+    static func remoteCover(for document: String) -> URL {
+        remoteCovers.appendingPathComponent("\(document.lowercased()).jpg")
+    }
+
     static func ensureFolders() {
         let manager = FileManager.default
-        for folder in [booksFolder, support, covers] {
+        for folder in [booksFolder, support, covers, remoteCovers] {
             try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
         }
     }
@@ -52,6 +60,7 @@ final class ReadsLibrary: ObservableObject {
             .sorted { BookMatcher.normalize($0.title ?? $0.filename) < BookMatcher.normalize($1.title ?? $1.filename) }
     }
     @Published private(set) var scanning = false
+    @Published private(set) var remoteCoverVersion = 0
     @Published var notice: String?
     var onMetaChanged: (() -> Void)?
 
@@ -168,6 +177,38 @@ final class ReadsLibrary: ObservableObject {
         let image = await Task.detached(priority: .utility) { UIImage(contentsOfFile: url.path) }.value
         if let image { coverCache.setObject(image, forKey: id as NSString) }
         return image
+    }
+
+    func remoteCover(for document: String) async -> UIImage? {
+        let key = document.lowercased()
+        if let local = state.book(id: key), available.contains(local.id) { return await cover(for: local.id) }
+        if let cached = coverCache.object(forKey: "remote-\(key)" as NSString) { return cached }
+        let url = ReadsPaths.remoteCover(for: key)
+        let image = await Task.detached(priority: .utility) { UIImage(contentsOfFile: url.path) }.value
+        if let image { coverCache.setObject(image, forKey: "remote-\(key)" as NSString) }
+        return image
+    }
+
+    func hasRemoteCover(_ document: String) -> Bool {
+        FileManager.default.fileExists(atPath: ReadsPaths.remoteCover(for: document).path)
+    }
+
+    func storeRemoteCover(_ data: Data, document: String) {
+        guard UIImage(data: data) != nil else { return }
+        try? data.write(to: ReadsPaths.remoteCover(for: document), options: .atomic)
+        coverCache.removeObject(forKey: "remote-\(document.lowercased())" as NSString)
+        remoteCoverVersion += 1
+    }
+
+    func coverThumbnail(for id: String) -> Data? {
+        guard let image = UIImage(contentsOfFile: ReadsPaths.cover(for: id).path) else { return nil }
+        let height: CGFloat = 300
+        let scale = min(height / max(image.size.height, 1), 1)
+        let size = CGSize(width: max((image.size.width * scale).rounded(), 1), height: max((image.size.height * scale).rounded(), 1))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return small.jpegData(compressionQuality: 0.7)
     }
 
     func markOpened(_ id: String) {

@@ -248,14 +248,10 @@ struct ReadsPeriodStatsView: View {
                 BookCoverView(book: book, library: library)
                     .frame(width: 34)
             } else {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(Palette.soft)
+                RemoteCoverView(document: share.bookID, library: library)
                     .frame(width: 34, height: 51)
-                    .overlay {
-                        Image(systemName: "book.closed")
-                            .font(.system(size: 14, weight: .light))
-                            .foregroundStyle(Palette.textTertiary)
-                    }
+                    .background(Palette.soft)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
