@@ -183,6 +183,7 @@ struct ComicReaderScreen: View {
     @State private var sessionOpen = false
     @State private var showFinish = false
     @State private var finishShown = false
+    @State private var notice: String?
     @Environment(\.scenePhase) private var scenePhase
 
     init(book: Book, library: ReadsLibrary, sync: ReadsSync, sessions: ReadsSessions, finish: FinishHandlers, onClose: @escaping () -> Void) {
@@ -205,6 +206,20 @@ struct ComicReaderScreen: View {
                 }
                 .ignoresSafeArea()
                 if chrome { chromeOverlay(pages) }
+                if let notice {
+                    VStack {
+                        Text(notice)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(.black.opacity(0.78)))
+                            .padding(.top, 60)
+                        Spacer()
+                    }
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                }
             } else if failed {
                 VStack(spacing: 14) {
                     Text("No se pudo abrir este cómic.")
@@ -326,11 +341,44 @@ struct ComicReaderScreen: View {
             failed = true
             return
         }
-        let saved = library.state.book(id: book.id)?.locator
-        current = ComicLayout.page(fromLocator: saved, count: loaded.count) ?? 0
+        let stored = library.state.book(id: book.id)
+        let startPage = ComicLayout.page(fromLocator: stored?.locator, count: loaded.count) ?? 0
+        let localDate = stored?.lastOpenedAt
+        current = startPage
         pages = loaded
         library.markOpened(book.id)
         startSession()
+        await adoptRemote(count: loaded.count, startPage: startPage, localDate: localDate)
+    }
+
+    private func adoptRemote(count: Int, startPage: Int, localDate: Date?) async {
+        guard sync.isConfigured else { return }
+        guard case .found(let remote) = await sync.remoteResult(for: book, file: library.fileURL(for: book)) else { return }
+        guard current == startPage, let target = ComicLayout.remotePage(
+            progress: remote.progress,
+            percentage: remote.percentage,
+            count: count,
+            fromOtherDevice: remote.deviceID != sync.deviceID,
+            remoteDate: remote.timestamp,
+            localDate: localDate,
+            localPage: startPage
+        ) else { return }
+        current = target
+        let device = remote.device.isEmpty ? "otro dispositivo" : remote.device
+        withAnimation { notice = "Continúas en la página \(target + 1), donde lo dejaste en \(device)" }
+        try? await Task.sleep(nanoseconds: 3_500_000_000)
+        withAnimation { notice = nil }
+    }
+
+    private func pushProgress(force: Bool) {
+        guard let pages, sync.isConfigured else { return }
+        let percentage = ComicLayout.progress(page: current, count: pages.count)
+        guard sync.shouldPush(progress: percentage, force: force) else { return }
+        let page = current
+        let book = book
+        let file = library.fileURL(for: book)
+        let sync = sync
+        Task { _ = await sync.push(book: book, file: file, progress: ComicLayout.locator(page: page), percentage: percentage) }
     }
 
     private func saveProgress() {
@@ -341,6 +389,7 @@ struct ComicReaderScreen: View {
             locator: ComicLayout.locator(page: current)
         )
         sessions.activity()
+        pushProgress(force: false)
     }
 
     private func startSession() {
@@ -353,6 +402,7 @@ struct ComicReaderScreen: View {
     private func finishSession() {
         guard sessionOpen else { return }
         sessionOpen = false
+        pushProgress(force: true)
         sessions.end()
         let sessions = sessions
         let sync = sync

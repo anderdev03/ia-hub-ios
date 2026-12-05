@@ -491,3 +491,22 @@ final class BookFinishTests: XCTestCase {
         XCTAssertEqual(s.nextBook(after: "3", available: all)?.id, "1")
     }
 }
+
+final class ComicRemoteProgressTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1000)
+    private let t1 = Date(timeIntervalSince1970: 2000)
+
+    func testAdoptsNewerRemotePage() {
+        XCTAssertEqual(ComicLayout.remotePage(progress: "page:40", percentage: 0.4, count: 100, fromOtherDevice: true, remoteDate: t1, localDate: t0, localPage: 5), 40)
+    }
+
+    func testFallsBackToPercentage() {
+        XCTAssertEqual(ComicLayout.remotePage(progress: "x", percentage: 0.5, count: 101, fromOtherDevice: true, remoteDate: t1, localDate: nil, localPage: 0), 50)
+    }
+
+    func testIgnoresOwnOlderOrSame() {
+        XCTAssertNil(ComicLayout.remotePage(progress: "page:40", percentage: 0.4, count: 100, fromOtherDevice: false, remoteDate: t1, localDate: t0, localPage: 5))
+        XCTAssertNil(ComicLayout.remotePage(progress: "page:40", percentage: 0.4, count: 100, fromOtherDevice: true, remoteDate: t0, localDate: t1, localPage: 5))
+        XCTAssertNil(ComicLayout.remotePage(progress: "page:5", percentage: 0.05, count: 100, fromOtherDevice: true, remoteDate: t1, localDate: t0, localPage: 5))
+    }
+}

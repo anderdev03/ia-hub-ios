@@ -71,6 +71,21 @@ public enum ComicLayout {
 
     public static func locator(page: Int) -> String { "page:\(page)" }
 
+    public static func remotePage(
+        progress: String,
+        percentage: Double,
+        count: Int,
+        fromOtherDevice: Bool,
+        remoteDate: Date?,
+        localDate: Date?,
+        localPage: Int
+    ) -> Int? {
+        guard fromOtherDevice, count > 0, let remoteDate else { return nil }
+        if let localDate, remoteDate <= localDate { return nil }
+        let page = page(fromLocator: progress, count: count) ?? page(forProgress: percentage, count: count)
+        return page == localPage ? nil : page
+    }
+
     public static func page(fromLocator locator: String?, count: Int) -> Int? {
         guard let locator, locator.hasPrefix("page:"), let value = Int(locator.dropFirst(5)), count > 0 else { return nil }
         return min(max(value, 0), count - 1)
