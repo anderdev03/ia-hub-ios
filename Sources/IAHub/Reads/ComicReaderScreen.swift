@@ -171,6 +171,7 @@ struct ComicReaderScreen: View {
     @ObservedObject var library: ReadsLibrary
     @ObservedObject var sync: ReadsSync
     @ObservedObject var sessions: ReadsSessions
+    let finish: FinishHandlers
     let onClose: () -> Void
 
     @State private var pages: ComicPages?
@@ -180,13 +181,16 @@ struct ComicReaderScreen: View {
     @State private var rtl: Bool
     @State private var double: Bool
     @State private var sessionOpen = false
+    @State private var showFinish = false
+    @State private var finishShown = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: Book, library: ReadsLibrary, sync: ReadsSync, sessions: ReadsSessions, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, sync: ReadsSync, sessions: ReadsSessions, finish: FinishHandlers, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.sync = sync
         self.sessions = sessions
+        self.finish = finish
         self.onClose = onClose
         _rtl = State(initialValue: book.comicRTL ?? false)
         _double = State(initialValue: book.comicDouble ?? false)
@@ -221,6 +225,9 @@ struct ComicReaderScreen: View {
         .onChange(of: current) { _ in saveProgress() }
         .onChange(of: rtl) { value in library.setComicOptions(book.id, rtl: value) }
         .onChange(of: double) { value in library.setComicOptions(book.id, double: value) }
+        .sheet(isPresented: $showFinish) {
+            ReadsFinishSheet(bookID: book.id, library: library, sessions: sessions, sync: sync, handlers: finish) { showFinish = false }
+        }
     }
 
     private func spreads(_ pages: ComicPages, landscape: Bool) -> [ComicSpread] {
@@ -244,6 +251,10 @@ struct ComicReaderScreen: View {
             let index = ComicLayout.spreadIndex(containing: value, in: list)
             let around = [index - 1, index + 1, index + 2].filter { list.indices.contains($0) }.flatMap { list[$0].pages }
             pages.prefetch(around)
+            if index == list.count - 1, list.count > 1, !finishShown, book.status != .finished {
+                finishShown = true
+                showFinish = true
+            }
         }
     }
 

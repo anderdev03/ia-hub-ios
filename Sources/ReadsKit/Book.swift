@@ -30,6 +30,7 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
     public var kind: BookKind?
     public var comicRTL: Bool?
     public var comicDouble: Bool?
+    public var review: String?
 
     public init(
         id: String,
@@ -53,7 +54,8 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         detailsDirty: Bool? = nil,
         kind: BookKind? = nil,
         comicRTL: Bool? = nil,
-        comicDouble: Bool? = nil
+        comicDouble: Bool? = nil,
+        review: String? = nil
     ) {
         self.id = id
         self.fileName = fileName
@@ -77,6 +79,7 @@ public struct Book: Codable, Identifiable, Equatable, Sendable {
         self.kind = kind
         self.comicRTL = comicRTL
         self.comicDouble = comicDouble
+        self.review = review
     }
 
     public static let finishedThreshold = 0.99

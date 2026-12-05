@@ -447,3 +447,47 @@ final class FolderGroupingTests: XCTestCase {
         XCTAssertEqual(sections[0].books.map(\.id), ["b", "c"])
     }
 }
+
+final class BookFinishTests: XCTestCase {
+    private func session(_ book: String, day: Int, seconds: Int) -> ReadingSession {
+        let start = Date(timeIntervalSince1970: Double(day) * 86400 + 36000)
+        return ReadingSession(id: UUID().uuidString, bookID: book, document: book, startedAt: start, endedAt: start.addingTimeInterval(Double(seconds)), seconds: seconds, utcOffsetMinutes: 0)
+    }
+
+    func testSummary() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let book = Book(id: "a", fileName: "a.epub", title: "A", author: "")
+        let list = [session("a", day: 10, seconds: 600), session("a", day: 10, seconds: 1200), session("a", day: 14, seconds: 300), session("b", day: 10, seconds: 999)]
+        let now = Date(timeIntervalSince1970: 14 * 86400 + 50000)
+        let result = BookFinish.summary(book: book, sessions: list, now: now, calendar: calendar)
+        XCTAssertEqual(result.totalSeconds, 2100)
+        XCTAssertEqual(result.sessionCount, 3)
+        XCTAssertEqual(result.readingDays, 2)
+        XCTAssertEqual(result.longestSeconds, 1200)
+        XCTAssertEqual(result.calendarDays, 5)
+    }
+
+    func testEndRule() {
+        XCTAssertFalse(BookFinish.reachedEnd(progress: 0.98))
+        XCTAssertTrue(BookFinish.reachedEnd(progress: 0.997))
+    }
+
+    func testNextInCollectionThenFolder() {
+        var s = LibraryState()
+        s.books = [
+            Book(id: "1", fileName: "Comics/S/Volume 1/01.cbz", title: "1", author: ""),
+            Book(id: "2", fileName: "Comics/S/Volume 1/02.cbz", title: "2", author: ""),
+            Book(id: "3", fileName: "Comics/S/Volume 1/10.cbz", title: "3", author: ""),
+            Book(id: "e", fileName: "Books/x.epub", title: "e", author: ""),
+        ]
+        let all: Set<String> = ["1", "2", "3", "e"]
+        XCTAssertEqual(s.nextBook(after: "1", available: all)?.id, "2")
+        XCTAssertEqual(s.nextBook(after: "2", available: all)?.id, "3")
+        XCTAssertNil(s.nextBook(after: "3", available: all))
+        XCTAssertNil(s.nextBook(after: "e", available: all))
+        XCTAssertEqual(s.nextBook(after: "1", available: ["1", "3"])?.id, "3")
+        s.collections = [BookCollection(id: "k", name: "K", bookIDs: ["3", "1"])]
+        XCTAssertEqual(s.nextBook(after: "3", available: all)?.id, "1")
+    }
+}

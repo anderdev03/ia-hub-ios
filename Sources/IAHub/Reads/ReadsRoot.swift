@@ -93,18 +93,32 @@ struct ReadsRoot: View {
                 .preferredColorScheme(appearance == "light" ? ColorScheme.light : ColorScheme.dark)
             case .reader(let book):
                 if book.isComic {
-                    ComicReaderScreen(book: book, library: library, sync: sync, sessions: sessions) {
+                    ComicReaderScreen(book: book, library: library, sync: sync, sessions: sessions, finish: finishHandlers) {
                         library.flush()
                         route = .detail(book.id)
                     }
                 } else {
-                    ReaderScreen(book: book, library: library, prefs: prefs, sync: sync, bookmarks: bookmarks, highlights: highlights, sessions: sessions) {
+                    ReaderScreen(book: book, library: library, prefs: prefs, sync: sync, bookmarks: bookmarks, highlights: highlights, sessions: sessions, finish: finishHandlers) {
                         library.flush()
                         route = .detail(book.id)
                     }
                 }
             }
         }
+    }
+
+    private var finishHandlers: FinishHandlers {
+        FinishHandlers(
+            onLibrary: {
+                library.flush()
+                selection = 1
+                route = nil
+            },
+            onNext: { next in
+                library.flush()
+                route = .reader(next)
+            }
+        )
     }
 
     private var wideLayout: some View {

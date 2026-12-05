@@ -61,6 +61,7 @@ struct ReaderScreen: View {
     @ObservedObject var bookmarks: ReadsBookmarks
     @ObservedObject var highlights: ReadsHighlights
     @ObservedObject var sessions: ReadsSessions
+    let finish: FinishHandlers
     let onClose: () -> Void
 
     @StateObject private var model: ReaderChromeModel
@@ -76,9 +77,11 @@ struct ReaderScreen: View {
     @State private var handle = ReaderHandle()
     @State private var coordinator: ReaderSyncCoordinator?
     @State private var pageMarkTask: Task<Void, Never>?
+    @State private var showFinish = false
+    @State private var finishShown = false
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, highlights: ReadsHighlights, sessions: ReadsSessions, onClose: @escaping () -> Void) {
+    init(book: Book, library: ReadsLibrary, prefs: ReaderPrefs, sync: ReadsSync, bookmarks: ReadsBookmarks, highlights: ReadsHighlights, sessions: ReadsSessions, finish: FinishHandlers, onClose: @escaping () -> Void) {
         self.book = book
         self.library = library
         self.prefs = prefs
@@ -86,6 +89,7 @@ struct ReaderScreen: View {
         self.bookmarks = bookmarks
         self.highlights = highlights
         self.sessions = sessions
+        self.finish = finish
         self.onClose = onClose
         _model = StateObject(wrappedValue: ReaderChromeModel(title: book.title, progress: book.progress))
     }
@@ -115,6 +119,9 @@ struct ReaderScreen: View {
             }
         }
         .statusBarHidden(!model.visible)
+        .sheet(isPresented: $showFinish) {
+            ReadsFinishSheet(bookID: book.id, library: library, sessions: sessions, sync: sync, handlers: finish) { showFinish = false }
+        }
         .preferredColorScheme(theme.isDark ? ColorScheme.dark : ColorScheme.light)
         .task {
             model.onClose = { closeReader() }
@@ -552,6 +559,10 @@ struct ReaderScreen: View {
         )
         library.recordProgress(id: book.id, progress: value.progress, locator: value.locator)
         sessions.activity()
+        if BookFinish.reachedEnd(progress: value.progress), !finishShown, book.status != .finished {
+            finishShown = true
+            showFinish = true
+        }
         pageMarkTask?.cancel()
         pageMarkTask = Task {
             try? await Task.sleep(nanoseconds: 350_000_000)
