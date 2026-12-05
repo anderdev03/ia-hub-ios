@@ -85,7 +85,7 @@ public enum BookMatcher {
     public static func candidates(title: String, author: String, fileName: String, in documents: [RemoteDocument]) -> [RemoteDocument] {
         let wantedTitle = normalize(title)
         let wantedAuthor = normalize(author)
-        let wantedFile = normalize((fileName as NSString).deletingPathExtension)
+        let wantedFile = normalize(((fileName as NSString).lastPathComponent as NSString).deletingPathExtension)
         var scored = [(score: Int, document: RemoteDocument)]()
         for document in documents {
             var score = 0

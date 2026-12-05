@@ -263,6 +263,11 @@ public struct LibraryState: Codable, Equatable, Sendable {
         stamp(index, date)
     }
 
+    public mutating func setFileName(id: String, _ fileName: String) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        books[index].fileName = fileName
+    }
+
     public mutating func rename(book id: String, title: String, author: String, at date: Date = Date()) {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty, let index = books.firstIndex(where: { $0.id == id }) else { return }

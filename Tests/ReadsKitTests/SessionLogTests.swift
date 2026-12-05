@@ -385,3 +385,16 @@ final class ComicTests: XCTestCase {
         XCTAssertNil(ComicLayout.step(forTapAtFraction: 0.5, rtl: true))
     }
 }
+
+final class FileMoveTests: XCTestCase {
+    func testSetFileNameKeepsEverythingElse() {
+        var s = LibraryState()
+        s.books = [Book(id: "a", fileName: "a.epub", title: "A", author: "X", progress: 0.4, finishedAt: Date(timeIntervalSince1970: 10), rating: 8)]
+        s.setFileName(id: "a", "Books/X/a.epub")
+        XCTAssertEqual(s.book(id: "a")?.fileName, "Books/X/a.epub")
+        XCTAssertEqual(s.book(id: "a")?.rating, 8)
+        XCTAssertEqual(s.book(id: "a")?.progress, 0.4)
+        XCTAssertNotNil(s.book(fileName: "Books/X/a.epub"))
+        XCTAssertNil(s.book(fileName: "a.epub"))
+    }
+}

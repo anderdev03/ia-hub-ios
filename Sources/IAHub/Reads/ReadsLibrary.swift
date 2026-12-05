@@ -88,13 +88,29 @@ final class ReadsLibrary: ObservableObject {
         scanning = true
         defer { scanning = false }
         ReadsPaths.ensureFolders()
-        let files = (try? FileManager.default.contentsOfDirectory(at: ReadsPaths.booksFolder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where BookKind.allExtensions.contains(file.pathExtension.lowercased()) {
-            if state.book(fileName: file.lastPathComponent) != nil { continue }
-            await register(file)
+        for relative in Self.relativeBookFiles(in: ReadsPaths.booksFolder) {
+            if state.book(fileName: relative) != nil { continue }
+            await register(relative)
         }
         refreshAvailability()
         persist()
+    }
+
+    private static func relativeBookFiles(in root: URL) -> [String] {
+        let base = root.resolvingSymlinksInPath().path
+        guard let walker = FileManager.default.enumerator(
+            at: root.resolvingSymlinksInPath(),
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        var result = [String]()
+        for case let url as URL in walker {
+            guard BookKind.allExtensions.contains(url.pathExtension.lowercased()) else { continue }
+            let path = url.resolvingSymlinksInPath().path
+            guard path.hasPrefix(base + "/") else { continue }
+            result.append(String(path.dropFirst(base.count + 1)))
+        }
+        return result.sorted()
     }
 
     func syncProgress(using sync: ReadsSync) async {
@@ -127,7 +143,10 @@ final class ReadsLibrary: ObservableObject {
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let target = ReadsPaths.booksFolder.appendingPathComponent(url.lastPathComponent)
+            let folder = BookKind.from(fileName: url.lastPathComponent) == .comic ? "Comics" : "Books"
+            let directory = ReadsPaths.booksFolder.appendingPathComponent(folder, isDirectory: true)
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let target = directory.appendingPathComponent(url.lastPathComponent)
             if target.standardizedFileURL != url.standardizedFileURL {
                 if FileManager.default.fileExists(atPath: target.path) {
                     try? FileManager.default.removeItem(at: target)
@@ -288,19 +307,26 @@ final class ReadsLibrary: ObservableObject {
         onMetaChanged?()
     }
 
-    private func register(_ file: URL) async {
+    private func register(_ relative: String) async {
+        let file = ReadsPaths.booksFolder.appendingPathComponent(relative)
         guard let id = DocumentHash.partialMD5(of: file) else { return }
+        if let existing = state.books.first(where: { $0.id == id }) {
+            if existing.fileName != relative, !FileManager.default.fileExists(atPath: fileURL(for: existing).path) {
+                state.setFileName(id: id, relative)
+            }
+            return
+        }
         let meta = await ReadiumEngine.metadata(of: file)
         let fallback = file.deletingPathExtension().lastPathComponent
         let title = meta?.title?.trimmingCharacters(in: .whitespacesAndNewlines)
         let book = Book(
             id: id,
-            fileName: file.lastPathComponent,
+            fileName: relative,
             title: (title?.isEmpty == false ? title : nil) ?? fallback,
             author: meta?.author ?? ""
         )
         var book = book
-        book.kind = BookKind.from(fileName: file.lastPathComponent)
+        book.kind = BookKind.from(fileName: relative)
         if book.kind == .comic, meta?.rtl == true { book.comicRTL = true }
         if let data = meta?.cover?.jpegData(compressionQuality: 0.82) {
             try? data.write(to: ReadsPaths.cover(for: id), options: .atomic)
