@@ -510,3 +510,29 @@ final class ComicRemoteProgressTests: XCTestCase {
         XCTAssertNil(ComicLayout.remotePage(progress: "page:5", percentage: 0.05, count: 100, fromOtherDevice: true, remoteDate: t1, localDate: t0, localPage: 5))
     }
 }
+
+final class ResetReadingTests: XCTestCase {
+    func testResetClearsProgressAndDates() {
+        var s = LibraryState()
+        let start = Date(timeIntervalSince1970: 1000)
+        s.books = [Book(id: "a", fileName: "a.cbz", title: "A", author: "", progress: 0.4, locator: "page:9", startedAt: start)]
+        let now = Date(timeIntervalSince1970: 5000)
+        s.resetReading(id: "a", at: now)
+        let book = s.books[0]
+        XCTAssertEqual(book.status, .unread)
+        XCTAssertEqual(book.progress, 0)
+        XCTAssertNil(book.locator)
+        XCTAssertNil(book.startedAt)
+        XCTAssertNil(book.finishedAt)
+        XCTAssertEqual(book.lastOpenedAt, now)
+        XCTAssertFalse(s.adoptRemoteProgress(id: "a", progress: 0.4, remoteDate: start))
+    }
+
+    func testResetFromFinished() {
+        var s = LibraryState()
+        s.books = [Book(id: "a", fileName: "a.epub", title: "A", author: "", progress: 1, markedFinished: true, startedAt: Date(timeIntervalSince1970: 1), finishedAt: Date(timeIntervalSince1970: 2))]
+        s.resetReading(id: "a")
+        XCTAssertEqual(s.books[0].status, .unread)
+        XCTAssertNil(s.books[0].finishedAt)
+    }
+}

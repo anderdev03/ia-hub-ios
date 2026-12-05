@@ -186,6 +186,12 @@ final class ReadsLibrary: ObservableObject {
         onMetaChanged?()
     }
 
+    func resetReading(_ id: String) {
+        state.resetReading(id: id)
+        persist()
+        onMetaChanged?()
+    }
+
     func setDates(_ id: String, started: Date?, finished: Date?) {
         state.setDates(id: id, started: started, finished: finished)
         persist()

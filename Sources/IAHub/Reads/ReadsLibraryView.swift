@@ -430,13 +430,18 @@ struct ReadsLibraryView: View {
         }
         if book.status == .finished {
             action("Marcar como no leído", "arrow.uturn.backward") {
-                library.setFinished(book.id, false)
+                library.resetReading(book.id)
                 Task { await sync.pushStatus(book: book, file: library.fileURL(for: book), finished: nil) }
             }
         } else {
             action("Marcar como terminado", "checkmark.circle") {
                 library.setFinished(book.id, true)
                 Task { await sync.pushStatus(book: book, file: library.fileURL(for: book), finished: true) }
+            }
+            if book.status == .reading {
+                action("Marcar como no leído", "arrow.uturn.backward") {
+                    library.resetReading(book.id)
+                }
             }
         }
         action("Borrar", "trash", role: .destructive) { toDelete = book }
