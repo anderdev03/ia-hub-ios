@@ -319,13 +319,12 @@ final class ReadsLibrary: ObservableObject {
         let meta = await ReadiumEngine.metadata(of: file)
         let fallback = file.deletingPathExtension().lastPathComponent
         let title = meta?.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let book = Book(
+        var book = Book(
             id: id,
             fileName: relative,
             title: (title?.isEmpty == false ? title : nil) ?? fallback,
             author: meta?.author ?? ""
         )
-        var book = book
         book.kind = BookKind.from(fileName: relative)
         if book.kind == .comic, meta?.rtl == true { book.comicRTL = true }
         if let data = meta?.cover?.jpegData(compressionQuality: 0.82) {

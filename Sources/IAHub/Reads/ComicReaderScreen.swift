@@ -8,7 +8,7 @@ import ReadsKit
 @MainActor
 final class ComicPages: ObservableObject {
     private let publication: Publication
-    private let links: [Link]
+    private let links: [ReadiumShared.Link]
     private let cache = NSCache<NSNumber, UIImage>()
 
     init(publication: Publication) {
@@ -63,7 +63,7 @@ final class ComicPages: ObservableObject {
     }
 }
 
-private final class ZoomScrollView: UIScrollView {
+final class ZoomScrollView: UIScrollView {
     let imageView = UIImageView()
 
     override init(frame: CGRect) {
