@@ -6,6 +6,7 @@ public enum LibraryGroup: String, Codable, Sendable, CaseIterable {
     case collection
     case status
     case year
+    case folder
 
     public var label: String {
         switch self {
@@ -14,6 +15,7 @@ public enum LibraryGroup: String, Codable, Sendable, CaseIterable {
         case .collection: return "Colección"
         case .status: return "Estado"
         case .year: return "Año de lectura"
+        case .folder: return "Carpeta"
         }
     }
 }
@@ -44,6 +46,8 @@ public extension LibraryState {
             return statusSections(books)
         case .year:
             return yearSections(books, calendar: calendar)
+        case .folder:
+            return folderSections(books)
         }
     }
 
@@ -92,6 +96,29 @@ public extension LibraryState {
             let members = books.filter { $0.status == status }
             return members.isEmpty ? nil : LibrarySection(id: "status-\(status)", title: title, books: members)
         }
+    }
+
+    static func folderTitle(for fileName: String) -> String {
+        var parts = fileName.split(separator: "/").map(String.init)
+        guard parts.count > 1 else { return "" }
+        parts.removeLast()
+        if let first = parts.first, ["books", "comics"].contains(first.lowercased()) { parts.removeFirst() }
+        return parts.joined(separator: " · ")
+    }
+
+    private func folderSections(_ books: [Book]) -> [LibrarySection] {
+        var order = [String]()
+        var bucket = [String: [Book]]()
+        for book in books {
+            let title = Self.folderTitle(for: book.fileName)
+            if bucket[title] == nil { order.append(title) }
+            bucket[title, default: []].append(book)
+        }
+        let sorted = order.sorted {
+            if $0.isEmpty != $1.isEmpty { return !$0.isEmpty }
+            return $0.compare($1, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) == .orderedAscending
+        }
+        return sorted.map { LibrarySection(id: "folder-\($0)", title: $0.isEmpty ? "Sin carpeta" : $0, books: bucket[$0] ?? []) }
     }
 
     private func yearSections(_ books: [Book], calendar: Calendar) -> [LibrarySection] {

@@ -424,3 +424,26 @@ final class CollectionKindTests: XCTestCase {
         XCTAssertTrue(s.collections(for: .book).isEmpty)
     }
 }
+
+final class FolderGroupingTests: XCTestCase {
+    func testFolderTitles() {
+        XCTAssertEqual(LibraryState.folderTitle(for: "Comics/Red Rising - Sons of Ares/Volume 1/01.cbz"), "Red Rising - Sons of Ares · Volume 1")
+        XCTAssertEqual(LibraryState.folderTitle(for: "Comics/Cosmere - Arena Blanca/Arena Blanca.cbz"), "Cosmere - Arena Blanca")
+        XCTAssertEqual(LibraryState.folderTitle(for: "Books/Pierce Brown/Amanecer rojo.epub"), "Pierce Brown")
+        XCTAssertEqual(LibraryState.folderTitle(for: "suelto.epub"), "")
+        XCTAssertEqual(LibraryState.folderTitle(for: "Comics/suelto.cbz"), "")
+    }
+
+    func testFolderSectionsAreNaturallyOrdered() {
+        var s = LibraryState()
+        s.books = [
+            Book(id: "a", fileName: "Comics/Serie/Volume 10/a.cbz", title: "A", author: ""),
+            Book(id: "b", fileName: "Comics/Serie/Volume 2/b.cbz", title: "B", author: ""),
+            Book(id: "c", fileName: "Comics/Serie/Volume 2/c.cbz", title: "C", author: ""),
+            Book(id: "d", fileName: "d.cbz", title: "D", author: ""),
+        ]
+        let sections = s.sections(of: s.list(filter: .all, sort: .title), group: .folder)
+        XCTAssertEqual(sections.map(\.title), ["Serie · Volume 2", "Serie · Volume 10", "Sin carpeta"])
+        XCTAssertEqual(sections[0].books.map(\.id), ["b", "c"])
+    }
+}
