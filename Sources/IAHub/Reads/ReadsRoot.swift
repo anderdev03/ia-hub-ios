@@ -1,5 +1,6 @@
 #if canImport(SwiftUI) && canImport(UIKit)
 import SwiftUI
+import HubCore
 import HubDesign
 import ReadsKit
 
@@ -125,7 +126,7 @@ struct ReadsRoot: View {
         HStack(spacing: 0) {
             HubSidebar(
                 app: "Reads",
-                version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+                version: HubCatalog.readsVersion,
                 items: readsItems,
                 selection: $selection,
                 footer: [
