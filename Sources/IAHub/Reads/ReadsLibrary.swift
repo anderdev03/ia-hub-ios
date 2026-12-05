@@ -230,7 +230,8 @@ final class ReadsLibrary: ObservableObject {
     }
 
     func pendingLibrary() -> [LibraryChange] {
-        state.pendingLibrary()
+        state.announceBooks()
+        return state.pendingLibrary()
     }
 
     func libraryPushed(_ change: LibraryChange) {

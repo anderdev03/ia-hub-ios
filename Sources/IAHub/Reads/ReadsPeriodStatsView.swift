@@ -251,10 +251,15 @@ struct ReadsPeriodStatsView: View {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(Palette.soft)
                     .frame(width: 34, height: 51)
+                    .overlay {
+                        Image(systemName: "book.closed")
+                            .font(.system(size: 14, weight: .light))
+                            .foregroundStyle(Palette.textTertiary)
+                    }
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(book?.title ?? "Libro")
+                    Text(book?.title ?? library.state.knownTitle(for: share.bookID) ?? "Libro")
                         .hubFont(\.subhead, weight: .medium)
                         .foregroundStyle(Palette.textPrimary)
                         .lineLimit(1)

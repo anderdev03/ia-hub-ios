@@ -536,3 +536,29 @@ final class ResetReadingTests: XCTestCase {
         XCTAssertNil(s.books[0].finishedAt)
     }
 }
+
+final class AnnounceBooksTests: XCTestCase {
+    func testAnnounceDoesNotOverrideRealEdits() {
+        var s = LibraryState()
+        s.books = [Book(id: "a", fileName: "a.cbz", title: "A original", author: "X")]
+        s.announceBooks()
+        let pending = s.pendingLibrary()
+        XCTAssertEqual(pending.count, 1)
+        XCTAssertEqual(pending[0].editedAt, LibraryState.announcedAt)
+        let renamed = Date(timeIntervalSince1970: 5000)
+        let applied = s.applyRemoteLibrary([RemoteLibraryItem(kind: .book, key: "a", data: .book(title: "Renombrado", author: "X"), editedAt: renamed)])
+        XCTAssertTrue(applied)
+        XCTAssertEqual(s.books[0].title, "Renombrado")
+        var other = LibraryState()
+        other.books = [Book(id: "a", fileName: "a.cbz", title: "Mi título", author: "")]
+        other.applyRemoteLibrary([RemoteLibraryItem(kind: .book, key: "a", data: .book(title: "Otro", author: ""), editedAt: LibraryState.announcedAt)])
+        XCTAssertEqual(other.books[0].title, "Mi título")
+    }
+
+    func testKnownTitleFromAnnouncementOfOtherDevice() {
+        var s = LibraryState()
+        s.applyRemoteLibrary([RemoteLibraryItem(kind: .book, key: "abc", data: .book(title: "Arena Blanca", author: "Sanderson"), editedAt: LibraryState.announcedAt)])
+        XCTAssertEqual(s.knownTitle(for: "ABC"), "Arena Blanca")
+        XCTAssertNil(s.knownTitle(for: "zzz"))
+    }
+}

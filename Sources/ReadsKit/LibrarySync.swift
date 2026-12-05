@@ -122,12 +122,29 @@ public extension LibraryState {
             }
             return
         }
+        if item.editedAt <= Self.announcedAt { return }
         if localWins(dirty: books[index].detailsDirty, editedAt: books[index].detailsEditedAt, remote: item.editedAt) { return }
         books[index].title = title
         books[index].author = author
         books[index].detailsEdited = true
         books[index].detailsEditedAt = item.editedAt
         books[index].detailsDirty = false
+    }
+
+    static let announcedAt = Date(timeIntervalSince1970: 1)
+
+    /// Anuncia al hub el título y autor de cada libro sin tocar nada: con una fecha mínima, cualquier edición real gana.
+    mutating func announceBooks() {
+        for index in books.indices where books[index].detailsEditedAt == nil && books[index].detailsEdited != true {
+            books[index].detailsEditedAt = Self.announcedAt
+            books[index].detailsDirty = true
+        }
+    }
+
+    public func knownTitle(for id: String) -> String? {
+        if let book = books.first(where: { $0.id == id }) { return book.title }
+        let details = pendingDetails?[id] ?? pendingDetails?[id.lowercased()]
+        return details?.title
     }
 
     func pendingLibrary() -> [LibraryChange] {

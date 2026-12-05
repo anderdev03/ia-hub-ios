@@ -202,7 +202,7 @@ struct ReadsWeekGoalCard: View {
                 VStack(spacing: 0) {
                     ForEach(perBook) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(library.state.book(id: item.bookID)?.title ?? "Libro")
+                            Text(library.state.knownTitle(for: item.bookID) ?? "Libro")
                                 .hubFont(\.subhead, weight: .medium)
                                 .lineLimit(2)
                             Spacer(minLength: 8)

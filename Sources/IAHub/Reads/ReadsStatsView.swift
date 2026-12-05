@@ -203,8 +203,8 @@ struct ReadsStatsView: View {
     }
 
     private func bookTitle(_ document: String, bookID: String? = nil) -> String {
-        if let bookID, let book = library.state.book(id: bookID) { return book.title }
-        if let book = library.state.book(id: document) { return book.title }
+        if let bookID, let title = library.state.knownTitle(for: bookID) { return title }
+        if let title = library.state.knownTitle(for: document) { return title }
         return serverTitles[document] ?? "Libro sin título"
     }
 
